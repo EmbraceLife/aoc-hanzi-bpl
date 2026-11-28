@@ -3308,13 +3308,21 @@ async function scanFolderDocs(){
   if(!await ensureFolderPermission()) return;
   const mdFiles = [];
   const animFiles = [];
+  let plainMd = 0;
   for await (const [name, handle] of S.folderHandle.entries()){
     if(handle.kind !== 'file') continue;
     if(name.endsWith('.aoc.md')) mdFiles.push({ name, handle });
     else if(name.endsWith('.aoc-anim.html')) animFiles.push({ name, handle });
+    else if(name.toLowerCase().endsWith('.md')) plainMd++;
   }
   mdFiles.sort((a, b) => a.name.localeCompare(b.name));
   animFiles.sort((a, b) => a.name.localeCompare(b.name));
+  if(!mdFiles.length && !animFiles.length){
+    toast(plainMd
+      ? `这个文件夹里有 ${plainMd} 个 .md，但没有 .aoc.md。Study 的 .md 不是“我的关卡”，不会从这里导入；请选择导出关卡所在的文件夹。`
+      : '这个文件夹里没有 .aoc.md 或 .aoc-anim.html，未导入任何内容。', true);
+    return;
+  }
   let imported = 0, updated = 0, synced = 0, skipped = 0, failed = 0, last = null;
   let animNew = 0, animUpdated = 0, animSynced = 0, animCopied = 0, unassigned = 0;
   const seen = new Set();
