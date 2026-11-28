@@ -18,6 +18,8 @@ This repository contains only the public site: no personal Study folders and no 
 
 Open `index.html?lang=en` for English, or `index.html` for Chinese.
 
+Folder access: `Choose folder` works in Chromium-based browsers (Chrome/Edge) because GitHub Pages is HTTPS. Safari and Firefox do not implement the File System Access API; use Export/Batch export + Import there.
+
 ## Other deployment
 
 The same public build is also served from an Aliyun static site for mainland-China users.
