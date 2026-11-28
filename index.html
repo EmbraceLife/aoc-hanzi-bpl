@@ -157,60 +157,9 @@
   .panelhead h2{margin:0;font-size:15px;letter-spacing:.08em;font-weight:600}
   .panelhead .hint{color:var(--muted);font-size:12.5px}
 
-  /* ── 动画面板：0–99 蛇形格子 ─────────────────────────────── */
+  /* ── 动画面板：只放关卡自己的 .aoc-anim.html ───────────────── */
   .animBody{padding:14px 18px 16px}
-  .animTop{display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap}
-  .animNow{font-size:13px;color:var(--muted)}
-  .animNow b{font:600 22px/1 var(--mono);color:#b4522a;margin-left:6px}
-  .animLap{display:inline-block;margin-left:10px;padding:3px 8px;border-radius:6px;
-    background:#efe5d3;color:#8a6b45;font:600 11px/1.2 var(--mono);letter-spacing:.02em;vertical-align:2px}
-  .animLap.on{background:#f7dfae;color:#7a4210;box-shadow:0 0 0 2px rgba(232,179,75,.14)}
-  .animLap.animRemain{background:#f2eee7;color:#756650;border:1px solid #ddd1bd;font-weight:500}
-  .animMeta{font:11.5px/1.6 var(--mono);color:var(--muted)}
-  .animMeta .zeroCount{color:#8a5a1f;font-weight:600}
-  .animGrid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;
-    width:min(100%, 560px, calc(100vh - 340px));margin:12px auto 13px;padding:9px;
-    border:1px solid #3b3328;border-radius:13px;
-    background:#241f19;box-shadow:inset 0 2px 10px rgba(0,0,0,.28)}
-  .animCell{position:relative;display:flex;align-items:center;justify-content:center;
-    aspect-ratio:1/1;min-width:0;border:1px solid #443b2f;border-radius:7px;
-    background:#332c23;color:#bfb3a1;font:600 11.5px/1 var(--mono);
-    transition:background .16s,color .16s,border-color .16s,transform .16s,box-shadow .16s}
-  .animCell.zero{border-color:#6f6047;color:#d8c6a1}
-  .animCell.zero::after{content:"0";position:absolute;right:5px;bottom:4px;color:#8d7b5e;font-size:9px}
-  .animCell.trail{background:#5b482b;color:#f0d9ac;border-color:#8d6b35}
-  .animCell.start{background:#2f6672;color:#eff9f8;border-color:#7cb7be}
-  .animCell.end{background:#8a3d4c;color:#fff3ef;border-color:#d2919b}
-  .animCell.start.end{background:linear-gradient(135deg,#2f6672 0 50%,#8a3d4c 50% 100%)}
-  .animCell.start::before{content:"起";position:absolute;left:4px;top:3px;color:rgba(255,255,255,.72);font-size:8px;line-height:1}
-  .animCell.end::before{content:"终";position:absolute;right:4px;top:3px;color:rgba(255,255,255,.72);font-size:8px;line-height:1}
-  .animCell.start.end::before{content:"起终";left:4px;right:auto;color:rgba(255,255,255,.82)}
-  .animCell.on.start{box-shadow:0 0 0 3px rgba(47,102,114,.34),0 0 18px rgba(47,102,114,.35)}
-  .animCell.on.end{box-shadow:0 0 0 3px rgba(138,61,76,.34),0 0 18px rgba(138,61,76,.35)}
-  .animCell.on.start.end{box-shadow:0 0 0 3px rgba(47,102,114,.3),0 0 0 6px rgba(138,61,76,.24),0 0 18px rgba(232,179,75,.4)}
-  .animCell.on.start::before{color:#0d3b42}
-  .animCell.on.end::before{color:#5a1f2a}
-  .animGrid.lapflash .animCell{background:#e8b34b;color:#2b2110;border-color:#ffd77a;
-    box-shadow:0 0 12px rgba(232,179,75,.28)}
-  .animGrid.lapflash .animCell.zero::after{color:#6b4b13}
-  .animCell.on{background:#e8b34b;color:#2b2110;border-color:#ffd77a;
-    box-shadow:0 0 0 3px rgba(232,179,75,.18),0 0 18px rgba(232,179,75,.42);transform:scale(1.06);z-index:1}
-  .animCell.on::after{color:#6b4b13}
-  .animControls{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
-  .animStep{border:1px solid #9c6a35;border-radius:9px;background:#b4522a;color:#fff6e9;
-    padding:8px 13px;font:600 12.5px/1.2 inherit;cursor:pointer;min-width:88px;
-    transition:background .15s,border-color .15s,transform .15s}
-  .animStep:hover{background:#9d4522;border-color:#7e371b}
-  .animStep:active{transform:translateY(1px)}
-  .animStep:disabled{opacity:.55;cursor:wait;transform:none}
-  .animN{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;white-space:nowrap}
-  .animN input{width:68px;box-sizing:border-box;border:1px solid #cbbca4;border-radius:8px;
-    background:#fffdf8;color:var(--ink);padding:7px 8px;font:600 13px var(--mono);text-align:center;outline:none}
-  .animN input:focus{border-color:#b4522a;box-shadow:0 0 0 2px rgba(180,82,42,.12)}
-  .animReset{border:0;background:transparent;color:#8b8272;font:11.5px inherit;cursor:pointer;
-    padding:6px 4px;text-decoration:underline;text-underline-offset:2px}
-  .animReset:hover{color:#b4522a}
-  .animFoot{margin-top:9px;text-align:center;color:var(--muted);font-size:11px;line-height:1.55}
+  .animBody .myAnimSection{margin-top:0;padding-top:0;border-top:0}
   /* ── 我的动画：用户上传的 .aoc-anim.html ───────────────────── */
   .myAnimSection{margin-top:18px;padding-top:14px;border-top:1px dashed #d8cbb6}
   .myAnimHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -254,9 +203,6 @@
     .myAnimCardActions{width:100%}
     .myAnimFrameWrap{height:300px}
     .animBody{padding:12px 12px 14px}
-    .animGrid{gap:4px;padding:6px}
-    .animCell{font-size:10px;border-radius:5px}
-    .animStep{min-width:76px;padding:7px 10px;font-size:12px}
   }
   .dataBody{padding:16px 18px 14px}
   .summaryBody{padding:14px 18px 12px}
@@ -830,8 +776,6 @@
     .problemBar.docBar{flex-wrap:wrap}
     .problemPick{flex:1 1 100%;max-width:100%}
     .problemPick select{width:100%;max-width:100%}
-    .animGrid{width:100%;padding:6px;gap:4px}
-    .animGrid button{min-width:0;min-height:0}
   }
 </style>
 <link rel="stylesheet" href="kb/kb.css?v=0.1.98o">
@@ -889,7 +833,7 @@
       <button type="button" class="ptool on" id="toggleSummary" aria-expanded="true" aria-controls="summaryPanel" title="展开或收起总结面板（快捷键 M）" aria-keyshortcuts="M"><span>总结</span><span class="pt-chev">▾</span></button>
       <button type="button" class="ptool on" id="toggleProblem" aria-expanded="true" aria-controls="problemPanel" title="展开或收起题目工作台（快捷键 P）"><span>题目</span><span class="pt-chev">▾</span></button>
       <button type="button" class="ptool on" id="toggleData" aria-expanded="true" aria-controls="dataPanel" title="展开或收起数据面板（快捷键 D）"><span>数据</span><span class="pt-chev">▾</span></button>
-      <button type="button" class="ptool" id="toggleAnim" aria-expanded="false" aria-controls="animPanel" title="展开或收起 0–99 转盘动画（快捷键 V）" aria-keyshortcuts="V"><span>动画</span><span class="pt-chev">▸</span></button>
+      <button type="button" class="ptool" id="toggleAnim" aria-expanded="false" aria-controls="animPanel" title="展开或收起当前关卡的动画（快捷键 V）" aria-keyshortcuts="V"><span>动画</span><span class="pt-chev">▸</span></button>
       <button type="button" class="ptool on" id="toggleStudy" aria-expanded="true" aria-controls="studyPanel" title="展开或收起 Study 对话面板（快捷键 O）"><span>Study 对话</span><span class="pt-chev">▾</span></button>
       <button type="button" class="ptool save" id="saveProblem" title="把题目、sample、input 和全部代码格保存为本地 MD（快捷键 S）" aria-keyshortcuts="S">保存题目</button>
       <button type="button" class="ptool save" id="saveStudy" title="保存当前 Study 的代码修改到文件；按 S 会连同题目、数据和全部代码一起保存" aria-keyshortcuts="S" disabled>保存 Study</button>
@@ -998,22 +942,10 @@
 
   <section class="panel animPanel" id="animPanel" hidden>
     <div class="panelhead">
-      <h2>动画 · 0–99 转盘</h2>
-      <span class="hint">数字沿蛇形格子走 · 金色是当前位置 · 每走满 100 格清空路线、记 1 圈</span>
+      <h2>动画 · 我的动画</h2>
+      <span class="hint">动画属于关卡；选中哪一篇，就加载哪一篇的 .aoc-anim.html</span>
     </div>
     <div class="animBody">
-      <div class="animTop">
-        <div class="animNow">当前数字 <b id="animNow">50</b><span class="animLap" id="animLaps">完整圈 0</span><span class="animLap animRemain" id="animRemain">剩尾 0 格</span></div>
-        <div class="animMeta"><span id="animMove">从 50 出发</span> · <span id="animZero">经过 0：0 次</span></div>
-      </div>
-      <div class="animGrid" id="animGrid" role="grid" aria-label="0 到 99 的蛇形格子"></div>
-      <div class="animControls">
-        <button type="button" class="animStep" id="animLeft" title="数字减少 n，沿着格子往回走">← Left</button>
-        <label class="animN">走 <input id="animN" type="number" min="0" max="9999" step="1" value="50" inputmode="numeric" aria-label="每次走多少格"> 格</label>
-        <button type="button" class="animStep" id="animRight" title="数字增加 n，沿着格子往前跳">Right →</button>
-        <button type="button" class="animReset" id="animReset">回到 50</button>
-      </div>
-      <div class="animFoot">青格“起”是起点，红格“终”是终点；每走满 100 格清空路线、记 1 圈，剩尾就是对 100 取余。Left 减 n，Right 加 n。</div>
       <div class="myAnimSection">
         <div class="myAnimHead">
           <h3>我的动画<span class="myAnimCount" id="myAnimCount">0 个</span></h3>
@@ -1024,7 +956,7 @@
         </div>
         <div class="myAnimDrop" id="animDrop">把 AI 生成的 <b>.aoc-anim.html</b> 拖到这里，或点“上传”</div>
         <input type="file" id="animFile" accept=".aoc-anim.html,.html,text/html" multiple hidden>
-        <div class="myAnimEmpty" id="myAnimEmpty">还没有动画。让 AI 生成一个单文件 2D/3D 演示，拖进来就能挂到这篇 Study。</div>
+        <div class="myAnimEmpty" id="myAnimEmpty">这篇关卡还没有动画。让 AI 生成一个单文件 2D/3D 演示，拖进来就能挂到这篇 Study。</div>
         <div class="myAnimCards" id="myAnimCards"></div>
         <div class="myAnimPreview" id="myAnimPreview" hidden>
           <div class="myAnimPreviewBar">
@@ -1624,7 +1556,6 @@ function setPanelOpen(name, open, persist){
     else if(S.currentAnimId && S.animRecords.has(S.currentAnimId)) openAnimPreview(S.currentAnimId, { quiet:true }).catch(e => console.warn('动画恢复失败：', e));
   }
   if(scrollAnimOpen) requestAnimationFrame(() => {
-    paintAnim();
     scrollPanelBelowChrome(panel);
   });
   if(anchor) requestAnimationFrame(() => restoreViewAnchor(anchor));
@@ -1634,193 +1565,6 @@ function togglePanel(name){
   if(name === 'study' && S.storageMode === 'cloud') return;
   const panel = name === 'summary' ? $('#summaryPanel') : name === 'problem' ? $('#problemPanel') : name === 'data' ? $('#dataPanel') : name === 'anim' ? $('#animPanel') : $('#studyPanel');
   if(panel) setPanelOpen(name, panel.hidden, true);
-}
-
-/* ── 动画面板：0–99 蛇形格子 + Left/Right 步进 ───────────── */
-const ANIM = { current:50, start:50, end:50, remain:0, busy:false, raf:0, cells:[], byValue:{}, laps:0, flashT:0 };
-function animGridValue(row, col){
-  return row % 2 === 0 ? row * 10 + col : row * 10 + (9 - col);
-}
-function initAnimGrid(){
-  const grid = $('#animGrid');
-  if(!grid || grid.dataset.ready === '1') return;
-  let html = '';
-  for(let row = 0; row < 10; row++){
-    for(let col = 0; col < 10; col++){
-      const value = animGridValue(row, col);
-      html += `<div class="animCell${value === 0 ? ' zero' : ''}" role="gridcell" aria-label="${value}" data-v="${value}">${value}</div>`;
-    }
-  }
-  grid.innerHTML = html;
-  ANIM.cells = [...grid.children];
-  ANIM.byValue = {};
-  ANIM.cells.forEach(cell => { ANIM.byValue[cell.dataset.v] = cell; });
-  grid.dataset.ready = '1';
-  setAnimCurrent(ANIM.current);
-  setAnimLap(ANIM.laps);
-  setAnimEnds(ANIM.start, ANIM.end);
-  setAnimRemain(ANIM.remain);
-}
-function setAnimCurrent(value){
-  ANIM.current = value;
-  ANIM.cells.forEach(cell => cell.classList.toggle('on', Number(cell.dataset.v) === value));
-  const now = $('#animNow');
-  if(now) now.textContent = String(value);
-}
-function clearAnimTrail(){
-  ANIM.cells.forEach(cell => cell.classList.remove('trail'));
-}
-function markAnimTrail(value){
-  const cell = ANIM.byValue[String(value)];
-  if(cell) cell.classList.add('trail');
-}
-function setAnimLap(count){
-  ANIM.laps = Math.max(0, count);
-  const el = $('#animLaps');
-  if(el){
-    el.textContent = `完整圈 ${ANIM.laps}`;
-    el.classList.toggle('on', ANIM.laps > 0);
-  }
-}
-function setAnimEnds(start, end){
-  ANIM.start = start;
-  ANIM.end = end;
-  ANIM.cells.forEach(cell => {
-    const value = Number(cell.dataset.v);
-    cell.classList.toggle('start', value === start);
-    cell.classList.toggle('end', value === end);
-  });
-}
-function setAnimRemain(count){
-  ANIM.remain = Math.max(0, count);
-  const el = $('#animRemain');
-  if(el) el.textContent = `剩尾 ${ANIM.remain} 格`;
-}
-function flashAnimLap(){
-  const grid = $('#animGrid');
-  if(!grid) return;
-  clearTimeout(ANIM.flashT);
-  grid.classList.remove('lapflash');
-  void grid.offsetWidth;
-  grid.classList.add('lapflash');
-  ANIM.flashT = setTimeout(() => grid.classList.remove('lapflash'), 160);
-}
-function markAnimRange(start, dir, from, to){
-  for(let step = from; step <= to; step++){
-    markAnimTrail(((start + dir * step) % 100 + 100) % 100);
-  }
-}
-function animZeroCrossings(start, dir, n){
-  if(n <= 0) return 0;
-  let first = dir > 0 ? (100 - start) % 100 : start % 100;
-  if(first === 0) first = 100;
-  return first <= n ? 1 + Math.floor((n - first) / 100) : 0;
-}
-function animReadN(){
-  const input = $('#animN');
-  let n = Number(input && input.value);
-  if(!Number.isFinite(n) || n < 0) n = 0;
-  n = Math.min(9999, Math.floor(n));
-  if(input) input.value = String(n);
-  return n;
-}
-function animSetBusy(on){
-  ANIM.busy = !!on;
-  ['#animLeft', '#animRight'].forEach(sel => {
-    const btn = $(sel);
-    if(btn) btn.disabled = !!on;
-  });
-}
-function animJump(dir){
-  if(ANIM.busy) return;
-  initAnimGrid();
-  const n = animReadN();
-  const start = ANIM.current;
-  const end = ((start + dir * n) % 100 + 100) % 100;
-  const zeros = animZeroCrossings(start, dir, n);
-  const move = $('#animMove'), zero = $('#animZero');
-  if(move) move.textContent = `${dir < 0 ? 'Left' : 'Right'} ${n} 格：${start} → ${end}`;
-  if(zero) zero.textContent = `经过 0：${zeros} 次`;
-  clearTimeout(ANIM.flashT);
-  $('#animGrid')?.classList.remove('lapflash');
-  clearAnimTrail();
-  setAnimLap(0);
-  setAnimEnds(start, end);
-  setAnimRemain(n % 100);
-  if(n === 0){
-    setAnimCurrent(end);
-    return;
-  }
-  animSetBusy(true);
-  const duration = Math.min(1800, 260 + n * 18);
-  const t0 = performance.now();
-  let lap = 0;
-  let previousRem = 0;
-  const frame = now => {
-    const p = Math.min(1, (now - t0) / duration);
-    const walked = Math.floor(p * n);
-    const currentLap = Math.floor(walked / 100);
-    const rem = walked % 100;
-    if(currentLap > lap){
-      clearAnimTrail();
-      flashAnimLap();
-      lap = currentLap;
-      setAnimLap(lap);
-      previousRem = 0;
-    }
-    if(rem > previousRem) markAnimRange(start, dir, previousRem, rem);
-    previousRem = rem;
-    const value = ((start + dir * walked) % 100 + 100) % 100;
-    if(value !== ANIM.current) setAnimCurrent(value);
-    if(p < 1){
-      ANIM.raf = requestAnimationFrame(frame);
-    }else{
-      ANIM.raf = 0;
-      const laps = Math.floor(n / 100);
-      const lastRem = n % 100;
-      clearAnimTrail();
-      setAnimLap(laps);
-      if(lastRem > 0) markAnimRange(start, dir, 0, lastRem);
-      setAnimCurrent(end);
-      animSetBusy(false);
-    }
-  };
-  ANIM.raf = requestAnimationFrame(frame);
-}
-function animReset(){
-  if(ANIM.raf) cancelAnimationFrame(ANIM.raf);
-  ANIM.raf = 0;
-  animSetBusy(false);
-  const input = $('#animN');
-  if(input) input.value = '50';
-  const move = $('#animMove'), zero = $('#animZero');
-  clearTimeout(ANIM.flashT);
-  $('#animGrid')?.classList.remove('lapflash');
-  clearAnimTrail();
-  setAnimLap(0);
-  setAnimEnds(50, 50);
-  setAnimRemain(0);
-  setAnimCurrent(50);
-  if(move) move.textContent = '从 50 出发';
-  if(zero) zero.textContent = '经过 0：0 次';
-}
-function paintAnim(){
-  initAnimGrid();
-  setAnimCurrent(ANIM.current);
-  setAnimLap(ANIM.laps);
-  setAnimEnds(ANIM.start, ANIM.end);
-  setAnimRemain(ANIM.remain);
-}
-function initAnim(){
-  initAnimGrid();
-  const left = $('#animLeft'), right = $('#animRight'), reset = $('#animReset');
-  if(left) left.addEventListener('click', () => animJump(-1));
-  if(right) right.addEventListener('click', () => animJump(1));
-  if(reset) reset.addEventListener('click', animReset);
-  const input = $('#animN');
-  if(input) input.addEventListener('keydown', e => {
-    if(e.key === 'Enter'){ e.preventDefault(); animJump(1); }
-  });
 }
 
 /* ── 键盘快捷键：只在非输入状态生效 ───────────────────────── */
@@ -2908,6 +2652,20 @@ function aocAnimDelete(id){
     }catch(e){ reject(e); }
   });
 }
+async function loadDemoAnimRecord(ref){
+  if(!S.demoActive || !S.demoDoc || !ref || !ref.file) return null;
+  const cached = ANIM_CACHE.get(ref.id);
+  if(cached) return cached;
+  const path = 'content/demo/' + String(ref.file).split('/').map(encodeURIComponent).join('/');
+  const res = await fetch(path, { cache:'no-store' });
+  if(!res.ok) throw new Error('HTTP ' + res.status);
+  const rec = animMetaParse(await res.text(), ref.file);
+  if(rec.id !== ref.id) throw new Error('DEMO 动画 id 和引用不一致。');
+  rec.docId = S.demoDoc.id;
+  rec.file = ref.file;
+  ANIM_CACHE.set(rec.id, rec);
+  return rec;
+}
 async function initAnimStore(){
   if(S.animStoreReady) return;
   // 动画正文按需读取：启动时只恢复总字节数，不把所有 .aoc-anim.html 读进内存。
@@ -2944,18 +2702,28 @@ async function buildAnimSrcdoc(rec){
   return html;
 }
 async function openAnimPreview(id, opts = {}){
-  const rec = S.animRecords.get(id) || await aocAnimGet(id).catch(() => null);
+  let rec = S.animRecords.get(id) || await aocAnimGet(id).catch(() => null);
+  if(!rec && S.demoActive){
+    const ref = (S.docAnimations || []).find(x => x.id === id);
+    if(ref) rec = await loadDemoAnimRecord(ref).catch(() => null);
+  }
   if(!rec){ if(!opts.quiet) toast('找不到这个动画文件。', true); return false; }
   let srcdoc;
   try{ srcdoc = await buildAnimSrcdoc(rec); }
   catch(e){ toast('动画预览失败：' + (e.message || e), true); return false; }
-  const frame = $('#myAnimFrame');
+  const oldFrame = $('#myAnimFrame');
   const preview = $('#myAnimPreview');
   const title = $('#myAnimPreviewTitle');
-  if(!frame || !preview) return false;
+  if(!oldFrame || !preview) return false;
+  // 换一个全新的 iframe。旧的 iframe 如果曾在 hidden 面板里写过 srcdoc，
+  // 它的文档会保留 0×0 的初始视口，后面再写同一个 srcdoc 也不会重排。
+  const frame = oldFrame.cloneNode(false);
+  frame.removeAttribute('srcdoc');
+  oldFrame.replaceWith(frame);
   S.currentAnimId = id;
-  frame.srcdoc = srcdoc;
+  // 先显示容器再写 srcdoc，确保 iframe 拿到真实宽高。
   preview.hidden = false;
+  frame.srcdoc = srcdoc;
   if(title) title.textContent = rec.title || id;
   renderMyAnimCards();
   return true;
@@ -3130,6 +2898,10 @@ async function renderMyAnims(opts = {}){
   for(const ref of refs){
     let rec = ANIM_CACHE.get(ref.id);
     if(!rec) rec = await aocAnimGet(ref.id).catch(() => null);
+    if(!rec && S.demoActive && ref.file){
+      try{ rec = await loadDemoAnimRecord(ref); }
+      catch(e){ console.warn('DEMO 动画读取失败：', e); }
+    }
     if(rec && (!rec.docId || rec.docId === ownerId || S.demoActive)){ records.set(ref.id, rec); }
     else missing++;
   }
@@ -3150,7 +2922,12 @@ async function renderMyAnims(opts = {}){
   renderMyAnimCards();
   const preview = $('#myAnimPreview');
   if(preview && !refs.length) preview.hidden = true;
-  if(opts.autoOpen !== false && S.currentAnimId && records.has(S.currentAnimId)){
+  const animPanelOpen = !!$('#animPanel') && !$('#animPanel').hidden;
+  if(!animPanelOpen && preview){
+    preview.hidden = true;
+    pauseAnimPreview();
+  }
+  if(opts.autoOpen !== false && animPanelOpen && S.currentAnimId && records.has(S.currentAnimId)){
     await openAnimPreview(S.currentAnimId, { quiet:true });
   }else if(S.currentAnimId && !records.has(S.currentAnimId)){
     if(preview) preview.hidden = true;
@@ -8122,7 +7899,6 @@ async function boot(){
     }, 80);
   });
   const panels = readPanelState();
-  initAnim();
   setPanelOpen('summary', panels.summary, false);
   setPanelOpen('problem', panels.problem, false);
   setPanelOpen('data', panels.data, false);

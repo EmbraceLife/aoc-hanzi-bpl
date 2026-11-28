@@ -108,6 +108,21 @@ answer
 <!-- /STEP -->
 <!-- /AOC:STUDY -->
 
+## Animations
+
+<!-- AOC:ANIMATIONS -->
+[
+  {
+    "id": "anim-day1-dial",
+    "file": "demo--anim-day1-dial.aoc-anim.html",
+    "title": "0–99 转盘",
+    "kind": "2d",
+    "anchor": "doc",
+    "hash": "0368c5c6"
+  }
+]
+<!-- /AOC:ANIMATIONS -->
+
 ## Summary
 
 <!-- AOC:SUMMARY -->
