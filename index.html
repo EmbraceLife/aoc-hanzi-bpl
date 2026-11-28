@@ -1448,6 +1448,7 @@ const S = {
   bpl:null, bplReady:false, autoAll:true, displayOnly:false,
   modalItem:null, modalGroup:null, studyLoaded:null, tocActive:null,
   studySummary:'', studySummaryDirty:false, summaryIndex:null, summaryIndexLoading:null,
+  folderSummaryIndex:null, folderSummaryIndexLoading:null,
   problem:null, problemMode:'new', problemList:[],
   currentDocId:null, userDocs:[], docDirty:false, docLoading:false, demoDoc:null, demoActive:false, problemModalFlow:'server',
   docStoreReady:false, docStoreMode:'unknown',
@@ -1898,6 +1899,56 @@ function docSlug(s){
 }
 function docFileName(doc){
   return `${doc.no || '00'}-${docSlug(doc.title || doc.problem && doc.problem.title || 'aoc')}.aoc.md`;
+}
+function docSummaryFileName(docOrName){
+  const md = typeof docOrName === 'string'
+    ? String(docOrName || '')
+    : String(docOrName && (docOrName.folderName || docFileName(docOrName)) || '');
+  if(/\.aoc\.md$/i.test(md)) return md.replace(/\.aoc\.md$/i, '.summary.md');
+  if(/\.md$/i.test(md)) return md.replace(/\.md$/i, '.summary.md');
+  return md + '.summary.md';
+}
+function buildDocSummary(doc, mdName){
+  const name = mdName || doc.folderName || docFileName(doc);
+  const summary = String(doc.summary || '').replace(/\r\n?/g, '\n').trim();
+  const title = String(doc.title || doc.problem && doc.problem.title || 'AoC').replace(/\r?\n/g, ' ').trim();
+  const front = [
+    'aoc_summary: 1',
+    `id: ${docFrontScalar(doc.id || '')}`,
+    `no: ${docFrontScalar(doc.no || '00')}`,
+    `title: ${docFrontScalar(title)}`,
+    `doc: ${docFrontScalar(name)}`,
+    `doc_hash: ${docFrontScalar(doc.hash || '')}`,
+    `updated: ${docFrontScalar(doc.updated || docNow())}`,
+  ].join('\n');
+  return `---\n${front}\n---\n\n## 总结\n\n${summary}\n`;
+}
+function parseDocSummary(text, fallbackName){
+  const md = String(text || '').replace(/\r\n?/g, '\n');
+  const fm = md.match(/^---\n([\s\S]*?)\n---\n/);
+  const meta = {};
+  if(fm){
+    for(const line of fm[1].split('\n')){
+      const i = line.indexOf(':');
+      if(i < 0) continue;
+      meta[line.slice(0, i).trim()] = docFrontValue(line.slice(i + 1));
+    }
+  }
+  const body = fm ? md.slice(fm[0].length) : md;
+  let summary = parseStudySummary(body);
+  if(!summary) summary = body.replace(/^#{1,3}\s*(?:总结|Summary)\s*\n/im, '').trim();
+  const title = String(meta.title || '').trim();
+  const doc = String(meta.doc || '').trim();
+  const no = String(meta.no || '').trim();
+  const fallback = String(fallbackName || '').replace(/\.summary\.md$/i, '');
+  return {
+    id:String(meta.id || '').trim(),
+    no, title,
+    doc, summary,
+    updated:String(meta.updated || '').trim(),
+    docHash:String(meta.doc_hash || '').trim(),
+    fallback,
+  };
 }
 function quickHash(text){
   let h = 2166136261;
@@ -2414,6 +2465,7 @@ const AOC_IDB_STORE = 'handles';
 const AOC_IDB_DOC_STORE = 'docs';
 const AOC_IDB_ANIM_STORE = 'anims';
 const AOC_FOLDER_HANDLE_KEY = 'folder';
+const AOC_SUMMARY_INDEX_KEY = 'folderSummaryIndex';
 
 function aocIdbOpen(){
   return new Promise((resolve, reject) => {
@@ -2966,7 +3018,9 @@ function updateFolderUI(){
       status.textContent = '当前浏览器不支持文件夹授权；请用“导出/批量导出 + 导入”';
     }else if(bound){
       const perm = S.folderPermission === 'granted' ? '已授权' : '需要时再授权';
-      status.textContent = `文件夹：${S.folderHandle.name} · ${perm}`;
+      const sum = S.folderSummaryIndexLoading ? ' · 总结索引中…'
+        : (Array.isArray(S.folderSummaryIndex) ? ` · 总结 ${S.folderSummaryIndex.length} 篇` : '');
+      status.textContent = `文件夹：${S.folderHandle.name} · ${perm}${sum}`;
     }else{
       status.textContent = S.folderReady ? '未绑定文件夹' : '正在读取文件夹…';
     }
@@ -3042,6 +3096,9 @@ async function loadFolderHandle(){
   }
   S.folderReady = true;
   updateFolderUI();
+  if(S.folderHandle && S.folderPermission === 'granted'){
+    refreshFolderSummaryIndex({ quiet:true }).catch(e => console.warn('总结索引读取失败：', e));
+  }
 }
 async function ensureFolderPermission(mode = 'readwrite'){
   const handle = S.folderHandle;
@@ -3084,6 +3141,7 @@ async function pickFolder(opts = {}){
       toast('文件夹只在本次会话有效；下次打开要重新选择。', true);
     }
     updateFolderUI();
+    refreshFolderSummaryIndex({ force:true, quiet:true }).catch(e => console.warn('总结索引读取失败：', e));
     if(!opts.quiet) toast(`已绑定文件夹：${handle.name}`, false);
     return handle;
   }catch(e){
@@ -3101,6 +3159,24 @@ function markDocSynced(doc, name){
   }catch(e){
     toast('文件夹已写，但浏览器索引没更新：' + (e.message || e), true);
   }
+}
+async function writeDocSummaryToFolder(doc, mdName, opts = {}){
+  if(!doc || !S.folderHandle) return false;
+  const name = docSummaryFileName(mdName || doc.folderName || docFileName(doc));
+  const text = buildDocSummary(doc, mdName);
+  const fileHandle = await S.folderHandle.getFileHandle(name, { create:true });
+  let same = false;
+  try{
+    const old = await (await fileHandle.getFile()).text();
+    same = old === text;
+  }catch(e){}
+  if(!same){
+    const writable = await fileHandle.createWritable();
+    await writable.write(text);
+    await writable.close();
+  }
+  if(!opts.quiet) console.info('summary sidecar:', name);
+  return true;
 }
 async function writeDocToFolder(doc, opts = {}){
   if(!doc || !S.folderHandle) throw new Error('还没有绑定文件夹。');
@@ -3148,6 +3224,12 @@ async function writeDocToFolder(doc, opts = {}){
     await writable.close();
   }
   markDocSynced(doc, name);
+  try{
+    await writeDocSummaryToFolder(doc, name, { quiet:opts.quiet });
+  }catch(e){
+    toast('MD 已写入，但 summary.md 写入失败：' + (e.message || e), true);
+  }
+  scheduleFolderSummaryIndexRefresh();
   renderDocList();
   if(!opts.quiet) toast(`已写入文件夹：${name}`, false);
   return true;
@@ -3157,19 +3239,22 @@ async function scanFolderDocs(){
   if(!await ensureFolderPermission()) return;
   const mdFiles = [];
   const animFiles = [];
+  const summaryFiles = [];
   let plainMd = 0;
   for await (const [name, handle] of S.folderHandle.entries()){
     if(handle.kind !== 'file') continue;
     if(name.endsWith('.aoc.md')) mdFiles.push({ name, handle });
     else if(name.endsWith('.aoc-anim.html')) animFiles.push({ name, handle });
+    else if(/\.summary\.md$/i.test(name)) summaryFiles.push({ name, handle });
     else if(name.toLowerCase().endsWith('.md')) plainMd++;
   }
   mdFiles.sort((a, b) => a.name.localeCompare(b.name));
   animFiles.sort((a, b) => a.name.localeCompare(b.name));
-  if(!mdFiles.length && !animFiles.length){
+  summaryFiles.sort((a, b) => a.name.localeCompare(b.name));
+  if(!mdFiles.length && !animFiles.length && !summaryFiles.length){
     toast(plainMd
-      ? `这个文件夹里有 ${plainMd} 个 .md，但没有 .aoc.md。Study 的 .md 不是“我的关卡”，不会从这里导入；请选择导出关卡所在的文件夹。`
-      : '这个文件夹里没有 .aoc.md 或 .aoc-anim.html，未导入任何内容。', true);
+      ? `这个文件夹里有 ${plainMd} 个 .md，但没有 .aoc.md 或 .summary.md。Study 的 .md 不是“我的关卡”，不会从这里导入；请选择导出关卡所在的文件夹。`
+      : '这个文件夹里没有 .aoc.md、.aoc-anim.html 或 .summary.md，未导入任何内容。', true);
     return;
   }
   let imported = 0, updated = 0, synced = 0, skipped = 0, failed = 0, last = null;
@@ -3308,6 +3393,7 @@ async function scanFolderDocs(){
     }
   }
 
+  const summaryIndex = await refreshFolderSummaryIndex({ force:true, quiet:true }).catch(() => null);
   await refreshAnimStats();
   if(last && S.currentDocId && S.currentDocId !== last.id && !confirmLeaveCurrentDoc()){
     renderDocList();
@@ -3336,6 +3422,7 @@ async function scanFolderDocs(){
   if(animSynced) extra.push(`动画一致 ${animSynced}`);
   if(animCopied) extra.push(`动画副本 ${animCopied}`);
   if(unassigned) extra.push(`未归属动画 ${unassigned}`);
+  if(summaryIndex) extra.push(`总结索引 ${summaryIndex.length} 篇`);
   toast(`扫描文件夹：新增 ${imported} · 覆盖 ${updated} · 与文件一致 ${synced}${extra.length ? ' · ' + extra.join(' · ') : ''}`, failed > 0);
 }
 
@@ -3392,6 +3479,17 @@ function confirmLeaveCurrentDoc(){
     : '这篇关卡还有改动没导出。\n继续切走吗？草稿会留在浏览器，之后还能再导出。';
   return confirm(msg);
 }
+function downloadTextFile(name, text, type = 'text/markdown;charset=utf-8'){
+  const blob = new Blob([String(text || '')], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
 async function downloadUserDoc(doc, opts = {}){
   if(!doc) return false;
   let animPkg;
@@ -3415,16 +3513,10 @@ async function downloadUserDoc(doc, opts = {}){
     renderDocList();
   }catch(e){}
   const name = doc.folderName || docFileName(doc);
-  const blob = new Blob([text], { type:'text/markdown;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1200);
-  if(!opts.quiet) toast(`已导出 ${name}${animPkg.recs.length ? ' + ' + animPkg.recs.length + ' 个动画' : ''}`, false);
+  downloadTextFile(name, text);
+  const summaryName = docSummaryFileName(name);
+  downloadTextFile(summaryName, buildDocSummary(doc, name));
+  if(!opts.quiet) toast(`已导出 ${name} + ${summaryName}${animPkg.recs.length ? ' + ' + animPkg.recs.length + ' 个动画' : ''}`, false);
   return true;
 }
 function readTextFile(file){
@@ -4705,7 +4797,7 @@ async function buildSummaryIndex(){
   if(S.summaryIndex) return S.summaryIndex;
   if(S.summaryIndexLoading) return S.summaryIndexLoading;
   const items = (S.studyItems || []).filter(x => x.ready);
-  if(!items.length) return [];
+  if(!items.length){ S.summaryIndex = []; return []; }
   S.summaryIndexLoading = (async () => {
     const entries = [];
     let cursor = 0;
@@ -4731,6 +4823,88 @@ async function buildSummaryIndex(){
   })();
   try{ return await S.summaryIndexLoading; }
   finally{ S.summaryIndexLoading = null; }
+}
+function summaryEntryFromSidecar(parsed, fileName, file, doc){
+  const id = doc && doc.id || parsed.id || '';
+  const title = parsed.title || doc && doc.title || fileName.replace(/\.summary\.md$/i, '');
+  const no = parsed.no || doc && doc.no || '';
+  const docFile = parsed.doc || doc && doc.folderName || '';
+  return {
+    id:id || ('summary:' + fileName),
+    docId:id,
+    no, label:title, file:docFile || fileName,
+    summaryFile:fileName,
+    folderLabel:'我的关卡',
+    summary:parsed.summary || '',
+    text:[no, title, parsed.summary].filter(Boolean).join(' · '),
+    mtime:file.lastModified,
+    size:file.size,
+  };
+}
+async function refreshFolderSummaryIndex(opts = {}){
+  if(!S.folderHandle){
+    S.folderSummaryIndex = [];
+    updateFolderUI();
+    return [];
+  }
+  if(S.folderSummaryIndex && !opts.force) return S.folderSummaryIndex;
+  if(S.folderSummaryIndexLoading) return S.folderSummaryIndexLoading;
+  S.folderSummaryIndexLoading = (async () => {
+    const cached = await aocIdbGet(AOC_SUMMARY_INDEX_KEY).catch(() => null);
+    const old = cached && cached.folderName === S.folderHandle.name && Array.isArray(cached.entries)
+      ? cached.entries : [];
+    const oldMap = new Map(old.map(e => [e.summaryFile, e]));
+    const docs = S.userDocs || [];
+    const entries = [];
+    for await (const [name, handle] of S.folderHandle.entries()){
+      if(handle.kind !== 'file' || !/\.summary\.md$/i.test(name)) continue;
+      try{
+        const file = await handle.getFile();
+        if(file.size > 5 * 1024 * 1024) continue;
+        const hit = oldMap.get(name);
+        if(hit && hit.mtime === file.lastModified && hit.size === file.size && !opts.force){
+          entries.push(Object.assign({}, hit));
+          continue;
+        }
+        const parsed = parseDocSummary(await file.text(), name);
+        const doc = docs.find(d =>
+          (parsed.id && d.id === parsed.id)
+          || (parsed.doc && d.folderName === parsed.doc)
+          || (parsed.title && d.title === parsed.title)
+        );
+        entries.push(summaryEntryFromSidecar(parsed, name, file, doc));
+      }catch(e){
+        console.warn('读取 summary.md 失败：' + name, e);
+      }
+    }
+    entries.sort((a, b) => String(a.no).localeCompare(String(b.no), 'zh') || String(a.label).localeCompare(String(b.label), 'zh'));
+    S.folderSummaryIndex = entries;
+    await aocIdbPut(AOC_SUMMARY_INDEX_KEY, {
+      folderName:S.folderHandle.name, builtAt:Date.now(), entries,
+    }).catch(() => {});
+    updateFolderUI();
+    return entries;
+  })();
+  try{ return await S.folderSummaryIndexLoading; }
+  finally{ S.folderSummaryIndexLoading = null; updateFolderUI(); }
+}
+let folderSummaryTimer = null;
+function scheduleFolderSummaryIndexRefresh(delay = 250){
+  if(!S.folderHandle) return;
+  clearTimeout(folderSummaryTimer);
+  folderSummaryTimer = setTimeout(() => {
+    refreshFolderSummaryIndex({ force:true, quiet:true }).catch(() => {});
+  }, delay);
+}
+function activeSummaryIndex(){
+  return S.folderHandle ? (S.folderSummaryIndex || []) : (S.summaryIndex || []);
+}
+function summaryIndexReady(){
+  return S.folderHandle ? S.folderSummaryIndex !== null : S.summaryIndex !== null;
+}
+async function ensureSummaryIndex(){
+  if(S.folderHandle) return await refreshFolderSummaryIndex();
+  return await buildSummaryIndex();
 }
 function renderSearchHits(hits, query, headText, footText, natural){
   const box = $('#searchResults');
@@ -4855,9 +5029,11 @@ function renderSearchKeyBox(){
 async function runNaturalSearch(query){
   const key = searchRankGetKey();
   if(!key){ renderSearchKeyBox(); return; }
+  const index = activeSummaryIndex();
+  if(!index.length){ showSearchMessage('还没有可搜的总结。'); return; }
   showSearchMessage('模型正在从总结里挑…（' + SEARCH_MODEL + '）');
   try{
-    const r = await searchRankSearch(key, S.summaryIndex, query);
+    const r = await searchRankSearch(key, index, query);
     renderSearchHits(r.results.map(x => x.e), '', `找到 ${r.results.length} 篇（自然语言 · ${SEARCH_MODEL}）`,
       `共 ${r.total} 篇 ｜ API ${r.apiCalls} 次 ｜ 耗时 ${Math.round(r.ms)} ms ｜ 费用 $${r.cost.toFixed(5)}`, true);
   }catch(err){
@@ -4871,23 +5047,67 @@ function renderSearchResults(q){
   if(!box) return;
   const query = String(q || '').trim();
   if(!query){ showSearchHome(); return; }
-  if(!S.summaryIndex){
-    showSearchMessage('正在读所有 Study 的「## 总结」，建立轻量索引…');
-    buildSummaryIndex().then(() => {
+  if(!summaryIndexReady()){
+    showSearchMessage(S.folderHandle
+      ? '正在读文件夹里的 summary.md，建立总结索引…'
+      : '正在读所有 Study 的「## 总结」，建立轻量索引…');
+    ensureSummaryIndex().then(() => {
       if($('#studySearch').value.trim() === query) renderSearchResults(query);
     }).catch(() => showSearchMessage('总结索引建立失败；可以直接打开 Study 再搜。'));
     return;
   }
-  if(!S.summaryIndex.length){ showSearchMessage('还没有可搜的 Study。'); return; }
+  const index = activeSummaryIndex();
+  if(!index.length){
+    showSearchMessage(S.folderHandle
+      ? '这个文件夹里还没有 summary.md。导出关卡时会自动生成；也可以先放一个同名的 .summary.md。'
+      : '还没有可搜的 Study。');
+    return;
+  }
   const mode = searchModeInfo().id;
   if(mode === 'nl'){ runNaturalSearch(query); return; }
   const t0 = performance.now();
-  const hits = (mode === 'kw' ? searchKeyword(S.summaryIndex, query) : searchFuzzy(S.summaryIndex, query)).slice(0, 15).map(x => x.e);
+  const hits = (mode === 'kw' ? searchKeyword(index, query) : searchFuzzy(index, query)).slice(0, 15).map(x => x.e);
   const ms = (performance.now() - t0).toFixed(1);
   renderSearchHits(hits, query, `找到 ${hits.length} 篇（${mode === 'kw' ? '关键词' : '模糊'}）`,
-    `共 ${S.summaryIndex.length} 篇 ｜ 耗时 ${ms} ms ｜ 本地搜（不联网、不花钱）`, false);
+    `共 ${index.length} 篇 ｜ 耗时 ${ms} ms ｜ 本地搜（不联网、不花钱）`, false);
+}
+async function readFolderDocForSummary(entry){
+  if(!entry) return null;
+  let doc = entry.docId ? await readUserDocAsync(entry.docId) : null;
+  if(doc) return doc;
+  // 只选了文件夹、还没点“扫描文件夹”时，IDB 里可能只有文件名；点击搜索结果时按需读这一篇。
+  if(S.folderHandle && entry.file && /\.aoc\.md$/i.test(entry.file)){
+    try{
+      const fh = await S.folderHandle.getFileHandle(entry.file);
+      doc = parseUserDoc(await (await fh.getFile()).text());
+      if(doc && doc.id){
+        doc.folderName = doc.folderName || entry.file;
+        persistUserDoc(doc);
+        upsertUserDocIndex(doc);
+        return doc;
+      }
+    }catch(e){
+      console.warn('按需读取关卡失败：' + entry.file, e);
+    }
+  }
+  return null;
 }
 async function openSearchResult(id){
+  const folderEntry = (S.folderHandle ? (S.folderSummaryIndex || []) : []).find(x => x.id === id);
+  if(folderEntry){
+    const doc = await readFolderDocForSummary(folderEntry);
+    if(!doc){
+      toast('这篇总结还没有对应的关卡 MD；先扫描文件夹或导入关卡。', true);
+      return;
+    }
+    if(S.studySummaryDirty && !confirm('当前总结还没保存，仍要跳到另一篇 Study 吗？')) return;
+    closeSearchResults();
+    try{
+      await openUserDoc(doc, { autoRun:false });
+      setPanelOpen('summary', true, true);
+    }catch(e){ toast('打开关卡失败：' + (e.message || e), true); }
+    return;
+  }
   const item = (S.studyItems || []).find(x => x.id === id);
   if(!item || !item.ready){ toast('这篇 Study 还没准备好。', true); return; }
   if(S.studySummaryDirty && !confirm('当前总结还没保存，仍要跳到另一篇 Study 吗？')) return;
