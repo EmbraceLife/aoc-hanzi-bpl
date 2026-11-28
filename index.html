@@ -692,6 +692,10 @@
   .qPart summary .qHint{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
   .qPartBody{padding:16px 18px 18px;font-size:24px;line-height:1.75;white-space:pre-wrap;
     color:#3d382f;max-height:min(56vh,520px);overflow:auto}
+  .qPartBody[contenteditable="true"],
+  .qPartBody[contenteditable="plaintext-only"]{cursor:text;outline:none}
+  .qPartBody[contenteditable="true"]:focus,
+  .qPartBody[contenteditable="plaintext-only"]:focus{background:#fffdf4;box-shadow:inset 0 0 0 2px rgba(196,90,42,.22)}
   .qPartBody.qEmpty{color:var(--muted);font-size:15px}
   .problemStatement .qPartBody code{font-family:var(--mono);font-size:.84em;background:#f1eadb;border-radius:5px;padding:1px 5px}
   .problemDataStrip{display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
@@ -4201,13 +4205,14 @@ function renderProblemPanel(){
   $('#problemMeta').innerHTML = `<b>${p.year} · Day ${p.day}</b> · ${escapeHtml(p.title || '')}${link}`;
   const statement = String(p.statement || '').trim();
   const statement2 = String(p.statement2 || '').trim();
-  const part = (no, label, text) => `
+  const canInlineEdit = !S.demoActive;
+  const part = (no, label, text, partNo) => `
     <details class="qPart">
-      <summary><span class="qArrow">▸</span><span>${no} · ${label}</span><span class="qHint">点击展开 / 收起题面</span></summary>
-      <div class="qPartBody${text ? '' : ' qEmpty'}" ${text ? 'data-i18n-ignore' : ''}>${text ? escapeHtml(text) : '还没有这一问的题面。可以点“编辑”补上，或先留空。'}</div>
+      <summary><span class="qArrow">▸</span><span>${no} · ${label}</span><span class="qHint">${canInlineEdit && text ? '点文字直接改 · 点这里收起' : '点击展开 / 收起题面'}</span></summary>
+      <div class="qPartBody${text ? '' : ' qEmpty'}" data-part="${partNo}" ${text ? `contenteditable="${canInlineEdit ? 'plaintext-only' : 'false'}" spellcheck="false" aria-label="${no}题面，可直接编辑"` : ''} ${text ? 'data-i18n-ignore' : ''}>${text ? escapeHtml(text) : '还没有这一问的题面。可以点“编辑”补上，或先留空。'}</div>
     </details>`;
   $('#problemStatement').hidden = !statement && !statement2;
-  $('#problemStatement').innerHTML = part('第一问', '题面', statement) + part('第二问', '题面', statement2);
+  $('#problemStatement').innerHTML = part('第一问', '题面', statement, 1) + part('第二问', '题面', statement2, 2);
   const vars = problemVars(p);
   const sample = aocStats(p.sample);
   const input = aocStats(p.input);
@@ -4226,6 +4231,46 @@ function renderProblemPanel(){
   renderDataPreview();
   renderChips();
   scheduleI18n();
+}
+function problemEditableBody(e){
+  const body = e && e.target && e.target.closest ? e.target.closest('.qPartBody') : null;
+  if(!body || !body.isContentEditable || !S.problem) return null;
+  return body;
+}
+function syncProblemStatementFromBody(body){
+  if(!body || !S.problem) return;
+  const part = Number(body.dataset.part) || 1;
+  const key = part === 2 ? 'statement2' : 'statement';
+  S.problem[key] = String(body.innerText || '').replace(/\r\n?/g, '\n');
+  if(S.currentDocId && !S.demoActive){
+    S.docDirty = true;
+    scheduleUserDocSave();
+  }
+}
+function handleProblemStatementInput(e){
+  const body = problemEditableBody(e);
+  if(body) syncProblemStatementFromBody(body);
+}
+function handleProblemStatementPaste(e){
+  const body = problemEditableBody(e);
+  if(!body) return;
+  const text = e.clipboardData && e.clipboardData.getData('text/plain');
+  if(text == null) return;
+  e.preventDefault();
+  const inserted = document.execCommand && document.execCommand('insertText', false, text);
+  if(!inserted){
+    const sel = window.getSelection();
+    if(!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const node = document.createTextNode(text);
+    range.insertNode(node);
+    range.setStartAfter(node);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    body.dispatchEvent(new Event('input', { bubbles:true }));
+  }
 }
 function fillProblemForm(p){
   $('#pmUrl').value = p.url || '';
@@ -7913,6 +7958,8 @@ async function boot(){
   $('#problemNew').addEventListener('click', () => openProblemModal('new'));
   $('#problemEdit').addEventListener('click', () => openProblemModal('edit'));
   $('#problemSaveInline').addEventListener('click', saveProblem);
+  $('#problemStatement').addEventListener('input', handleProblemStatementInput);
+  $('#problemStatement').addEventListener('paste', handleProblemStatementPaste);
   $('#problemSelect').addEventListener('change', e => {
     const v = e.target.value;
     if(!v) return;
