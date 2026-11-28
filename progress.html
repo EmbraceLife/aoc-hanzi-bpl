@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index,follow">
+<title>进展日志 · Progress Log — Advent of Code 汉字 BPL</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f6f3ec'/%3E%3Cpath d='M5 22 L11 14 L17 18 L27 8' stroke='%23b4522a' stroke-width='2.4' fill='none'/%3E%3Cpath d='M5 27 H27' stroke='%231b1a17' stroke-width='1' opacity='.4'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f6f3ec; --card:#fffdf8; --ink:#1b1a17; --muted:#78726a;
+    --line:#ddd5c7; --accent:#b4522a; --green:#2e7d63;
+    --mono:"SF Mono","Cascadia Mono","Menlo","Consolas",monospace;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink)}
+  body{
+    font-family:var(--sans);font-size:15px;line-height:1.8;
+    background-image:radial-gradient(760px 420px at 18% -10%,rgba(180,82,42,.10),transparent 62%),
+                     radial-gradient(700px 380px at 92% 2%,rgba(46,125,99,.07),transparent 64%);
+    background-attachment:fixed;
+  }
+  a{color:var(--accent);text-decoration:none;text-decoration-color:rgba(180,82,42,.35);text-underline-offset:3px}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:840px;margin:0 auto;padding:34px 22px 90px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:38px;
+    font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--muted)}
+  .topActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .langToggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.72);overflow:hidden}
+  .langToggle button{border:0;background:transparent;color:var(--muted);padding:5px 9px;font:11px/1.2 var(--mono);cursor:pointer}
+  .langToggle button.on{background:var(--accent);color:#fff7ed}
+  .langToggle button:focus-visible{outline:2px solid #cd8f58;outline-offset:-2px}
+  .back{padding:7px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:rgba(255,255,255,.72)}
+  .back:hover{color:var(--ink);border-color:rgba(180,82,42,.5);text-decoration:none}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--accent);margin:0 0 10px}
+  h1{font-size:clamp(32px,7vw,50px);line-height:1.15;letter-spacing:-.02em;margin:0 0 12px;font-weight:600}
+  .lead{color:#4d4942;font-size:16px;margin:0 0 20px;max-width:60em}
+  .stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+  .stat{font-family:var(--mono);font-size:11px;color:var(--muted);padding:5px 10px;border:1px solid var(--line);
+    border-radius:999px;background:rgba(255,255,255,.62)}
+  .stat b{color:var(--ink);font-weight:600}
+  .rule{height:1px;background:var(--line);margin:28px 0 34px}
+  .intro{background:rgba(255,253,248,.72);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 26px}
+  .intro h2{font-size:18px;margin:0 0 8px;line-height:1.5}
+  .intro p{margin:0 0 8px;color:#4f4a43}
+  .intro p:last-child{margin-bottom:0}
+  .entry{position:relative;padding:0 0 34px 30px;border-left:1px solid rgba(180,82,42,.24);margin-left:10px}
+  .entry:last-of-type{border-left-color:transparent}
+  .entry::before{content:"";position:absolute;left:-5px;top:8px;width:9px;height:9px;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 0 4px var(--paper)}
+  .entry h2{margin:0 0 8px;font-size:20px;line-height:1.5;display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
+  .entry time{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:500;letter-spacing:.04em}
+  .entry h2 span{font-weight:600;color:#25231f}
+  .entry p{margin:0 0 11px;color:#4f4a43}
+  .entry ul{margin:6px 0 0;padding-left:21px}
+  .entry li{margin:0 0 7px;color:#4f4a43}
+  .entry li::marker{color:var(--accent)}
+  code{font-family:var(--mono);font-size:.88em;background:#f2ece0;border:1px solid #e7dece;border-radius:4px;padding:1px 4px;color:#3d3831}
+  .note{border-left:2px solid rgba(180,82,42,.5);padding:10px 14px;background:rgba(255,253,248,.56);color:#5b554b;
+    font-size:14px;margin:16px 0 0}
+  .credits{background:rgba(255,253,248,.72);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:30px 0 0}
+  .credits h2{font-size:20px;margin:0 0 10px}
+  .credits p{margin:0 0 9px;color:#4f4a43}
+  .end{margin-top:10px;padding:22px 0 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  @media (max-width:560px){
+    .wrap{padding-top:26px}
+    .entry{padding-left:22px;margin-left:4px}
+    .entry::before{left:-5px}
+    .entry h2{font-size:18px}
+    .entry h2 span{font-size:17px}
+    .entry,.entry ul,.entry li{min-width:0;max-width:100%}
+    code{white-space:normal;overflow-wrap:anywhere}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>PROGRESS LOG · ADVENT OF CODE · 汉字 BPL</div>
+    <div class="topActions">
+      <div class="langToggle" id="progressLang" role="group" aria-label="界面语言 / Interface language">
+        <button type="button" data-lang="zh" class="on" aria-pressed="true">中文</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <a class="back" href="index.html" data-i18n="返回 AoC 解题">返回 AoC 解题</a>
+    </div>
+  </div>
+
+  <p class="kicker">BUILD LOG / 2026</p>
+  <h1 data-i18n="进展日志">进展日志</h1>
+  <p class="lead" data-i18n="这里记录这个个人学习站是怎么一步步长出来的：怎么把 Advent of Code 的题，用汉字 BPL 一格一格解出来，也记录页面、Study 和 3D 入口是怎么搭起来的。">这里记录这个个人学习站是怎么一步步长出来的：怎么把 Advent of Code 的题，用汉字 BPL 一格一格解出来，也记录页面、Study 和 3D 入口是怎么搭起来的。</p>
+  <div class="stats">
+    <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
+    <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 8 条">独立站日志 <b>8</b> 条</span>
+    <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
+  </div>
+
+  <div class="intro">
+    <h2 data-i18n="这个站是什么">这个站是什么</h2>
+    <p>它是我的个人学习网站，学的是汉字 BPL。学法是拿 Advent of Code 的题当练习：每一题都尽量用汉字 BPL 从头解释、从头解出来，边解边认每一个符号的用法，也练怎么把同一套思路用到现实里那些常见的算法问题。</p>
+    <p>Advent of Code 不是生活里的真问题，但它离真问题很近，用的也是大家认可、非常常见的算法。如果汉字 BPL 能把它们解得漂亮、轻松、高效、优雅，就同时证明两件事：我确实学会了汉字 BPL；这套语言本身也很好用、很有用。</p>
+    <p>红字上按住 <b>Option</b> 悬停，会弹出对应的 3D 动画入口；这些关卡都来自 <code>3d.hanzibpl.com</code>，AoC 只挑与当前 BPL 符号最相关的代表关。</p>
+  </div>
+
+  <div class="intro">
+    <h2 data-i18n="BPL、SolveIt 和 Jeremy 是什么">BPL、SolveIt 和 Jeremy 是什么</h2>
+    <p><b><a href="https://answerdotai.github.io/basedpl/">BPL（BasedPL）</a></b> —— 一种从 APL 派生的数组语言，借了 J 和 BQN 的想法，强调简单、一致的记法。官方文档在 <a href="https://answerdotai.github.io/basedpl/">answerdotai.github.io/basedpl</a>。</p>
+    <p><b><a href="https://jeremy.fast.ai/">Jeremy Howard</a></b> —— fast.ai 和 Answer.AI 的联合创始人，BPL、fastai 课程和 SolveIt 都出自他这条线；个人介绍、文章和项目都放在 <a href="https://jeremy.fast.ai/">jeremy.fast.ai</a>。</p>
+    <p><b><a href="https://solve.it.com/">SolveIt</a></b> —— Jeremy 和 fast.ai 团队做的 AI 编程学习平台：给你一个自己控制的 Linux 工作区，用 AI 小步做题、边做边学。</p>
+    <p><b>这个 AoC 站点</b> 由 @Kenny深度碎片 设计、编写和验收；豆包（AI）协助把页面、脚本、Study 内容和文档落到代码里。简单说：语言和平台是 Jeremy 那条线的，AoC 这套学习记录是我们的。</p>
+  </div>
+
+  <div class="rule"></div>
+
+  <p class="note">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。</p>
+  <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-28">2026-11-28</time><span>Phase 6：中英文界面切换——英文模式 100% 覆盖</span></h2>
+    <p>顶栏加了 <code>中文 / EN</code> 分段按钮。切到英文后，按钮、标签、提示、空状态、弹窗、快捷键说明、<code>title</code> / <code>aria-label</code>、浏览器标题和公共 DEMO 都变英文。英文用户继续用纯符号 BPL；汉字 BPL 作为中文写法保留，标注为 <code>Hanzi BPL (Chinese)</code>。用户自己导入的题面、代码、注释、总结和标题仍保持原文，不自动翻译。</p>
+    <ul>
+      <li>语言状态：<code>aoc:locale</code> 记住手动选择；<code>?lang=en</code> / <code>?lang=zh</code> 可直接覆盖；第一次打开时中文浏览器默认中文，其他默认英文。</li>
+      <li>切换不刷新：点击后立即改 <code>&lt;html lang&gt;</code>、重翻当前 DOM，正在写的总结和代码不动；实测在总结框输入“语言切换保留测试”，切中文、再切英文，输入内容都还在。</li>
+      <li>翻译实现：<code>i18n/zh.json</code> 和 <code>i18n/en.json</code> 共用同一套 key；<code>tr()</code> 先查完整词条，再按动态规则处理 <code>N 格</code>、<code>第 N 步</code>、<code>BPL 版本 就绪</code>、<code>剩尾 N 格</code>、<code>自动运行完成：N 格</code> 等。<code>applyI18n()</code> 递归遍历文本节点；<code>MutationObserver</code> 在 DOM 重绘后自动再翻一次，避免刷新后中文回弹。</li>
+      <li>不翻用户内容：编辑器、用户题面、总结、Study 代码格、用户关卡标题、用户动画标题都在跳过名单里；英文界面下看到的用户标题仍是原文，这是有意的。公共 DEMO 是站内内容，已经全部英文化。</li>
+      <li>进展页：<code>progress.html</code> 也有同一个语言按钮和 <code>aoc:locale</code>；只翻标题、返回链接、统计标签、引言小标题和致谢标题，历史条目保留中文原文，因为它是构建记录，不是界面。</li>
+      <li>验收：<code>?lang=en</code> 下首页 <code>h1</code> 为 <code>Advent of Code · BPL</code>，正文、属性、占位符、悬停提示全部英文，顶部有 English quick start；公共 DEMO 的符号 BPL 代码运行出 <code>3ₓ</code>，符号逐行注释为英文，汉字 BPL 代码也能读入并切换；<code>?lang=zh</code> 能回中文，下拉恢复“符号 / 汉字 BPL”；<code>progress.html?lang=en</code> 标题、返回链接、统计和引言小标题为英文，点中文能恢复；本机与云端包都能读取 <code>i18n/en.json</code>。</li>
+      <li>还没做：DVKB 全键盘面板的完整英文化、自动机器翻译用户内容、RTL。</li>
+      <li>Git <code>cef2f7e</code>：Phase 6/7 代码、文案、Three.js 与文档。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-28">2026-11-28</time><span>Phase 7：用户可上传的 2D/3D 交互动画</span></h2>
+    <p>动画不再只能看内置的 0–99 转盘。用户可以让自己的 AI 生成一个单文件 <code>.aoc-anim.html</code>，上传到当前关卡；动画正文存浏览器 IndexedDB，关卡 MD 只存引用和 hash。刷新、重开、导出、扫描文件夹后，动画都能回到原来那篇关卡。</p>
+    <ul>
+      <li>格式：<code>aoc-anim/v1</code>；内嵌 <code>&lt;script type="application/aoc-anim+json"&gt;</code> 元数据；字段 <code>id/docId/title/kind/engine/anchor/created/author/notes</code>；单文件自包含，不联网、不碰父页面。</li>
+      <li>存储：IndexedDB <code>aoc-v1</code> 升到 version 3，新增 <code>anims</code> store（<code>keyPath:'id'</code>），单动画上限 20MB；localStorage 仍只留关卡索引和当前关卡。</li>
+      <li>引用：<code>.aoc.md</code> 新增 <code>AOC:ANIMATIONS</code> 区，存 <code>id/file/title/kind/anchor/hash</code>；文件名 <code>NN-slug--&lt;animId&gt;.aoc-anim.html</code>，和 <code>NN-slug.aoc.md</code> 同目录。</li>
+      <li>上传与预览：当前关卡才能上传；DEMO 先复制；卡片列表有打开、下载动画、删除；预览用 <code>sandbox="allow-scripts allow-pointer-lock"</code> 的 iframe，绝不加 <code>allow-same-origin</code>；CSP 禁止联网、表单、子 frame；3D 注入站内固定 <code>vendor/three.min.js</code>（0.152.2）。</li>
+      <li>文件夹：写入时先逐篇写动画，全部成功后才写 MD；任一动画失败就中止，避免 MD 先引用不存在的文件。扫描同时读 <code>*.aoc.md</code> 和 <code>*.aoc-anim.html</code>，按 <code>docId + id</code> 合并；缺文件显示“缺少动画文件”，不静默丢。</li>
+      <li>验收：2D canvas 和 3D Three.js 样例都能上传、预览、刷新后还在；新建关卡不再继承上一篇动画；删除动画级联移除引用；恶意动画带外链被拒绝；清空浏览器后扫描 OPFS 目录，MD 和 3D 动画一起恢复；只删浏览器动画记录时卡片显示“缺少动画文件”、打开按钮禁用，再扫描恢复；云端包 0 POST。</li>
+      <li>还没做：真实系统目录选择框本轮用 OPFS 等价目录验收，没有再次走 macOS 系统框；hash 冲突的覆盖 / 另存副本 / 跳过三种人工选择还没逐项点过；全屏、触摸和 360px 窄屏动画布局还要补视觉回归。</li>
+      <li>Git <code>cef2f7e</code>：Phase 6/7 代码、文案、Three.js 与文档。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-28">2026-11-28</time><span>Phase 5：浏览器草稿搬进 IndexedDB，localStorage 只留索引</span></h2>
+    <p>localStorage 只有约 5MB，题目一多、input 一大就会塞满，还会顶掉旧草稿。这一阶段把关卡正文搬进 IndexedDB，localStorage 只留关卡列表和“上次打开的是哪篇”；再加容量提示、清理按钮和导入导出前检查，让草稿能长期放，不靠运气。</p>
+    <ul>
+      <li>存储升级：<code>aoc-v1</code> 升到 version 2，新增 <code>docs</code> store（<code>keyPath: 'id'</code>），正文进 IDB；<code>aoc:v1:index</code> 和 <code>aoc:v1:current</code> 仍在 localStorage。</li>
+      <li>旧草稿迁移：启动时把旧 <code>aoc:v1:doc:*</code> 自动迁进 IDB，成功后删旧键；IDB 打不开时整体退回 localStorage，页面不会因此打不开。</li>
+      <li>容量：单篇上限从 4.5MB 提到 50MB；20MB 时提示可清理。IDB 写失败且文档 ≤4.5MB 才临时回退 localStorage，失败会明确 toast。</li>
+      <li>清理：<code>清理已导出草稿</code> 只删“非当前、且导出 hash 一致”的浏览器草稿，确认后同步索引；文件夹和下载文件不动。</li>
+      <li>超大输入：超过 50 万字符的 sample/input 完整保存，但不自动生成 AoC 数据格；题目数据条标“超大输入 · 未自动插入”，避免一打开就卡住。</li>
+      <li>Markdown 安全：DOMPurify 禁止 <code>script/style/iframe/object/embed/form/input/textarea/button</code> 和 <code>srcdoc/formaction</code>，图片仍允许 data URI。</li>
+      <li>验收：新文档只进 IDB（localStorage 文档键 0）；旧文档自动迁移；5,001,317 字节 MD 在 IDB 存成 5,000,807 字节；清理 2→1；复制→导出 1362B→删除→导入恢复；危险标签/属性清洗通过；云端 403/404 与 0 POST 通过。</li>
+      <li>还没做：图片单独存 IDB 并压缩、严格 CSP、自动化单测；Phase 6 中英文切换已完成，见上一条。</li>
+      <li>Git：<code>08416ed</code> Phase 5 浏览器草稿搬进 IndexedDB。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-28">2026-11-28</time><span>Phase 4：文件夹同步与批量导出——让文件夹真的成为唯一真源</span></h2>
+    <p>浏览器草稿还是草稿，真正的存档落进用户自己授权的文件夹。新增“文件夹”工具栏：选一个目录，之后可以把当前关卡写进去、扫描目录里的 <code>*.aoc.md</code> 合并回“我的关卡”，也可以一次批量导出。Chrome/Edge 用 File System Access API；Safari 等不支持时老老实实退回“下载 + 导入”。</p>
+    <ul>
+      <li>句柄：选中的文件夹句柄存 IndexedDB <code>aoc-v1/handles/folder</code>，刷新后还能恢复；权限失效时提示重新授权。</li>
+      <li>写入：文件名按 <code>NN-slug.aoc.md</code> 生成；已经绑定过文件夹的文档优先复用旧文件名，改标题不会在文件夹里多出一份同 id 副本。</li>
+      <li>冲突：同名文件内容不同时弹确认，绝不静默覆盖；比较用 <code>id + hash</code>，不拿 <code>updated</code> 时间戳硬比，避免每次批量导出都误弹框。</li>
+      <li>扫描：新 id 直接导入；同 id 且 hash 相同标“已同步”；hash 不同时让用户选“文件夹版本覆盖浏览器 / 浏览器保留并另存副本 / 跳过”；重复 id、DEMO id、超大文件和 hash 对不上的文件都有提示。</li>
+      <li>批量导出：优先写授权文件夹；没绑定且浏览器支持时先问要不要选目录；用户取消或不支持时逐个下载 MD，并提示允许“多个文件下载”。</li>
+      <li>防丢草稿：切换关卡、新建关卡、扫描后自动打开另一篇之前都会检查未导出改动；关闭页面前也提示。只改总结现在也会标记 <code>docDirty</code>，不会出现“改了总结却直接切走”的漏提示。</li>
+      <li>验收：真实目录 <code>/tmp/aoc_phase4_folder</code> 授权后写入 1362 字节 MD；改文件后扫描覆盖 1 篇；清空浏览器关卡后从目录导入 2 篇；批量写入 2 篇；改标题后重复批量导出不重复生成同 id 文件（confirm 计数 0）；隐藏 <code>showDirectoryPicker</code> 的降级路径和只改总结切换提示都实测过。</li>
+      <li>Git：<code>219230a</code> Phase 4 文件夹同步与批量导出。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-28">2026-11-28</time><span>Phase 3：本地 / 云端存储模式拆分</span></h2>
+    <p>把“本地能写文件夹、云端只读浏览器”变成显式配置，而不是靠域名或端口猜。云端服务只提供程序、引擎和一份公共 DEMO；所有人新建的关卡、题目、代码和总结只存自己的浏览器，导出才落成文件。</p>
+    <ul>
+      <li>模式开关：<code>AOC_STORAGE_MODE</code> 只接受 <code>local</code> / <code>cloud</code>，非法值启动即报错；新增只读接口 <code>GET /aoc/mode</code>，页面启动先问服务器当前模式。</li>
+      <li>云端关写：<code>/study/save</code>、<code>/aoc/study/new</code>、<code>/aoc/problem/save</code>、<code>/aoc/fetch</code> 的 POST 一律 403；<code>/content/study</code>、<code>/aoc/problems</code>、<code>/aoc/problem</code> 一律 404；<code>/problem_library</code> 始终不暴露。</li>
+      <li>前端守卫：读不到模式接口时按云端只读运行（fail-closed）；云端隐藏题目库选择器、新建题目、Study 目录与面板、AoC 服务端取数按钮，状态栏标“云端模式”；保存题目 / 保存 Study / 保存总结 / 新建 Study / 服务端取数都加了 <code>serverWrites</code> 守卫。</li>
+      <li>本地不变：<code>bash start.sh</code> 默认 <code>AOC_STORAGE_MODE=local</code>，新建 Study、保存 Study、保存题目仍写本目录的 <code>content/study</code> 和 <code>problem_library</code>。</li>
+      <li>云端打包：<code>deploy/build_cloud.py</code> 用白名单输出 <code>dist/cloud</code>，只带 <code>content/demo/demo.aoc.md</code> 一份关卡；打包后自动扫描 <code>content/study</code>、<code>problem_library</code> 和多余 <code>*.aoc.md</code>，发现即报错。</li>
+      <li>验收：云端页面复制 DEMO、编辑总结、新建关卡全程 0 个 POST，临时工作目录保持空；本地 <code>/aoc/study/new</code> 仍写 <code>content/study</code>（测试文件已删除、index 已恢复）；云端包只有公共 DEMO，没有私有目录。</li>
+      <li>还没做：Phase 4 文件夹同步与批量导出；Phase 1 的“两个浏览器 profile 互不可见”和“4.5MB 上限塞满”仍待手工复测，前者是浏览器天然隔离、不是要修的 bug，后者留给 Phase 5 的 IndexedDB 迁移解决容量。</li>
+      <li>Git：<code>5b2878e</code> Phase 3 本地 / 云端存储模式拆分。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-28">2026-11-28</time><span>Phase 2：公共 DEMO 与只读“我的关卡”</span></h2>
+    <p>云端只留一个公共 DEMO，打开就能看；用户点“复制成我的关卡”得到一份自己的草稿，原 DEMO 不会被改。我的关卡现在可以打开、重命名、删除，也能一次导入多篇 <code>.aoc.md</code>，导入后自动打开最后一篇。</p>
+    <ul>
+      <li>公共 DEMO：<code>content/demo/demo.aoc.md</code>，固定 <code>id: aoc-demo-2025-day1</code>；启动时自动 fetch，空 localStorage 打开只看到它，不看到任何私有内容。</li>
+      <li>只读锁：DEMO 的代码框、注释框、总结框、题面编辑、保存题目 / 保存 Study / 保存总结、新增代码格、删除格都锁住；运行和查看不锁。</li>
+      <li>复制：生成新的 <code>id</code>、新编号和标题“（我的副本）”，当前 DEMO 对象不改；复制后变成普通草稿，可以改、可以导出。</li>
+      <li>删除：只删当前自己的关卡，连续两次确认；删完自动回到公共 DEMO。</li>
+      <li>批量导入：<code>#docFile</code> 支持 multiple；逐篇校验和导入，同 id 仍按 Phase 1 的覆盖 / 副本 / 跳过规则，最后自动打开成功导入的最后一篇。</li>
+      <li>列表状态：每篇后面显示“已导出 / 草稿未导出”；导出时把完整当前草稿写回 localStorage 并记 <code>exportedHash</code>，之后改了内容会自动变回“草稿未导出”。</li>
+      <li>验收：公共 DEMO 只读检查通过；复制后原 DEMO 标题和内容不变；批量导入 3 篇后刷新，列表与最后打开的关卡都在；删除二次确认、取消删除、删完回 DEMO 都实测过。</li>
+      <li>Git：<code>ec62640</code> Phase 2 公共 DEMO 与只读我的关卡。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>Phase 1：我的关卡最小闭环——浏览器草稿 + <code>.aoc.md</code> 导入导出</span></h2>
+    <p>按《AoC 持久化设计》先跑通最小闭环：新建一篇自己的关卡，内容先存浏览器 localStorage；刷新还在；点“导出 MD”下载成 <code>.aoc.md</code>；清掉浏览器数据后再导入，题目、数据、代码、行注释和总结都能还原。云端不会写共享服务器文件。</p>
+    <ul>
+      <li>“我的关卡”工具栏：新建、选择打开、保存草稿、重命名、导出 MD、导入 MD；自动保存防抖 450ms，切到别的关卡前先存当前草稿。</li>
+      <li>一个关卡一个文件：front matter 记 <code>aoc_user_doc</code>、<code>id</code>、标题、年份/题号、时间、hash；正文用 <code>AOC:PROBLEM / PROBLEM2 / SAMPLE / INPUT / STUDY / SUMMARY</code> 分区，可选 <code>AOC:LAB</code> 存其他代码格。</li>
+      <li>localStorage 三个键：<code>aoc:v1:index</code> 关卡列表、<code>aoc:v1:doc:&lt;id&gt;</code> 单篇文档、<code>aoc:v1:current</code> 上次打开的关卡；启动时优先恢复上次关卡。</li>
+      <li>导入校验：front matter、id 格式、年份/题号范围、必需分区标记、文件大小；同 id 时给覆盖 / 保留副本 / 跳过三个选择；hash 不一致会再确认一次。</li>
+      <li>本地题目库和服务器 Study 保存仍保留给本地模式；当前是“我的关卡”时，保存题目 / 保存 Study / 保存总结都改存浏览器草稿，不调用 <code>/study/save</code>、<code>/aoc/study/new</code> 或 <code>/aoc/problem/save</code>。</li>
+      <li>验收：新建“测试关卡”→刷新后题面/sample/input/代码/总结都在→导出 <code>01-测试关卡.aoc.md</code>→清空 <code>aoc:v1:*</code> 后导入，hash 与行注释一致；导出/导入过程中没有服务器保存请求。</li>
+      <li>还没做：云端只读部署、公共 DEMO、文件夹授权、批量导出、IndexedDB；两个浏览器 profile 互不可见和 4.5MB 上限还没手工实测。下一步 Phase 2。</li>
+      <li>Git：<code>c5445d5</code> Phase 1 我的关卡草稿与 <code>.aoc.md</code> 导入导出。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>今日收口：数据卡置顶、F/A 快捷键、结果前 5 后 5、行注释富文本</span></h2>
+    <p>把今天整理出来的页面手感集中记一笔：AoC 的数据卡不再埋在 Study 下面，结果长数列不再把面板撑爆，行注释也能贴公式和图片。都是为了让“看题、改代码、看结果”这条线更顺。</p>
+    <ul>
+      <li>数据卡：<code>s</code> / <code>d</code> 的“结果 · 题目数据”移到 Study 上方，页面一打开先看数据，再读代码；浏览器工作区快照只留 Study 和用户代码，不把题目数据存进去。</li>
+      <li>快捷键：<code>F</code> 只展开标记过的代码块和结果，<code>A</code> 切“边敲边运行”；键位提示同步补进顶栏。</li>
+      <li>结果预览：结果超过 10 行时只显示前 5 行和后 5 行，中间用省略号，不再让几千行输入把结果面板拉成长条。</li>
+      <li>行注释：支持 Markdown、公式和剪贴板图片粘贴；注释面板改成 fixed 悬浮层，拖高不再受代码卡高度限制。</li>
+      <li>Day1 总结：把“把题目看透成数据 pattern → 写成数学表达式”“第一问转置”“第二问先做动画看 pattern、再用剩尾算穿过 0”写进总结面板，共 808 字。</li>
+      <li>保存总结修复：旧正则把“总结”只剥掉第一段，后面几段会留在原处，保存一次就多一份；现在按下一个 <code>##</code> 整段剥掉，只留一份。</li>
+      <li>Git：<code>76b4d5f</code> 数据卡置顶；<code>b431879</code> F/A 快捷键；<code>f9af0a3</code> 结果前 5 后 5；<code>5a53e49</code> 行注释 Markdown/公式/图片；<code>e421306</code> 行注释悬浮层；<code>1dfef38</code> 修复保存总结重复。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>0–99 蛇形转盘动画面板：按 V 打开，Left / Right 亲手走一遍</span></h2>
+    <p>Day1 的“转盘”不再只靠公式想。新增“动画”面板，把 0–99 排成 10×10 蛇形格：当前格金色，按输入步数点 Left / Right，经过的格留下棕色路线，并顺手显示这一步经过 0 几次。</p>
+    <ul>
+      <li>首行 0–9 向右，第二行 10–19 从右往左，依此到 99；99 再往前回到 0。</li>
+      <li>输入默认 50；Left 沿路径倒退，Right 沿路径前进；动画时长随步数增加，最多 1.8 秒。</li>
+      <li>顶部“动画”按钮或 V 展开/收起，开关状态记在 <code>localStorage</code>；格子按视口高度收缩，整张盘和控制条同屏。</li>
+      <li>超过 100 格：每走满 100 格全盘闪亮一下再清空，完整圈 +1；最后一圈只留余数路线；大步数按区间补齐经过的格子，不再漏格。</li>
+      <li>起点青格写“起”，终点红格写“终”；顶部同时显示完整圈和剩尾。剩尾就是 <code>n % 100</code>，和 BPL 里的 <code>100余 每步距离</code> 对齐。</li>
+      <li>验收：Left 265 从 50 到 85，完整圈 2、剩尾 65、路线 66 格连续；Left 205 从 50 到 45，剩尾 5；Left 100 从 50 回 50，完整圈 1、剩尾 0，全盘闪一下再清空。</li>
+      <li>Git：<code>a4cd5d8</code> 新增 0–99 蛇形转盘动画面板；<code>35185c6</code> 修正超过 100 格的清空与计圈；<code>0d6abbe</code> 标注起点终点与剩尾。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>AoC 独立成站：从 BPL Series 搬出来，自己的端口、自己的启动脚本</span></h2>
+    <p>AoC 不再挤在 BPL Series 的目录和端口里。页面、四篇 Study、题目库、汉字词典、BPL 引擎、服务端和启动脚本都搬进 <code>bpl_web_apps/advent_of_code/</code>，默认跑 8792，BPL Series 继续跑 8791。</p>
+    <ul>
+      <li>站内资源全部改成本地相对路径：<code>kb/</code>、<code>engine/</code>、<code>content/study/</code>；不再依赖 BPL Series 的目录。</li>
+      <li><code>start.sh</code> 当时自动挑 Python 3.11+，第一次从 <code>vendor/</code> 离线安装 BPL；服务端拒绝 <code>/problem_library/</code> 的静态访问，题目只在本地工作区里。</li>
+      <li>BPL Series 删掉旧 <code>aoc/</code>，首页去掉 AoC 按钮，打包脚本也不再带它；两边从此各自独立。</li>
+      <li>验收：首页 BPL 0.1.95 就绪，Day1 13 格全跑完 0 错，Day4 5 格可载入，当时的 Python BPL <code>1+2</code> 返回 3，Study 保存回写成功。</li>
+      <li>Git：<code>4e3f916</code> 抽离 Advent of Code 为独立网站；<code>558f348</code> 把 Advent of Code 从 BPL Series 移出。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>只留客户端 BPL：撤掉 Python BPL，折行后的结果行也重新对齐</span></h2>
+    <p>AoC 的数据基本靠复制粘贴，不需要 CSV 同步；Python BPL 既不是主路径，又给云端增加了 Linux 轮子和服务端执行代码的负担，所以从页面、接口、启动脚本和依赖里一起撤掉。现在代码格只保留符号 BPL / 汉字 BPL，运行全部在浏览器 WASM 里完成。</p>
+    <ul>
+      <li>页面：语言下拉去掉 Python BPL，代码卡从三栏变两栏；<code>]help</code> 走 Python <code>bpl.inspect</code> 的旁路也移除，不再请求服务端。</li>
+      <li>服务端：删掉 <code>/analysis/run</code>、<code>/run_py</code>、<code>analysis_kernel.py</code>、<code>vendor/</code> 和 <code>.python_deps/</code>；<code>start.sh</code> 不再安装 <code>basedpl</code>。载入 CSV 也不再同步 Python 变量表，只生成 BPL 数据格。</li>
+      <li>行对齐：结果行不再按固定的“行号 × 行高”摆放，而是用和行号栏同一个量尺，累计每条源码行的真实视觉高度。第 2 行折成两行时，第 3 行结果整体下移，和真正的第 3 行代码齐平。</li>
+      <li>验收：页面正常启动，Day1 16 个汉字格 0 错误；浏览器不再发出 <code>/analysis/run</code> 请求；Python BPL 下拉和接口都不存在。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>结果说中文：<code>•prefs</code> 同时开 hanzi_aliases 和 notation=simplified</span></h2>
+    <p>红字、函数名、布尔结果都能读中文了：<code>+</code> 显示成“加”，<code>$t</code> / <code>$f</code> 显示成“真 / 假”，<code>0形假</code> 也能直接读成“0 形 假”。这不是前端把文字换掉，是 BPL 引擎自己按 <code>notation</code> 偏好生成的输出。</p>
+    <ul>
+      <li>页面统一在每段代码前加 <code>•prefs ["hanzi_aliases":$t "notation":"simplified"]</code>；<code>hanzi_aliases</code> 管输入，<code>notation</code> 管输出，两个都要开。</li>
+      <li>0.1.96 的 wasm 只把函数/运算符换成汉字，<code>$t</code> / <code>$f</code> 还是美元符号；要拿到截图里的“真 / 假”，必须用 0.1.98 的引擎和 Python 包。</li>
+      <li>验收：网页里 <code>1 2 3 大 1</code> 输出 <code>假 真 真</code>，<code>$t $f</code> 输出 <code>真 假</code>，<code>0形假</code> 输出 <code>0形假</code>；Day1 16 个汉字格 0 错误；当时的 Python BPL 仍是 0.1.98。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>BPL 引擎升到 0.1.96：先把网页和 Python 对齐</span></h2>
+    <p>当时网页 wasm 和 Python BPL 都从旧版本对齐到 0.1.96。这个版本开始有 <code>notation</code> 偏好，函数和运算符可以先显示成汉字；但 <code>$t</code> / <code>$f</code> 这类字面量的中文显示，到后面的 0.1.98 才完整。</p>
+    <ul>
+      <li><code>engine/bpl-core.wasm</code> 换成 npm <code>basedpl@0.1.96</code> 的 wasm；页面 import 改成 <code>v=0.1.96</code>，状态显示“BPL 0.1.96 就绪”。</li>
+      <li><code>vendor/</code> 换成 <code>basedpl 0.1.96</code> wheel；<code>start.sh</code> 不再只检查“能 import”，而是检查版本必须等于 0.1.96，避免旧 <code>.python_deps</code> 被误用。</li>
+      <li>验收：Day1 的 16 个汉字格全部运行，0 个错误；Python 接口跑 <code>1+2</code> 返回 3，跑中文 <code>"你好"</code> 返回“你好”。</li>
+      <li>Git：<code>f30f0c1</code> BPL 引擎升到 0.1.96。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>3D 悬停映射改成“扫描生成 + 人工覆盖”：关卡变多也不用改 index.html</span></h2>
+    <p>以前“哪个红字弹哪个 3D 关”是写在 <code>index.html</code> 里的三大张表。3D 站新增动画 MD 时，AoC 不会自动知道；关卡一多，表就容易漏。现在拆成两层：</p>
+    <ul>
+      <li><code>kb/bpl_3d_overrides.json</code> 是人工覆盖表，人类可直接打开改：<code>glyphs</code> 管符号、单目/双目和代表关；<code>context</code> 管“总 / 遍”这种要看前一个符号的副词；<code>labels</code> 是可选的短标题。</li>
+      <li><code>tools/build_bpl_3d_map.py</code> 扫描 3d.hanzibpl.com 的 <code>content/anim_levels/*.md</code>，把 132 个关卡的 <code>id</code> / <code>title</code> 带进来，再与覆盖表合并，生成 <code>kb/bpl_3d_map.js</code>；页面只读生成文件。</li>
+      <li><code>--report</code> 列出还没被映射表引用的关卡；<code>--check</code> 检查生成文件是否过期。新增关卡先跑 report，再决定要不要在覆盖表里加一行。</li>
+      <li>验收：132 个关卡标题、54 个映射引用、32 个符号；Option 悬停“加”仍弹出双目 A01“每座塔上添几块砖”。</li>
+      <li>Git：<code>c9636cc</code> 3D 悬停映射改成扫描生成 + 人工覆盖。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-27">2026-11-27</time><span>进展日志开张：把 AoC 的构建历史搬到自己站里</span></h2>
+    <p>顶栏的两个“使用说明”入口撤掉，换成这一页进展日志。上面先介绍站点、BPL 和创作者，再把 BPL Series 里与 AoC 有关的 7 条历史抄过来，后面继续记独立站的新变化。</p>
+    <ul>
+      <li>不再把 README 当“使用说明”按钮暴露在顶栏；README 仍是仓库里的开发说明。</li>
+      <li>历史条目保留原来的日期、做法和 Git 号，方便回看每一步是怎么试出来的。</li>
+    </ul>
+  </section>
+
+  <div class="note">下面是 AoC 在 BPL Series 时期的 7 条构建记录，按时间倒序。</div>
+  <div class="rule"></div>
+
+<section class="entry">
+<h2><time datetime="2026-11-26">2026-11-26</time><span>AoC 逐行注释跟着代码行移动：插入空行不抢注释，删掉空行能跟回</span></h2>
+    <p>以前逐行注释只认固定的行号。在第 3 行末尾按回车后，旧第 4 行代码去了第 5 行，注释却还留在第 4 行，新空行反而显示“有注释”。现在注释会跟着原代码行走：旧第 4 行的注释去新第 5 行，新第 4 行只显示 <code>＋</code>；把空行删掉，注释又会跟回第 4 行。</p>
+    <ul>
+      <li>实现：每次代码输入后比较新旧两版代码，先对齐头部和尾部完全相同的行，再对齐中间增删的行；逐行注释按这个行号映射跟着走，代码本身和 BPL 计算不变。</li>
+      <li>只移动有内容的注释；空注释不会凭空占一个新行。某一行中间改字但不增删行时，注释放原位不动；插入、删除、粘贴多行和撤销都会重新对齐。</li>
+      <li>验收：代码 06 的注释标记从 <code>1、3、4</code> 行，插入空行后变成 <code>1、3、5</code> 行，第 4 行显示 <code>＋</code>、第 5 行保留原注释；删除空行后又回到 <code>1、3、4</code> 行。</li>
+      <li>Git：<code>a9a8815 Keep line comments attached when code lines move</code></li>
+    </ul>
+</section>
+
+<section class="entry">
+<h2><time datetime="2026-11-26">2026-11-26</time><span>AoC 结果按 BPL 原样显示：一维一行、矩阵表格、布尔不再变成 0/1 方框</span></h2>
+    <p>以前结果面板会把 BPL 的布尔数组写成 <code>0/1</code>，每一项还套一层 <code>[ ]</code>；一维数字和字符串也容易被显示成逐项列表。现在按 BPL 的类型和形状分开显示：一维结果就是原样的一行，二维及以上才用表格。</p>
+    <ul>
+      <li>类型看 BPL 自己的原生输出：<code>$t</code> / <code>$f</code> 不再被翻译成数字；<code>1 2 3</code> 仍是数字，<code>"68" "30"</code> 仍是字符串。引擎交给 JavaScript 的数组本来会把布尔写成 0/1，所以不能靠值猜类型。</li>
+      <li>布局看解析出的形状：一维向量显示成一行，不逐项加序号；<code>1 行 × N 列</code>、<code>N 行 × 1 列</code> 和多行多列都走表格；表格里的布尔格显示 <code>$t</code> / <code>$f</code>。</li>
+      <li>单独一个布尔值显示 <code>$t</code> / <code>$f</code>，类型标成“布尔”；矩阵和表格仍保留网页端的行列排版能力。</li>
+      <li>验收：代码 06 第 1 行是 <code>表 · 10 行 × 10 列 · 全布尔</code>，格子为 <code>$f</code>；第 2 行是 <code>数列 · 100 项 · 全布尔</code> 的一行开关；第 3 行是 <code>数列 · 100 项 · 全数字</code>，显示 BPL 原样的 <code>¯1</code>。</li>
+      <li>Git：<code>eb21223 Preserve BPL boolean rows in AoC results</code></li>
+    </ul>
+</section>
+
+<section class="entry">
+<h2><time datetime="2026-11-26">2026-11-26</time><span>AoC 代码块长行自动折行：不拖水平滚动条，也能看完整一行</span></h2>
+    <p>以前代码块遇到很长的行，会向右伸出去并被右边界裁掉，必须拖水平滚动条才看得到后半句。现在代码框改成自动折行，长行会在框内折成几段，水平滚动条不再出现；行号、彩色高亮和逐行注释入口仍然按“逻辑行”对齐。</p>
+    <ul>
+      <li>代码框从 <code>wrap="off"</code> 改成 <code>wrap="soft"</code>，CSS 从 <code>white-space:pre</code> 改成 <code>pre-wrap</code>，并加 <code>overflow-wrap:anywhere</code>；超长无空格的中文/数字也能断。</li>
+      <li>彩色高亮层 <code>.codePaintInner</code> 同步改成同样的换行规则，宽度跟代码框内容区一致；否则会出现“文字折了、颜色没折”的错位。</li>
+      <li>行号栏仍是一个逻辑行一个编号，但会先量这一行在代码框里实际占了几条视觉行，再把行号格撑到对应高度；第 2 行折成两段时，行号 3 会自动落到第三段下面。</li>
+      <li>逐行注释面板不再按固定 <code>31.5px</code> 算位置，改成读行号格的真实上下边界；折行后的注释仍然贴着对应行，面板放不下时自动翻到行下面。</li>
+      <li>验收：代码 02 的 <code>全类型 是 {...}</code> 长行在 621px 宽代码框内折成两段，<code>scrollWidth</code> 等于 <code>clientWidth</code>、水平滚动条消失；行号 2/3/4 与两段代码上下对齐；第 2 行注释面板从折行底部展开。</li>
+    </ul>
+</section>
+
+<section class="entry">
+<h2><time datetime="2026-11-26">2026-11-26</time><span>AoC 红字 3D 入口：按住 Option 悬停，直接打开 3d.hanzibpl.com 的对应动画</span></h2>
+    <p>查一个汉字 BPL 的 3D 用法，以前要在 3d.hanzibpl.com 里自己找 <code>#anim=a23</code> 这类编号；现在在 AoC 代码格里按住 <b>Option（Mac 的 Alt）</b>，把鼠标放到红色汉字上，字上方会浮出 1 或 2 个按钮，点一下就在新 tab 打开对应的 3D 关卡。</p>
+    <ul>
+      <li>按钮写清楚四件事：汉字本身、单目 / 双目、<code>A23</code> 这类动画编号、动画标题。一个汉字只有一种可用动画就一个按钮，有两种就并排两个；例如 <code>减</code> 是 <code>A23 / A05</code>，<code>加</code> 是 <code>A01</code>。</li>
+      <li>映射来源是 3d.hanzibpl.com 的 <code>content/anim_levels</code>：把 132 个 MD 的 <code>id</code>、<code>title</code>、<code>sol</code>、<code>tools</code> 里的 <code>valence</code>，和 AoC 的 <code>HZMAP</code>（汉字→符号）、<code>HZBOOK</code>（符号→单目/双目）对齐；页面内联了 54 个 AoC 会用到的动画。例：<code>减</code>→A23/A05，<code>乘</code>→A85/A06，<code>转</code>→A02/A46，<code>余</code>→A91，<code>且总</code>→A125，<code>加总</code>→A56，<code>行遍</code>→A112。</li>
+      <li>为什么选 Option：<code>F</code> 会往输入框里直接打字；<code>Command</code> 和浏览器快捷键冲突最多；<code>Ctrl</code> 也有系统/菜单冲突。Option 只读 <code>altKey</code>，按着悬停不会往代码框输入字符。</li>
+      <li>浮层在字上方；上面没空间就翻到字下面。松开 Option 后按钮仍保留，方便直接点；鼠标移开、按 Esc、滚动或切走窗口才收起。</li>
+      <li>验收：<code>加</code> 出一个 A01；<code>减</code> 出 A23、A05 两个；<code>且总</code> 给 A125；<code>加总</code> 给 A56；点 A125 新 tab 的 URL 当时是 <code>http://139.196.93.152:8792/#anim=a125</code>（正式域名是 <code>3d.hanzibpl.com</code>），页面显示「3D关卡 125/132」和标题「且总（∧/）：一排都真才留真」。</li>
+      <li>坑 / 边界：<code>加</code> 只有双目 A01，因为 3d.hanzibpl.com 没有 <code>+</code> 单目“照镜子”的关卡；<code>深</code> 这种只有单目名字、但没有对应动画的汉字不会乱弹；<code>总</code> 和 <code>遍</code> 会读前一个红字来选变体。</li>
+    </ul>
+</section>
+
+<section class="entry">
+<h2><time datetime="2026-11-24">2026-11-24</time><span>AoC Study 01 全汉字化：运算符也换掉，空格成了“关系提示”</span></h2>
+    <p>这一轮不只把变量名换成有含义的汉字，连 <code>+</code>、<code>-</code>、<code>×</code>、<code>=</code>、<code>&gt;</code>、<code>&lt;</code>、<code>,</code> 这些运算符也全部换成汉字。10 格汉字版重跑通过，样例答案仍是第一问 <b>3</b>、第二问 <b>6</b>。</p>
+    <ul>
+      <li>对照关系：<code>+</code> → <code>加</code>，<code>-</code> → <code>减</code>，<code>¯</code> → <code>负</code>，<code>×</code> → <code>乘</code>，<code>=</code> → <code>等</code>，<code>&gt;</code> → <code>大</code>，<code>&lt;</code> → <code>小</code>，<code>,</code> → <code>连</code>，<code>+/</code> → <code>加总</code>，<code>+\</code> → <code>加累</code>，<code>≢</code> → <code>数</code>。</li>
+      <li>代码 06 现在的关键行：<code>每步正是负1加2乘属 每步走向等"R"</code>、<code>每步步长是每步正乘每步距离</code>、<code>密码是加总 0等停点</code>；第二问的关键行：<code>穿过是((步长大0)乘多算)加((步长小0)乘少算)</code>。</li>
+      <li>踩坑：乘法写 <code>乘</code> 能用；<code>乘号</code> 不要写。实测 <code>乘</code> 能得到 3，<code>乘号</code> 会被拆成两个东西、算成 0。</li>
+      <li><code>.[50]</code> 里的点仍保留：它是索引语法，不是内积；方括号、点、引号、数字都属于结构，不换成汉字。数据格 <code>s</code> / <code>d</code> 也保留，代码 01 用 <code>样例是s</code>、<code>全部是d</code> 给它们中文名。</li>
+      <li>全汉字之后，空格反而更像标点：<code>50加累 步长</code> 里的空格把“50 加的是加累结果”分开；<code>每步正乘每步距离</code> 不加空格也读得懂；<code>密码是加总 0等停点</code> 的空格像在说“把后面这一排加起来”。现在的经验是：先保证能跑，再按“谁和谁一组”补空格；不追求全加或全不加，读到关系容易糊的地方就留一个空格。</li>
+      <li>空格成本实测：同一 4068 行合成输入，紧凑版和宽松版的单次运行中位数是 24.27 ms / 24.17 ms，差在噪声里；多出来的空格只让词法分析多跳几个字符，不会增加数组运算。真正会改结果的是分词：<code>负1</code> 不能拆成 <code>负 1</code>；<code>2 3 ²</code> 和 <code>2 3²</code> 也不是一回事。</li>
+      <li>为什么页面会“文件已改、眼前还是符号”：页面有刷新恢复，会先把浏览器 <code>localStorage</code> 里的旧工作台快照放回来，再读文件；只刷新或只“全部重跑”会一直跑旧代码。现在恢复时会比较 Study 文件的 <code>Last-Modified</code>，文件比快照新就自动按最新 MD 重载。</li>
+      <li>操作顺序：看到旧代码时，点 Study 的“载入实验”强制重读文件，再点“全部重跑”；不要在旧页面上先点“保存 Study”，否则旧快照会写回文件，把新汉字版覆盖掉。</li>
+      <li>验收：10 格汉字版全部跑通；代码 05 得 3、代码 06 得 3、代码 09 得 6、代码 10 得 3 与 6；符号版保持不动，作为对照。</li>
+    </ul>
+</section>
+
+<section class="entry">
+<h2><time datetime="2026-11-24">2026-11-24</time><span>AoC 题目工作台：URL 自动解析，中文题面 + sample/input 双数据</span></h2>
+    <p>AoC 不再只靠服务端抓 input。页面新增「题目」面板：粘贴官方题目 URL，自动得到年份和题号；粘贴豆包翻译的中文题面、题目里的短样例、完整 input；保存后自动生成 <code>s</code> 和 <code>d</code> 两格汉字 BPL。</p>
+    <ul>
+      <li>题目库下拉从本机 <code>~/aoc_work</code> 扫描 MD；新建、编辑、保存都在页面完成，2025 Day 1「秘密入口」已作为第一条真实题目入库。</li>
+      <li>本地 MD 同时存中文题面、sample、input 和全部代码格；重新打开时恢复题目和代码，数据格则从 sample/input 重新生成，不重复占格。</li>
+      <li>页面新增 <code>/aoc/problems</code>、<code>/aoc/problem</code>、<code>/aoc/problem/save</code>，全部只接受本机 loopback 请求；题目 MD 不进网页根目录、不进 git、不上云。</li>
+      <li>数据面板去掉「备用：AoC .txt 快速导入」卡片，改为直接展示 <code>s</code> / <code>d</code> 的表格预览：按行或网格显示，超过 10 行折叠，可展开全部，也可一键载入到代码区。</li>
+      <li>点「载入实验」后页面会自动滚到 Study 代码区，不再出现“状态说已载入、眼前却看不到代码块”的情况。</li>
+      <li>新增 Study「01 · 秘密入口 · 从 Carlo 实验提炼」9 格：从方向/距离拆解、正负步长、累计位置和取余，到第一问停在 0 的次数、第二问穿过 0 的次数；符号版与汉字版并排，注释按数据清洗页的「注 + 逐行解释」结构。</li>
+      <li>Study 面板新增「＋ 新建 Study」：不需要先有文件，点一下就在 <code>aoc/content/study/aoc_YYYY/</code> 建一篇 <code>NN_dayN.md</code>，同步写入 <code>index.json</code>，并自动载入一个空白第一格；格子右下角的＋继续加格，保存时索引里的格数也会一起更新。Day 2 已生成「02 · 礼品商店 · 从零构建」，2025 的两篇已收进 <code>aoc_2025/</code>，之后每年一个文件夹、编号各自从 01 开始。</li>
+      <li>题目面板拆成「第一问」「第二问」两个折叠子面板，默认都收起，点开才看题面；题面字号放到 24px。Day 1 的第二问中文题面已经写进本地题目 MD 的 <code>AOC:STATEMENT2</code>，不再单独拆一份 Study。</li>
+      <li>每个代码格标题变成可直接编辑的小胶囊：点一下就能改「AoC 01 · 第一问样例答案」这类名字，回车确认、Esc 撤回；保存 Study 时写回 <code>TAG</code>。快捷键统一为 <code>P</code> 题目、<code>D</code> 数据、<code>O</code> Study、<code>S</code> 保存全部（题目 + 数据 + 当前 Study 代码）。</li>
+      <li>刷新恢复：当前题目、全部代码格、每格每种语言最后一次结果和滚动位置写入浏览器 <code>localStorage</code>；刷新后自动回到上次的题目库条目和 Study，数据格在后台静默重跑，前面代码格定义的变量也在后台重建，但结果卡保持上次的文字，不用重新选题目、载入数据和手动重跑全部代码。</li>
+      <li>Study 01 的解题变量全部改成有含义的汉字：样例、全部、当前、走向、距离、正、步长、终点、停点、起点、多算、少算、穿过、密码；代码读起来像在讲题，不再是 <code>p</code>、<code>dir</code>、<code>dist</code>、<code>sign</code>、<code>delta</code>、<code>ends</code>、<code>pos</code>。10 格汉字版和符号版都按同一套名字改完，样例答案仍为 3 / 6。</li>
+      <li>汉字版的运算符也全部换成汉字：<code>加</code>、<code>减</code>、<code>乘</code>、<code>等</code>、<code>大</code>、<code>小</code>、<code>连</code>、<code>负</code>、<code>数</code>、<code>加总</code>、<code>加累</code>；只保留 <code>.[50]</code> 这类索引写法和括号、引号等结构符号。</li>
+      <li>刷新恢复会比对 Study 文件的 <code>Last-Modified</code>：文件比浏览器快照新时，自动按最新 MD 重新载入，不再让旧快照里的符号版代码顶回来。</li>
+      <li>服务端 <code>/aoc/fetch</code> 与 <code>baocd</code> 只保留为旧接口/备用，不再作为主路径，页面也不再有入口。</li>
+      <li>验收：2025 Day 1 中文题面、10 行 sample、<code>s←…</code> 与 <code>≢s</code> 均通过；样例答案 3；完整 input 由用户从官方页面粘贴后保存。</li>
+    </ul>
+</section>
+
+<section class="entry">
+<h2><time datetime="2026-11-24">2026-11-24</time><span>Advent of Code 工作区：本机取数，汉字 BPL 解题</span></h2>
+    <p>AoC 独立成一个工作区，和数据清洗同级：入口在数据清洗后面。解题仍然全部用汉字 BPL；取数不追求纯 BPL，因为 AoC 要登录 session，浏览器直连会遇到 CORS / cookie 问题。</p>
+    <ul>
+      <li>新建 <code>aoc/</code>，页面结构照搬数据清洗：同一套编辑器、三语代码格、Study 面板、运行与保存流程。</li>
+      <li>数据入口独立成「AoC 原始输入」卡片：页面只传 year / day，本机 <code>/aoc/fetch</code> 从 <code>AOC_SESSION</code> 取原始文本；也保留选 <code>.txt</code> 或粘贴。按行生成 <code>d←"…" "…"</code>，网格题生成 <code>g←N M形"…"</code>；不经过 <code>/analysis/run</code>。</li>
+      <li>取数脚本优先用 Carlo 的 <code>baocd</code> 的 <code>p.raw_input_data</code>，没装时回退 AoC 只读输入 URL；<code>AOC_SESSION</code> 只从本机环境变量读，不写页面、不进 git。</li>
+      <li>页面取数只在内存，不写盘；离线脚本默认落在 <code>~/aoc_data</code>，在网页根目录之外，并拒绝把 <code>--out</code> 指进 <code>bpl_series/</code>。打包也排除 <code>aoc/aoc_data</code>。</li>
+      <li>主站、数据清洗和 AoC 三处顶栏统一：AoC 解题放在数据清洗后面；BPL 学习 / SQL 学习暂时从导航撤下，DOM 保留，避免旧跳转把 <code>setView</code> 弄崩。</li>
+    </ul>
+</section>
+
+  <div class="rule"></div>
+  <section class="credits" id="credits">
+    <h2 data-i18n="致谢 · ACKNOWLEDGEMENTS">致谢 · ACKNOWLEDGEMENTS</h2>
+    <p><b>BPL 语言</b>：感谢 Jeremy Howard（Answer.AI）创造 BasedPL（BPL）。这个站能跑 BPL、能用汉字写 BPL，根都在他这里。</p>
+    <p><b>本站工作</b>：AoC 工作区、题目工作台、Study 全汉字化、3D 悬停入口、独立站点和这份进展日志，由 @Kenny深度碎片 设计、编写和验收；豆包（AI）协助把实现落到页面、脚本和文档里。</p>
+    <p><b>边界</b>：AoC 站点不是 BPL 语言本身的作者；这里 credit 的是 BPL 的创造者，以及把 BPL 用到 Advent of Code 的这套工作。</p>
+  </section>
+
+  <div class="end">最后更新：2026-11-28 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
+</div>
+<script>
+(function(){
+  const KEY='aoc:locale';
+  let locale='zh', dict={};
+  function read(){
+    let q=''; try{q=new URLSearchParams(location.search).get('lang')||'';}catch(e){}
+    q=String(q).toLowerCase();
+    if(q==='en'||q==='zh') return q;
+    try{ const s=localStorage.getItem(KEY); if(s==='en'||s==='zh') return s; }catch(e){}
+    return /^zh/i.test(String(navigator.language||'')) ? 'zh' : 'en';
+  }
+  function paint(){
+    document.documentElement.lang = locale==='en'?'en':'zh-CN';
+    document.documentElement.setAttribute('data-locale',locale);
+    document.querySelectorAll('#progressLang [data-lang]').forEach(b=>{
+      const on=b.getAttribute('data-lang')===locale;
+      b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false');
+    });
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      if(el.dataset.zh==null) el.dataset.zh=el.innerHTML;
+      const key=el.getAttribute('data-i18n');
+      el.innerHTML = locale==='en' ? (dict[key]||el.dataset.zh) : el.dataset.zh;
+    });
+  }
+  function set(next){
+    locale=next==='en'?'en':'zh';
+    try{ localStorage.setItem(KEY,locale); }catch(e){}
+    paint();
+  }
+  document.querySelectorAll('#progressLang [data-lang]').forEach(b=>b.addEventListener('click',()=>set(b.getAttribute('data-lang'))));
+  locale=read();
+  fetch('i18n/en.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(d=>{dict=d||{};paint();}).catch(()=>paint());
+  paint();
+})();
+</script>
+</body>
+</html>

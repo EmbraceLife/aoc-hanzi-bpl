@@ -1,0 +1,2980 @@
+{
+ "v": 3,
+ "note": "由 BPL Series 的 HZBOOK + David 的 HZDET 生成；汉字名以 BPL Series 为准（转₀，不用倒）",
+ "count": 128,
+ "items": [
+  {
+   "hz": "按",
+   "py": "àn",
+   "py0": "an",
+   "sym": "ᵇ",
+   "en": "superscript-b",
+   "en0": "superscriptb",
+   "kind": "单目运算符",
+   "mono": "按位：按二进制位来算",
+   "dyad": "",
+   "use": "做位运算",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/superscript-b.html",
+   "mean": [
+    "bitwise"
+   ],
+   "mean0": [
+    "bitwise"
+   ],
+   "gl": [
+    "按位算"
+   ]
+  },
+  {
+   "hz": "包",
+   "py": "bāo",
+   "py0": "bao",
+   "sym": "⊂",
+   "en": "left-shoe",
+   "en0": "leftshoe",
+   "kind": "函数",
+   "mono": "装箱：把整块塞进一个盒子",
+   "dyad": "分段装箱：按标记把数据切成几个盒子",
+   "use": "打包一组、按段分装",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/left-shoe.html",
+   "mean": [
+    "enclose",
+    "partitioned-enclose"
+   ],
+   "mean0": [
+    "enclose",
+    "partitionedenclose"
+   ],
+   "gl": [
+    "装盒子",
+    "切开装盒"
+   ]
+  },
+  {
+   "hz": "编",
+   "py": "biān",
+   "py0": "bian",
+   "sym": "⊤",
+   "en": "down-tack",
+   "en0": "downtack",
+   "kind": "函数",
+   "mono": "二进制编码：把数翻成 01 的位",
+   "dyad": "编码：按给定的进制位权分解",
+   "use": "拆成二进制、做位运算",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/down-tack.html",
+   "mean": [
+    "binary-encode",
+    "encode"
+   ],
+   "mean0": [
+    "binaryencode",
+    "encode"
+   ],
+   "gl": [
+    "写二进制",
+    "按进制编"
+   ]
+  },
+  {
+   "hz": "遍",
+   "py": "biàn",
+   "py0": "bian",
+   "sym": "¨",
+   "en": "diaeresis",
+   "en0": "diaeresis",
+   "kind": "单目运算符",
+   "mono": "逐项：把这个函数对每一项各做一遍",
+   "dyad": "",
+   "use": "对每个元素分别算",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/diaeresis.html",
+   "mean": [
+    "each"
+   ],
+   "mean0": [
+    "each"
+   ],
+   "gl": [
+    "每项都做"
+   ]
+  },
+  {
+   "hz": "表",
+   "py": "biǎo",
+   "py0": "biao",
+   "sym": "⊗",
+   "en": "circle-times",
+   "en0": "circletimes",
+   "kind": "单目运算符",
+   "mono": "外积：两边每一项都配一次，铺成一张表",
+   "dyad": "",
+   "use": "做乘法表、算两组的组合",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle-times.html",
+   "mean": [
+    "outer-product"
+   ],
+   "mean0": [
+    "outerproduct"
+   ],
+   "gl": [
+    "外积"
+   ]
+  },
+  {
+   "hz": "别",
+   "py": "bié",
+   "py0": "bie",
+   "sym": "≠",
+   "en": "not-equals",
+   "en0": "notequals",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "不相等：逐格判断不一样",
+   "use": "查哪些对不上",
+   "note": "同一个符号的另一种读法：初",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/not-equals.html",
+   "mean": [
+    "unique-mask",
+    "not-equal"
+   ],
+   "mean0": [
+    "uniquemask",
+    "notequal"
+   ],
+   "gl": [
+    "标出首现",
+    "不相等"
+   ]
+  },
+  {
+   "hz": "丙",
+   "py": "bǐng",
+   "py0": "bing",
+   "sym": "⍶",
+   "en": "alpha-underbar",
+   "en0": "alphaunderbar",
+   "kind": "自变量",
+   "mono": "左操作数：运算符左边那个函数",
+   "dyad": "",
+   "use": "自己造运算符时，占住左边",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/alpha-underbar.html",
+   "mean": [
+    "left-operand"
+   ],
+   "mean0": [
+    "leftoperand"
+   ],
+   "gl": [
+    "左操作数"
+   ]
+  },
+  {
+   "hz": "并",
+   "py": "bìng",
+   "py0": "bing",
+   "sym": "∪",
+   "en": "down-shoe",
+   "en0": "downshoe",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "并集：两边的都留，重复的只留一份",
+   "use": "合并名单",
+   "note": "同一个符号的另一种读法：独",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/down-shoe.html",
+   "mean": [
+    "union"
+   ],
+   "mean0": [
+    "union"
+   ],
+   "gl": [
+    "合一起"
+   ]
+  },
+  {
+   "hz": "拆",
+   "py": "chāi",
+   "py0": "chai",
+   "sym": "↓",
+   "en": "down-arrow",
+   "en0": "downarrow",
+   "kind": "函数",
+   "mono": "拆分：按标记把一长条切成几段",
+   "dyad": "",
+   "use": "按段切开",
+   "note": "同一个符号的另一种读法：去",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/down-arrow.html",
+   "mean": [
+    "split"
+   ],
+   "mean0": [
+    "split"
+   ],
+   "gl": [
+    "切开"
+   ]
+  },
+  {
+   "hz": "巢",
+   "py": "cháo",
+   "py0": "chao",
+   "sym": "⊆",
+   "en": "left-shoe-underbar",
+   "en0": "leftshoeunderbar",
+   "kind": "函数",
+   "mono": "逐项装箱：每个元素各进一个盒子",
+   "dyad": "",
+   "use": "一条条分开处理",
+   "note": "同一个符号的另一种读法：段",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/left-shoe-underbar.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "承",
+   "py": "chéng",
+   "py0": "cheng",
+   "sym": "∘",
+   "en": "jot",
+   "en0": "jot",
+   "kind": "双目运算符",
+   "mono": "复合：先算右边，再算左边，中间结果不露面",
+   "dyad": "",
+   "use": "接两条函数",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/jot.html",
+   "mean": [
+    "atop"
+   ],
+   "mean0": [
+    "atop"
+   ],
+   "gl": [
+    "连着用"
+   ]
+  },
+  {
+   "hz": "乘",
+   "py": "chéng",
+   "py0": "cheng",
+   "sym": "×",
+   "en": "times",
+   "en0": "times",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "乘：逐格相乘，也可以拿一个数乘整张表",
+   "use": "算总金额、按倍数放大",
+   "note": "同一个符号的另一种读法：号",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/times.html",
+   "mean": [
+    "sign",
+    "multiply"
+   ],
+   "mean0": [
+    "sign",
+    "multiply"
+   ],
+   "gl": [
+    "看正负",
+    "乘起来"
+   ]
+  },
+  {
+   "hz": "抽",
+   "py": "chōu",
+   "py0": "chou",
+   "sym": "¿",
+   "en": "inverted-question",
+   "en0": "invertedquestion",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "抽取：从一堆里随机挑几个",
+   "use": "随机抽样",
+   "note": "同一个符号的另一种读法：掷",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/inverted-question.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "出入",
+   "py": "chūrù",
+   "py0": "churu",
+   "sym": "⎕",
+   "en": "quad",
+   "en0": "quad",
+   "kind": "语法",
+   "mono": "输入输出：向外打印一行结果，或者从外面读进来",
+   "dyad": "",
+   "use": "看结果、读进一组数据",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/quad.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "初",
+   "py": "chū",
+   "py0": "chu",
+   "sym": "≠",
+   "en": "not-equals",
+   "en0": "notequals",
+   "kind": "函数",
+   "mono": "首现掩码：第一次出现的给 1，后面重复的给 0",
+   "dyad": "",
+   "use": "挑出第一次见的那几个",
+   "note": "同一个符号的另一种读法：别",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/not-equals.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "除",
+   "py": "chú",
+   "py0": "chu",
+   "sym": "÷",
+   "en": "obelus",
+   "en0": "obelus",
+   "kind": "函数",
+   "mono": "倒数：每个数翻成 1 除以它",
+   "dyad": "除：逐格相除，也可以按一个数平均分",
+   "use": "算平均、按份数分摊",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/obelus.html",
+   "mean": [
+    "reciprocal",
+    "divide"
+   ],
+   "mean0": [
+    "reciprocal",
+    "divide"
+   ],
+   "gl": [
+    "取倒数",
+    "相除"
+   ]
+  },
+  {
+   "hz": "处",
+   "py": "chù",
+   "py0": "chu",
+   "sym": "⍸",
+   "en": "iota-underbar",
+   "en0": "iotaunderbar",
+   "kind": "函数",
+   "mono": "定位：真值在第几个位置",
+   "dyad": "",
+   "use": "找命中的位置",
+   "note": "同一个符号的另一种读法：间",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/iota-underbar.html",
+   "mean": [
+    "where",
+    "interval-index"
+   ],
+   "mean0": [
+    "where",
+    "intervalindex"
+   ],
+   "gl": [
+    "1 在哪",
+    "按区间取"
+   ]
+  },
+  {
+   "hz": "窗",
+   "py": "chuāng",
+   "py0": "chuang",
+   "sym": "↕",
+   "en": "up-down-arrow",
+   "en0": "updownarrow",
+   "kind": "函数",
+   "mono": "相邻对：每两个挨着的配成一对",
+   "dyad": "滑动窗口：按宽度一路滑过去",
+   "use": "算涨跌、算移动平均",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/up-down-arrow.html",
+   "mean": [
+    "pairs",
+    "windows"
+   ],
+   "mean0": [
+    "pairs",
+    "windows"
+   ],
+   "gl": [
+    "相邻成对",
+    "滑窗成对"
+   ]
+  },
+  {
+   "hz": "次",
+   "py": "cì",
+   "py0": "ci",
+   "sym": "⍣",
+   "en": "star-diaeresis",
+   "en0": "stardiaeresis",
+   "kind": "双目运算符",
+   "mono": "反复：把函数重复做几次",
+   "dyad": "",
+   "use": "重复到稳定",
+   "note": "同一个符号的另一种读法：止",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/star-diaeresis.html",
+   "mean": [
+    "power"
+   ],
+   "mean0": [
+    "power"
+   ],
+   "gl": [
+    "反复做"
+   ]
+  },
+  {
+   "hz": "达",
+   "py": "dá",
+   "py0": "da",
+   "sym": "≥",
+   "en": "greater-than-or-equal",
+   "en0": "greaterthanorequal",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "大于等于：逐格判断有没有到下限",
+   "use": "卡下限",
+   "note": "同一个符号的另一种读法：进",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/greater-than-or-equal.html",
+   "mean": [
+    "greater-equal"
+   ],
+   "mean0": [
+    "greaterequal"
+   ],
+   "gl": [
+    "不少于"
+   ]
+  },
+  {
+   "hz": "大",
+   "py": "dà",
+   "py0": "da",
+   "sym": ">",
+   "en": "greater-than",
+   "en0": "greaterthan",
+   "kind": "函数",
+   "mono": "降序排列：按大小从大到小排好",
+   "dyad": "大于：逐格判断谁大",
+   "use": "排榜单、挑高价",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/greater-than.html",
+   "mean": [
+    "sort-down",
+    "greater"
+   ],
+   "mean0": [
+    "sortdown",
+    "greater"
+   ],
+   "gl": [
+    "排在后面",
+    "大于"
+   ]
+  },
+  {
+   "hz": "单",
+   "py": "dān",
+   "py0": "dan",
+   "sym": "ᵘ",
+   "en": "superscript-u",
+   "en0": "superscriptu",
+   "kind": "单目运算符",
+   "mono": "单目：挡住左边那份，只对右边算",
+   "dyad": "",
+   "use": "分组时把标签挡在外面、把函数当单目用",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/superscript-u.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "导",
+   "py": "dǎo",
+   "py0": "dao",
+   "sym": "∂",
+   "en": "partial",
+   "en0": "partial",
+   "kind": "单目运算符",
+   "mono": "导数：求变化率",
+   "dyad": "",
+   "use": "算斜率",
+   "note": "同一个符号的另一种读法：梯",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/partial.html",
+   "mean": [
+    "derivative"
+   ],
+   "mean0": [
+    "derivative"
+   ],
+   "gl": [
+    "求导"
+   ]
+  },
+  {
+   "hz": "等",
+   "py": "děng",
+   "py0": "deng",
+   "sym": "=",
+   "en": "equals",
+   "en0": "equals",
+   "kind": "函数",
+   "mono": "分类：把相同的数编成同一个组号",
+   "dyad": "相等：逐格判断是不是一样",
+   "use": "找重复、判相等",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/equals.html",
+   "mean": [
+    "classify",
+    "equal"
+   ],
+   "mean0": [
+    "classify",
+    "equal"
+   ],
+   "gl": [
+    "分类排队",
+    "相等吗"
+   ]
+  },
+  {
+   "hz": "递",
+   "py": "dì",
+   "py0": "di",
+   "sym": "∇",
+   "en": "del",
+   "en0": "del",
+   "kind": "自变量",
+   "mono": "递归：在自己写的函数里再叫自己一次",
+   "dyad": "",
+   "use": "算阶乘、拆树、走迷宫",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/del.html",
+   "mean": [
+    "recursion"
+   ],
+   "mean0": [
+    "recursion"
+   ],
+   "gl": [
+    "自己调自己"
+   ]
+  },
+  {
+   "hz": "丁",
+   "py": "dīng",
+   "py0": "ding",
+   "sym": "⍹",
+   "en": "omega-underbar",
+   "en0": "omegaunderbar",
+   "kind": "自变量",
+   "mono": "右操作数：运算符右边那个函数",
+   "dyad": "",
+   "use": "自己造运算符时，占住右边",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/omega-underbar.html",
+   "mean": [
+    "right-operand"
+   ],
+   "mean0": [
+    "rightoperand"
+   ],
+   "gl": [
+    "右操作数"
+   ]
+  },
+  {
+   "hz": "独",
+   "py": "dú",
+   "py0": "du",
+   "sym": "∪",
+   "en": "down-shoe",
+   "en0": "downshoe",
+   "kind": "函数",
+   "mono": "去重：只留不同的，重复的扔掉",
+   "dyad": "",
+   "use": "清掉重名",
+   "note": "同一个符号的另一种读法：并",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/down-shoe.html",
+   "mean": [
+    "unique"
+   ],
+   "mean0": [
+    "unique"
+   ],
+   "gl": [
+    "去重"
+   ]
+  },
+  {
+   "hz": "段",
+   "py": "duàn",
+   "py0": "duan",
+   "sym": "⊆",
+   "en": "left-shoe-underbar",
+   "en0": "leftshoeunderbar",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "分段：按标记切成几段",
+   "use": "按段切开算",
+   "note": "同一个符号的另一种读法：巢",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/left-shoe-underbar.html",
+   "mean": [
+    "nest",
+    "partition"
+   ],
+   "mean0": [
+    "nest",
+    "partition"
+   ],
+   "gl": [
+    "逐项装盒",
+    "按段切"
+   ]
+  },
+  {
+   "hz": "对",
+   "py": "duì",
+   "py0": "dui",
+   "sym": "⊛",
+   "en": "circle-star",
+   "en0": "circlestar",
+   "kind": "函数",
+   "mono": "自然对数：问 e 要抬几次才够这个数",
+   "dyad": "对数：按指定的底来算",
+   "use": "算翻倍要几轮、把大数压小",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle-star.html",
+   "mean": [
+    "natural-log",
+    "logarithm"
+   ],
+   "mean0": [
+    "naturallog",
+    "logarithm"
+   ],
+   "gl": [
+    "自然对数",
+    "求对数"
+   ]
+  },
+  {
+   "hz": "翻",
+   "py": "fān",
+   "py0": "fan",
+   "sym": "⍉",
+   "en": "circle-backslash",
+   "en0": "circlebackslash",
+   "kind": "函数",
+   "mono": "转置：行列对调",
+   "dyad": "重排轴：按给的一串数字换轴",
+   "use": "横表变竖表",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle-backslash.html",
+   "mean": [
+    "transpose",
+    "reorder-axes"
+   ],
+   "mean0": [
+    "transpose",
+    "reorderaxes"
+   ],
+   "gl": [
+    "转置",
+    "换轴排"
+   ]
+  },
+  {
+   "hz": "方",
+   "py": "fāng",
+   "py0": "fang",
+   "sym": "⊼",
+   "en": "wedge-bar",
+   "en0": "wedgebar",
+   "kind": "函数",
+   "mono": "平方：每个数自己乘自己",
+   "dyad": "",
+   "use": "算面积、算方差",
+   "note": "同一个符号的另一种读法：否",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/wedge-bar.html",
+   "mean": [
+    "square",
+    "nand"
+   ],
+   "mean0": [
+    "square",
+    "nand"
+   ],
+   "gl": [
+    "平方",
+    "与非"
+   ]
+  },
+  {
+   "hz": "非",
+   "py": "fēi",
+   "py0": "fei",
+   "sym": "~",
+   "en": "tilde",
+   "en0": "tilde",
+   "kind": "函数",
+   "mono": "取非：真变假、假变真",
+   "dyad": "",
+   "use": "把真假翻过来",
+   "note": "同一个符号的另一种读法：无",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/tilde.html",
+   "mean": [
+    "not"
+   ],
+   "mean0": [
+    "not"
+   ],
+   "gl": [
+    "取反"
+   ]
+  },
+  {
+   "hz": "否",
+   "py": "fǒu",
+   "py0": "fou",
+   "sym": "⊼",
+   "en": "wedge-bar",
+   "en0": "wedgebar",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "与非：先与再翻脸",
+   "use": "做反向判断",
+   "note": "同一个符号的另一种读法：方",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/wedge-bar.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "负",
+   "py": "fù",
+   "py0": "fu",
+   "sym": "¯",
+   "en": "overbar",
+   "en0": "overbar",
+   "kind": "字面量",
+   "mono": "负号：贴在数字前面，表示这是个负数",
+   "dyad": "",
+   "use": "记欠账、零下的温度",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/overbar.html",
+   "mean": [
+    "negative"
+   ],
+   "mean0": [
+    "negative"
+   ],
+   "gl": [
+    "负号"
+   ]
+  },
+  {
+   "hz": "复",
+   "py": "fù",
+   "py0": "fu",
+   "sym": "#",
+   "en": "hash",
+   "en0": "hash",
+   "kind": "函数",
+   "mono": "连续段：同样的值连在一起，算几段、每段多长",
+   "dyad": "复制：按次数把每项重复几遍",
+   "use": "数连续几天、按次数铺开",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/hash.html",
+   "mean": [
+    "runs",
+    "replicate"
+   ],
+   "mean0": [
+    "runs",
+    "replicate"
+   ],
+   "gl": [
+    "分成几段",
+    "复制几次"
+   ]
+  },
+  {
+   "hz": "隔",
+   "py": "gé",
+   "py0": "ge",
+   "sym": "⁝",
+   "en": "tricolon",
+   "en0": "tricolon",
+   "kind": "语法",
+   "mono": "隔开：把左边那段当成独立的一块，先算它，不是留白",
+   "dyad": "",
+   "use": "同一行里分块算",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/tricolon.html",
+   "mean": [
+    "token-separator"
+   ],
+   "mean0": [
+    "tokenseparator"
+   ],
+   "gl": [
+    "先算左边"
+   ]
+  },
+  {
+   "hz": "根",
+   "py": "gēn",
+   "py0": "gen",
+   "sym": "√",
+   "en": "radical",
+   "en0": "radical",
+   "kind": "函数",
+   "mono": "平方根：开二次方",
+   "dyad": "方根：右边给次数，左边给数",
+   "use": "算标准差、算边长",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/radical.html",
+   "mean": [
+    "sqrt",
+    "root"
+   ],
+   "mean0": [
+    "sqrt",
+    "root"
+   ],
+   "gl": [
+    "开平方",
+    "开几次方"
+   ]
+  },
+  {
+   "hz": "号",
+   "py": "hào",
+   "py0": "hao",
+   "sym": "×",
+   "en": "times",
+   "en0": "times",
+   "kind": "函数",
+   "mono": "取方向：只留正负号，正数给 1、负数给 -1",
+   "dyad": "",
+   "use": "只看正负，不看大小",
+   "note": "同一个符号的另一种读法：乘",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/times.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "合",
+   "py": "hé",
+   "py0": "he",
+   "sym": "⊃",
+   "en": "right-shoe",
+   "en0": "rightshoe",
+   "kind": "函数",
+   "mono": "展开：把盒子拆开还回来",
+   "dyad": "",
+   "use": "把打包的还原",
+   "note": "同一个符号的另一种读法：选",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/right-shoe.html",
+   "mean": [
+    "mix"
+   ],
+   "mean0": [
+    "mix"
+   ],
+   "gl": [
+    "打开盒子"
+   ]
+  },
+  {
+   "hz": "后",
+   "py": "hòu",
+   "py0": "hou",
+   "sym": "↢",
+   "en": "left-tail-arrow",
+   "en0": "lefttailarrow",
+   "kind": "双目运算符",
+   "mono": "后行：先做左边，再做右边",
+   "dyad": "",
+   "use": "倒着串",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/left-tail-arrow.html",
+   "mean": [
+    "after"
+   ],
+   "mean0": [
+    "after"
+   ],
+   "gl": [
+    "后做右边"
+   ]
+  },
+  {
+   "hz": "换",
+   "py": "huàn",
+   "py0": "huan",
+   "sym": "⍨",
+   "en": "tilde-diaeresis",
+   "en0": "tildediaeresis",
+   "kind": "单目运算符",
+   "mono": "",
+   "dyad": "交换：把左右参数对调",
+   "use": "反过来算",
+   "note": "同一个符号的另一种读法：己",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/tilde-diaeresis.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "汇",
+   "py": "huì",
+   "py0": "hui",
+   "sym": "⌿",
+   "en": "slash-bar",
+   "en0": "slashbar",
+   "kind": "单目运算符",
+   "mono": "首维归约：只压最外层",
+   "dyad": "",
+   "use": "按列汇总",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/slash-bar.html",
+   "mean": [
+    "reduce-first"
+   ],
+   "mean0": [
+    "reducefirst"
+   ],
+   "gl": [
+    "按列归约"
+   ]
+  },
+  {
+   "hz": "或",
+   "py": "huò",
+   "py0": "huo",
+   "sym": "∨",
+   "en": "vee",
+   "en0": "vee",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "或：只要有一边真就算真",
+   "use": "满足任意一条就算",
+   "note": "同一个符号的另一种读法：析",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/vee.html",
+   "mean": [
+    "real-imag",
+    "or"
+   ],
+   "mean0": [
+    "realimag",
+    "or"
+   ],
+   "gl": [
+    "拆实虚",
+    "或者"
+   ]
+  },
+  {
+   "hz": "极",
+   "py": "jí",
+   "py0": "ji",
+   "sym": "∧",
+   "en": "wedge",
+   "en0": "wedge",
+   "kind": "函数",
+   "mono": "极坐标：把复数变成半径",
+   "dyad": "",
+   "use": "算模长",
+   "note": "同一个符号的另一种读法：且",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/wedge.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "己",
+   "py": "jǐ",
+   "py0": "ji",
+   "sym": "⍨",
+   "en": "tilde-diaeresis",
+   "en0": "tildediaeresis",
+   "kind": "单目运算符",
+   "mono": "自身：两边的参数都用同一个值",
+   "dyad": "",
+   "use": "自己和自己比",
+   "note": "同一个符号的另一种读法：换",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/tilde-diaeresis.html",
+   "mean": [
+    "self"
+   ],
+   "mean0": [
+    "self"
+   ],
+   "gl": [
+    "自己配自己"
+   ]
+  },
+  {
+   "hz": "加",
+   "py": "jiā",
+   "py0": "jia",
+   "sym": "+",
+   "en": "plus",
+   "en0": "plus",
+   "kind": "函数",
+   "mono": "共轭：复数的虚部翻个号，实数原样返回",
+   "dyad": "加：两个数、两行数或两张表逐格相加",
+   "use": "算总价、把两块数据合起来",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/plus.html",
+   "mean": [
+    "conjugate",
+    "add"
+   ],
+   "mean0": [
+    "conjugate",
+    "add"
+   ],
+   "gl": [
+    "照镜子",
+    "加起来"
+   ]
+  },
+  {
+   "hz": "甲",
+   "py": "jiǎ",
+   "py0": "jia",
+   "sym": "α",
+   "en": "alpha",
+   "en0": "alpha",
+   "kind": "自变量",
+   "mono": "左自变量：函数体里代表左边传进来的值",
+   "dyad": "",
+   "use": "自己写函数时，左边留个位置",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/alpha.html",
+   "mean": [
+    "left-argument"
+   ],
+   "mean0": [
+    "leftargument"
+   ],
+   "gl": [
+    "左边参数"
+   ]
+  },
+  {
+   "hz": "间",
+   "py": "jiān",
+   "py0": "jian",
+   "sym": "⍸",
+   "en": "iota-underbar",
+   "en0": "iotaunderbar",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "区间索引：某个数落在哪个区间",
+   "use": "分档",
+   "note": "同一个符号的另一种读法：处",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/iota-underbar.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "兼",
+   "py": "jiān",
+   "py0": "jian",
+   "sym": "⊘",
+   "en": "circle-slash",
+   "en0": "circleslash",
+   "kind": "双目运算符",
+   "mono": "双价兼容：让一个函数既能单目又能双目",
+   "dyad": "",
+   "use": "一个函数两用",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle-slash.html",
+   "mean": [
+    "valences"
+   ],
+   "mean0": [
+    "valences"
+   ],
+   "gl": [
+    "两种都能用"
+   ]
+  },
+  {
+   "hz": "拣",
+   "py": "jiǎn",
+   "py0": "jian",
+   "sym": "!",
+   "en": "exclamation",
+   "en0": "exclamation",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "组合数：从一堆里挑几个，有多少种挑法",
+   "use": "算抽奖概率",
+   "note": "同一个符号的另一种读法：阶",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/exclamation.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "减",
+   "py": "jiǎn",
+   "py0": "jian",
+   "sym": "-",
+   "en": "minus",
+   "en0": "minus",
+   "kind": "函数",
+   "mono": "取负：正变负、负变正，整片数据一起翻",
+   "dyad": "减：逐格相减，也可以整片减去一个数",
+   "use": "算差价、算亏了几天",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/minus.html",
+   "mean": [
+    "negate",
+    "subtract"
+   ],
+   "mean0": [
+    "negate",
+    "subtract"
+   ],
+   "gl": [
+    "取相反",
+    "相减"
+   ]
+  },
+  {
+   "hz": "键",
+   "py": "jiàn",
+   "py0": "jian",
+   "sym": ":",
+   "en": "colon",
+   "en0": "colon",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "按键分组：同样的键归成一堆再算",
+   "use": "分类汇总",
+   "note": "同一个符号的另一种读法：卸",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/colon.html",
+   "mean": [
+    "unkey",
+    "keyed"
+   ],
+   "mean0": [
+    "unkey",
+    "keyed"
+   ],
+   "gl": [
+    "拆成键值",
+    "按键分组"
+   ]
+  },
+  {
+   "hz": "降",
+   "py": "jiàng",
+   "py0": "jiang",
+   "sym": "⍒",
+   "en": "del-stile",
+   "en0": "delstile",
+   "kind": "函数",
+   "mono": "降序下标：按从大到小，每个该排第几位",
+   "dyad": "按键降序：按另一组键倒着排",
+   "use": "排榜单",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/del-stile.html",
+   "mean": [
+    "grade-down",
+    "grade-down-by"
+   ],
+   "mean0": [
+    "gradedown",
+    "gradedownby"
+   ],
+   "gl": [
+    "排降位置",
+    "按它排降"
+   ]
+  },
+  {
+   "hz": "交",
+   "py": "jiāo",
+   "py0": "jiao",
+   "sym": "∩",
+   "en": "up-shoe",
+   "en0": "upshoe",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "交集：两边都有的才留",
+   "use": "找共同点",
+   "note": "同一个符号的另一种读法：重",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/up-shoe.html",
+   "mean": [
+    "duplicates",
+    "intersection"
+   ],
+   "mean0": [
+    "duplicates",
+    "intersection"
+   ],
+   "gl": [
+    "找重复",
+    "共同的"
+   ]
+  },
+  {
+   "hz": "阶",
+   "py": "jiē",
+   "py0": "jie",
+   "sym": "!",
+   "en": "exclamation",
+   "en0": "exclamation",
+   "kind": "函数",
+   "mono": "阶乘：1 一路乘到它自己",
+   "dyad": "",
+   "use": "算排法有多少种",
+   "note": "同一个符号的另一种读法：拣",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/exclamation.html",
+   "mean": [
+    "factorial",
+    "binomial"
+   ],
+   "mean0": [
+    "factorial",
+    "binomial"
+   ],
+   "gl": [
+    "算阶乘",
+    "挑组合"
+   ]
+  },
+  {
+   "hz": "接",
+   "py": "jiē",
+   "py0": "jie",
+   "sym": "⍪",
+   "en": "comma-bar",
+   "en0": "commabar",
+   "kind": "函数",
+   "mono": "成表：把一条数摆成一列",
+   "dyad": "",
+   "use": "把清单立起来",
+   "note": "同一个符号的另一种读法：矩",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/comma-bar.html",
+   "mean": [
+    "table",
+    "catenate-first"
+   ],
+   "mean0": [
+    "table",
+    "catenatefirst"
+   ],
+   "gl": [
+    "变成表",
+    "竖着接"
+   ]
+  },
+  {
+   "hz": "解",
+   "py": "jiě",
+   "py0": "jie",
+   "sym": "⌹",
+   "en": "domino",
+   "en0": "domino",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "矩阵除法：用左边去解右边",
+   "use": "拟合曲线、解方程",
+   "note": "同一个符号的另一种读法：逆",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/domino.html",
+   "mean": [
+    "matrix-divide"
+   ],
+   "mean0": [
+    "matrixdivide"
+   ],
+   "gl": [
+    "矩阵除法"
+   ]
+  },
+  {
+   "hz": "进",
+   "py": "jìn",
+   "py0": "jin",
+   "sym": "≥",
+   "en": "greater-than-or-equal",
+   "en0": "greaterthanorequal",
+   "kind": "函数",
+   "mono": "加一：每个数都加上一",
+   "dyad": "",
+   "use": "往后挪一格",
+   "note": "同一个符号的另一种读法：达",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/greater-than-or-equal.html",
+   "mean": [
+    "increment"
+   ],
+   "mean0": [
+    "increment"
+   ],
+   "gl": [
+    "加一"
+   ]
+  },
+  {
+   "hz": "经",
+   "py": "jīng",
+   "py0": "jing",
+   "sym": "⍥",
+   "en": "circle-diaeresis",
+   "en0": "circlediaeresis",
+   "kind": "双目运算符",
+   "mono": "覆盖：把中间结果一直传给左边",
+   "dyad": "",
+   "use": "接着算、串起来",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle-diaeresis.html",
+   "mean": [
+    "over"
+   ],
+   "mean0": [
+    "over"
+   ],
+   "gl": [
+    "覆盖上去"
+   ]
+  },
+  {
+   "hz": "矩",
+   "py": "jǔ",
+   "py0": "ju",
+   "sym": "⍪",
+   "en": "comma-bar",
+   "en0": "commabar",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "前置拼接：把左边接在右边前面",
+   "use": "拼表、加一列",
+   "note": "同一个符号的另一种读法：接",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/comma-bar.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "句",
+   "py": "jù",
+   "py0": "ju",
+   "sym": "◇",
+   "en": "diamond",
+   "en0": "diamond",
+   "kind": "语法",
+   "mono": "语句分隔：一行里把前后两句分开，各算各的",
+   "dyad": "",
+   "use": "一行写两件事",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/diamond.html",
+   "mean": [
+    "separator"
+   ],
+   "mean0": [
+    "separator"
+   ],
+   "gl": [
+    "分句"
+   ]
+  },
+  {
+   "hz": "空",
+   "py": "kōng",
+   "py0": "kong",
+   "sym": "⍬",
+   "en": "zilde",
+   "en0": "zilde",
+   "kind": "字面量",
+   "mono": "空数组：什么都没有，长度是零",
+   "dyad": "",
+   "use": "先占个位，等会儿再填",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/zilde.html",
+   "mean": [
+    "empty"
+   ],
+   "mean0": [
+    "empty"
+   ],
+   "gl": [
+    "空数组"
+   ]
+  },
+  {
+   "hz": "累",
+   "py": "lèi",
+   "py0": "lei",
+   "sym": "\\",
+   "en": "backslash",
+   "en0": "backslash",
+   "kind": "单目运算符",
+   "mono": "扫描：一路算，一路把每步结果留下来",
+   "dyad": "",
+   "use": "累计求和",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/backslash.html",
+   "mean": [
+    "scan"
+   ],
+   "mean0": [
+    "scan"
+   ],
+   "gl": [
+    "累加"
+   ]
+  },
+  {
+   "hz": "连",
+   "py": "lián",
+   "py0": "lian",
+   "sym": ",",
+   "en": "comma",
+   "en0": "comma",
+   "kind": "函数",
+   "mono": "拉平：不管原来几行，摊成一条",
+   "dyad": "拼接：两段接在一起",
+   "use": "把几个月的数据接成一整条",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/comma.html",
+   "mean": [
+    "ravel",
+    "catenate"
+   ],
+   "mean0": [
+    "ravel",
+    "catenate"
+   ],
+   "gl": [
+    "全拉平",
+    "接一起"
+   ]
+  },
+  {
+   "hz": "邻",
+   "py": "lín",
+   "py0": "lin",
+   "sym": "⌺",
+   "en": "quad-diamond",
+   "en0": "quaddiamond",
+   "kind": "双目运算符",
+   "mono": "邻域：按窗口取周围一圈",
+   "dyad": "",
+   "use": "算局部",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/quad-diamond.html",
+   "mean": [
+    "stencil"
+   ],
+   "mean0": [
+    "stencil"
+   ],
+   "gl": [
+    "邻域"
+   ]
+  },
+  {
+   "hz": "零",
+   "py": "líng",
+   "py0": "ling",
+   "sym": "⌻",
+   "en": "quad-jot",
+   "en0": "quadjot",
+   "kind": "函数",
+   "mono": "求根：多项式等于零的那些点",
+   "dyad": "",
+   "use": "解方程",
+   "note": "同一个符号的另一种读法：值",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/quad-jot.html",
+   "mean": [
+    "roots"
+   ],
+   "mean0": [
+    "roots"
+   ],
+   "gl": [
+    "找零点"
+   ]
+  },
+  {
+   "hz": "幂",
+   "py": "mì",
+   "py0": "mi",
+   "sym": "*",
+   "en": "star",
+   "en0": "star",
+   "kind": "函数",
+   "mono": "指数：把 e 抬到这么多次方",
+   "dyad": "乘方：左边是底、右边是次数",
+   "use": "算复利、算增长",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/star.html",
+   "mean": [
+    "exponential",
+    "exponent"
+   ],
+   "mean0": [
+    "exponential",
+    "exponent"
+   ],
+   "gl": [
+    "e 的幂",
+    "乘方"
+   ]
+  },
+  {
+   "hz": "莫",
+   "py": "mò",
+   "py0": "mo",
+   "sym": "⊽",
+   "en": "vee-bar",
+   "en0": "veebar",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "或非：先或再翻脸",
+   "use": "做排除判断",
+   "note": "同一个符号的另一种读法：双",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/vee-bar.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "内",
+   "py": "nèi",
+   "py0": "nei",
+   "sym": ".",
+   "en": "dot",
+   "en0": "dot",
+   "kind": "双目运算符",
+   "mono": "行列式：方阵的行列式",
+   "dyad": "内积：先乘再一路加成一格",
+   "use": "矩阵相乘、算相关",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/dot.html",
+   "mean": [
+    "inner-product"
+   ],
+   "mean0": [
+    "innerproduct"
+   ],
+   "gl": [
+    "内积"
+   ]
+  },
+  {
+   "hz": "逆",
+   "py": "nì",
+   "py0": "ni",
+   "sym": "⌹",
+   "en": "domino",
+   "en0": "domino",
+   "kind": "函数",
+   "mono": "矩阵求逆：求那张表的逆",
+   "dyad": "",
+   "use": "解方程",
+   "note": "同一个符号的另一种读法：解",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/domino.html",
+   "mean": [
+    "matrix-inverse"
+   ],
+   "mean0": [
+    "matrixinverse"
+   ],
+   "gl": [
+    "矩阵求逆"
+   ]
+  },
+  {
+   "hz": "且",
+   "py": "qiě",
+   "py0": "qie",
+   "sym": "∧",
+   "en": "wedge",
+   "en0": "wedge",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "与：两边都是真才算真",
+   "use": "几个条件同时满足",
+   "note": "同一个符号的另一种读法：极",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/wedge.html",
+   "mean": [
+    "polar",
+    "and"
+   ],
+   "mean0": [
+    "polar",
+    "and"
+   ],
+   "gl": [
+    "极坐标",
+    "并且"
+   ]
+  },
+  {
+   "hz": "取",
+   "py": "qǔ",
+   "py0": "qu",
+   "sym": "↑",
+   "en": "up-arrow",
+   "en0": "uparrow",
+   "kind": "函数",
+   "mono": "首项：拿第一个",
+   "dyad": "取前：从前面取几个，负数就从后取",
+   "use": "取最新一条、取前几名",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/up-arrow.html",
+   "mean": [
+    "first",
+    "take"
+   ],
+   "mean0": [
+    "first",
+    "take"
+   ],
+   "gl": [
+    "拿第一个",
+    "拿前几个"
+   ]
+  },
+  {
+   "hz": "去",
+   "py": "qù",
+   "py0": "qu",
+   "sym": "↓",
+   "en": "down-arrow",
+   "en0": "downarrow",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "去掉：从前面扔掉几个，负数从后扔",
+   "use": "丢掉开头",
+   "note": "同一个符号的另一种读法：拆",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/down-arrow.html",
+   "mean": [
+    "drop"
+   ],
+   "mean0": [
+    "drop"
+   ],
+   "gl": [
+    "删掉前面"
+   ]
+  },
+  {
+   "hz": "群",
+   "py": "qún",
+   "py0": "qun",
+   "sym": "⍷",
+   "en": "epsilon-underbar",
+   "en0": "epsilonunderbar",
+   "kind": "函数",
+   "mono": "分组：把一长条按值切成几堆",
+   "dyad": "",
+   "use": "按类分开",
+   "note": "同一个符号的另一种读法：寻",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/epsilon-underbar.html",
+   "mean": [
+    "groups"
+   ],
+   "mean0": [
+    "groups"
+   ],
+   "gl": [
+    "分组"
+   ]
+  },
+  {
+   "hz": "若",
+   "py": "ruò",
+   "py0": "ruo",
+   "sym": "?",
+   "en": "question",
+   "en0": "question",
+   "kind": "语法",
+   "mono": "谓词：给条件函数留一个位置，真假由它决定",
+   "dyad": "",
+   "use": "按条件挑着做",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/question.html",
+   "mean": [
+    "predicate"
+   ],
+   "mean0": [
+    "predicate"
+   ],
+   "gl": [
+    "条件"
+   ]
+  },
+  {
+   "hz": "上",
+   "py": "shàng",
+   "py0": "shang",
+   "sym": "⌈",
+   "en": "upstile",
+   "en0": "upstile",
+   "kind": "函数",
+   "mono": "上取整：小数往上进成整数",
+   "dyad": "取大：两个数或两张表里挑大的",
+   "use": "不够一小时也算一小时、挑出高的",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/upstile.html",
+   "mean": [
+    "ceiling",
+    "maximum"
+   ],
+   "mean0": [
+    "ceiling",
+    "maximum"
+   ],
+   "gl": [
+    "往上取整",
+    "挑大的"
+   ]
+  },
+  {
+   "hz": "深",
+   "py": "shēn",
+   "py0": "shen",
+   "sym": "≡",
+   "en": "equal-underbar",
+   "en0": "equalunderbar",
+   "kind": "函数",
+   "mono": "嵌套深度：问这堆东西套了几层",
+   "dyad": "",
+   "use": "看套了几层",
+   "note": "同一个符号的另一种读法：同",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/equal-underbar.html",
+   "mean": [
+    "depth"
+   ],
+   "mean0": [
+    "depth"
+   ],
+   "gl": [
+    "算层数"
+   ]
+  },
+  {
+   "hz": "升",
+   "py": "shēng",
+   "py0": "sheng",
+   "sym": "⍋",
+   "en": "delta-stile",
+   "en0": "deltastile",
+   "kind": "函数",
+   "mono": "升序下标：按从小到大，每个该排第几位",
+   "dyad": "按键升序：按另一组键来排",
+   "use": "排队取号",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/delta-stile.html",
+   "mean": [
+    "grade-up",
+    "grade-up-by"
+   ],
+   "mean0": [
+    "gradeup",
+    "gradeupby"
+   ],
+   "gl": [
+    "排升位置",
+    "按它排升"
+   ]
+  },
+  {
+   "hz": "是",
+   "py": "shì",
+   "py0": "shi",
+   "sym": "←",
+   "en": "left-arrow",
+   "en0": "leftarrow",
+   "kind": "语法",
+   "mono": "赋值：把右边的结果起个名字存起来，后面随叫随到",
+   "dyad": "",
+   "use": "给数据起名字，像把账记进账本",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/left-arrow.html",
+   "mean": [
+    "assign"
+   ],
+   "mean0": [
+    "assign"
+   ],
+   "gl": [
+    "给名字"
+   ]
+  },
+  {
+   "hz": "属",
+   "py": "shǔ",
+   "py0": "shu",
+   "sym": "∊",
+   "en": "epsilon",
+   "en0": "epsilon",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "属于：某个值在不在里面",
+   "use": "查某样东西有没有",
+   "note": "同一个符号的另一种读法：展",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/epsilon.html",
+   "mean": [
+    "enlist",
+    "member"
+   ],
+   "mean0": [
+    "enlist",
+    "member"
+   ],
+   "gl": [
+    "压平",
+    "在不在里"
+   ]
+  },
+  {
+   "hz": "数",
+   "py": "shù",
+   "py0": "shu",
+   "sym": "≢",
+   "en": "equal-underbar-slash",
+   "en0": "equalunderbarslash",
+   "kind": "函数",
+   "mono": "计数：只问一共有几个",
+   "dyad": "",
+   "use": "数个数",
+   "note": "同一个符号的另一种读法：异",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/equal-underbar-slash.html",
+   "mean": [
+    "tally"
+   ],
+   "mean0": [
+    "tally"
+   ],
+   "gl": [
+    "数个数"
+   ]
+  },
+  {
+   "hz": "双",
+   "py": "shuāng",
+   "py0": "shuang",
+   "sym": "⊽",
+   "en": "vee-bar",
+   "en0": "veebar",
+   "kind": "函数",
+   "mono": "加倍：每个数乘二",
+   "dyad": "",
+   "use": "翻倍",
+   "note": "同一个符号的另一种读法：莫",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/vee-bar.html",
+   "mean": [
+    "double",
+    "nor"
+   ],
+   "mean0": [
+    "double",
+    "nor"
+   ],
+   "gl": [
+    "加倍",
+    "或非"
+   ]
+  },
+  {
+   "hz": "素",
+   "py": "sù",
+   "py0": "su",
+   "sym": "⍭",
+   "en": "stile-tilde",
+   "en0": "stiletilde",
+   "kind": "函数",
+   "mono": "素数判定：是不是只能被 1 和自己整除",
+   "dyad": "素数模式：按规格把素因子拆出来",
+   "use": "查质数、练加密",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/stile-tilde.html",
+   "mean": [
+    "prime",
+    "prime-mode"
+   ],
+   "mean0": [
+    "prime",
+    "primemode"
+   ],
+   "gl": [
+    "是素数吗",
+    "素数模样"
+   ]
+  },
+  {
+   "hz": "索",
+   "py": "suǒ",
+   "py0": "suo",
+   "sym": "⌷",
+   "en": "squad",
+   "en0": "squad",
+   "kind": "函数",
+   "mono": "实体化：把装着的盒子摊成真数据",
+   "dyad": "索引：按位置取格子，可以带轴",
+   "use": "按行列取一格",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/squad.html",
+   "mean": [
+    "materialise",
+    "index"
+   ],
+   "mean0": [
+    "materialise",
+    "index"
+   ],
+   "gl": [
+    "摊成实体",
+    "按编号取"
+   ]
+  },
+  {
+   "hz": "梯",
+   "py": "tī",
+   "py0": "ti",
+   "sym": "∂",
+   "en": "partial",
+   "en0": "partial",
+   "kind": "单目运算符",
+   "mono": "同一个符号的另一种写法：求变化率",
+   "dyad": "",
+   "use": "算斜率",
+   "note": "同一个符号的另一种读法：导",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/partial.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "同",
+   "py": "tóng",
+   "py0": "tong",
+   "sym": "≡",
+   "en": "equal-underbar",
+   "en0": "equalunderbar",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "全等匹配：形状和内容完全一样",
+   "use": "核对是不是一模一样",
+   "note": "同一个符号的另一种读法：深",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/equal-underbar.html",
+   "mean": [
+    "match"
+   ],
+   "mean0": [
+    "match"
+   ],
+   "gl": [
+    "完全一样"
+   ]
+  },
+  {
+   "hz": "退",
+   "py": "tuì",
+   "py0": "tui",
+   "sym": "≤",
+   "en": "less-than-or-equal",
+   "en0": "lessthanorequal",
+   "kind": "函数",
+   "mono": "减一：每个数都减去一",
+   "dyad": "",
+   "use": "往前挪一格",
+   "note": "同一个符号的另一种读法：限",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/less-than-or-equal.html",
+   "mean": [
+    "decrement"
+   ],
+   "mean0": [
+    "decrement"
+   ],
+   "gl": [
+    "减一"
+   ]
+  },
+  {
+   "hz": "位",
+   "py": "wèi",
+   "py0": "wei",
+   "sym": "ι",
+   "en": "iota",
+   "en0": "iota",
+   "kind": "函数",
+   "mono": "序号：从 0 数起的一串位置号",
+   "dyad": "查找下标：某个值出现在第几个位置",
+   "use": "给每样东西编号、找位置",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/iota.html",
+   "mean": [
+    "indices",
+    "index-of"
+   ],
+   "mean0": [
+    "indices",
+    "indexof"
+   ],
+   "gl": [
+    "从 0 编号",
+    "找位置"
+   ]
+  },
+  {
+   "hz": "文",
+   "py": "wén",
+   "py0": "wen",
+   "sym": "⍕",
+   "en": "thorn",
+   "en0": "thorn",
+   "kind": "函数",
+   "mono": "格式化：把数变成好看的字符串",
+   "dyad": "按格式输出：给出宽度和小数位",
+   "use": "打印报表、对齐数字",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/thorn.html",
+   "mean": [
+    "format",
+    "format-spec"
+   ],
+   "mean0": [
+    "format",
+    "formatspec"
+   ],
+   "gl": [
+    "转成文字",
+    "按样子打"
+   ]
+  },
+  {
+   "hz": "无",
+   "py": "wú",
+   "py0": "wu",
+   "sym": "~",
+   "en": "tilde",
+   "en0": "tilde",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "差集：从左边剔掉右边出现过的",
+   "use": "筛掉不要的",
+   "note": "同一个符号的另一种读法：非",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/tilde.html",
+   "mean": [
+    "without"
+   ],
+   "mean0": [
+    "without"
+   ],
+   "gl": [
+    "去掉这些"
+   ]
+  },
+  {
+   "hz": "析",
+   "py": "xī",
+   "py0": "xi",
+   "sym": "∨",
+   "en": "vee",
+   "en0": "vee",
+   "kind": "函数",
+   "mono": "实部虚部：把复数拆成两行",
+   "dyad": "",
+   "use": "把复数拆开看",
+   "note": "同一个符号的另一种读法：或",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/vee.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "系",
+   "py": "xì",
+   "py0": "xi",
+   "sym": "•",
+   "en": "bullet",
+   "en0": "bullet",
+   "kind": "系统",
+   "mono": "系统指令：给引擎下一条命令，比如读偏好、改设置",
+   "dyad": "",
+   "use": "改设置、查引擎状态",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/bullet.html",
+   "mean": [
+    "system"
+   ],
+   "mean0": [
+    "system"
+   ],
+   "gl": [
+    "系统指令"
+   ]
+  },
+  {
+   "hz": "下",
+   "py": "xià",
+   "py0": "xia",
+   "sym": "⌊",
+   "en": "downstile",
+   "en0": "downstile",
+   "kind": "函数",
+   "mono": "下取整：小数往下舍成整数",
+   "dyad": "取小：两个数或两张表里挑小的",
+   "use": "抹掉零头、挑出低的",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/downstile.html",
+   "mean": [
+    "floor",
+    "minimum"
+   ],
+   "mean0": [
+    "floor",
+    "minimum"
+   ],
+   "gl": [
+    "往下取整",
+    "挑小的"
+   ]
+  },
+  {
+   "hz": "先",
+   "py": "xiān",
+   "py0": "xian",
+   "sym": "↣",
+   "en": "right-tail-arrow",
+   "en0": "righttailarrow",
+   "kind": "双目运算符",
+   "mono": "先行：先做右边，再拿结果做左边",
+   "dyad": "",
+   "use": "串两条处理",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/right-tail-arrow.html",
+   "mean": [
+    "before"
+   ],
+   "mean0": [
+    "before"
+   ],
+   "gl": [
+    "先做左边"
+   ]
+  },
+  {
+   "hz": "限",
+   "py": "xiàn",
+   "py0": "xian",
+   "sym": "≤",
+   "en": "less-than-or-equal",
+   "en0": "lessthanorequal",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "小于等于：逐格判断有没有超上限",
+   "use": "卡上限",
+   "note": "同一个符号的另一种读法：退",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/less-than-or-equal.html",
+   "mean": [
+    "less-equal"
+   ],
+   "mean0": [
+    "lessequal"
+   ],
+   "gl": [
+    "不超过"
+   ]
+  },
+  {
+   "hz": "小",
+   "py": "xiǎo",
+   "py0": "xiao",
+   "sym": "<",
+   "en": "less-than",
+   "en0": "lessthan",
+   "kind": "函数",
+   "mono": "升序排列：按大小从小到大排好",
+   "dyad": "小于：逐格判断谁小",
+   "use": "排队、按价格排序",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/less-than.html",
+   "mean": [
+    "sort-up",
+    "less"
+   ],
+   "mean0": [
+    "sortup",
+    "less"
+   ],
+   "gl": [
+    "排在前面",
+    "小于"
+   ]
+  },
+  {
+   "hz": "卸",
+   "py": "xiè",
+   "py0": "xie",
+   "sym": ":",
+   "en": "colon",
+   "en0": "colon",
+   "kind": "函数",
+   "mono": "解键：把按组号排好的结果摊回平铺",
+   "dyad": "",
+   "use": "把分组结果还原",
+   "note": "同一个符号的另一种读法：键",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/colon.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "行",
+   "py": "xíng",
+   "py0": "xing",
+   "sym": "⍎",
+   "en": "hydrant",
+   "en0": "hydrant",
+   "kind": "函数",
+   "mono": "执行：把一段文字当成代码跑一遍",
+   "dyad": "在指定环境里执行",
+   "use": "让程序自己写程序",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/hydrant.html",
+   "mean": [
+    "execute",
+    "execute-in"
+   ],
+   "mean0": [
+    "execute",
+    "executein"
+   ],
+   "gl": [
+    "执行代码",
+    "在环境里跑"
+   ]
+  },
+  {
+   "hz": "形",
+   "py": "xíng",
+   "py0": "xing",
+   "sym": "ρ",
+   "en": "rho",
+   "en0": "rho",
+   "kind": "函数",
+   "mono": "形状：问这组数排成几行几列",
+   "dyad": "重塑：按给定的行列重新摆",
+   "use": "把长串摆成表、摆成矩阵",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/rho.html",
+   "mean": [
+    "shape",
+    "reshape"
+   ],
+   "mean0": [
+    "shape",
+    "reshape"
+   ],
+   "gl": [
+    "看形状",
+    "变形"
+   ]
+  },
+  {
+   "hz": "续",
+   "py": "xù",
+   "py0": "xu",
+   "sym": "⍀",
+   "en": "backslash-bar",
+   "en0": "backslashbar",
+   "kind": "单目运算符",
+   "mono": "首维扫描：只在最外层一路算一路留",
+   "dyad": "",
+   "use": "按列累计",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/backslash-bar.html",
+   "mean": [
+    "scan-first"
+   ],
+   "mean0": [
+    "scanfirst"
+   ],
+   "gl": [
+    "按列累加"
+   ]
+  },
+  {
+   "hz": "选",
+   "py": "xuǎn",
+   "py0": "xuan",
+   "sym": "⊃",
+   "en": "right-shoe",
+   "en0": "rightshoe",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "选取：按位置从里面取出来",
+   "use": "从一堆里取第几条",
+   "note": "同一个符号的另一种读法：合",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/right-shoe.html",
+   "mean": [
+    "pick"
+   ],
+   "mean0": [
+    "pick"
+   ],
+   "gl": [
+    "挑出来"
+   ]
+  },
+  {
+   "hz": "寻",
+   "py": "xún",
+   "py0": "xun",
+   "sym": "⍷",
+   "en": "epsilon-underbar",
+   "en0": "epsilonunderbar",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "查找：一小段在不在里面、在哪",
+   "use": "查关键词",
+   "note": "同一个符号的另一种读法：群",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/epsilon-underbar.html",
+   "mean": [
+    "find"
+   ],
+   "mean0": [
+    "find"
+   ],
+   "gl": [
+    "找出来"
+   ]
+  },
+  {
+   "hz": "循",
+   "py": "xún",
+   "py0": "xun",
+   "sym": "⍢",
+   "en": "del-diaeresis",
+   "en0": "deldiaeresis",
+   "kind": "自变量",
+   "mono": "运算符递归：让运算符里的函数也对准自己",
+   "dyad": "",
+   "use": "写更狠的运算符",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/del-diaeresis.html",
+   "mean": [
+    "operator-recursion"
+   ],
+   "mean0": [
+    "operatorrecursion"
+   ],
+   "gl": [
+    "反复套用"
+   ]
+  },
+  {
+   "hz": "乙",
+   "py": "yǐ",
+   "py0": "yi",
+   "sym": "ω",
+   "en": "omega",
+   "en0": "omega",
+   "kind": "自变量",
+   "mono": "右自变量：函数体里代表右边传进来的值",
+   "dyad": "",
+   "use": "自己写函数时，右边留个位置",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/omega.html",
+   "mean": [
+    "right-argument"
+   ],
+   "mean0": [
+    "rightargument"
+   ],
+   "gl": [
+    "右边参数"
+   ]
+  },
+  {
+   "hz": "异",
+   "py": "yì",
+   "py0": "yi",
+   "sym": "≢",
+   "en": "equal-underbar-slash",
+   "en0": "equalunderbarslash",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "不匹配：两边结构或内容不一样",
+   "use": "核对两份数据",
+   "note": "同一个符号的另一种读法：数",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/equal-underbar-slash.html",
+   "mean": [
+    "not-match"
+   ],
+   "mean0": [
+    "notmatch"
+   ],
+   "gl": [
+    "比形状"
+   ]
+  },
+  {
+   "hz": "译",
+   "py": "yì",
+   "py0": "yi",
+   "sym": "⊥",
+   "en": "up-tack",
+   "en0": "uptack",
+   "kind": "函数",
+   "mono": "二进制解码：把 01 的位拼回一个数",
+   "dyad": "解码：按进制位权拼回",
+   "use": "把位拼回数",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/up-tack.html",
+   "mean": [
+    "binary-decode",
+    "decode"
+   ],
+   "mean0": [
+    "binarydecode",
+    "decode"
+   ],
+   "gl": [
+    "读二进制",
+    "按进制解"
+   ]
+  },
+  {
+   "hz": "因",
+   "py": "yīn",
+   "py0": "yin",
+   "sym": "⨸",
+   "en": "circle-divide",
+   "en0": "circledivide",
+   "kind": "函数",
+   "mono": "因数：能整除它的那些数",
+   "dyad": "按规格取因数",
+   "use": "约分、配方",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle-divide.html",
+   "mean": [
+    "factors",
+    "factor-spec"
+   ],
+   "mean0": [
+    "factors",
+    "factorspec"
+   ],
+   "gl": [
+    "找因数",
+    "按要求找"
+   ]
+  },
+  {
+   "hz": "永",
+   "py": "yǒng",
+   "py0": "yong",
+   "sym": "∞",
+   "en": "infinity",
+   "en0": "infinity",
+   "kind": "字面量",
+   "mono": "无穷：比任何数都大的那个数",
+   "dyad": "",
+   "use": "算极限、当哨兵",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/infinity.html",
+   "mean": [],
+   "mean0": [],
+   "gl": [
+    "无穷大"
+   ]
+  },
+  {
+   "hz": "优",
+   "py": "yōu",
+   "py0": "you",
+   "sym": "⇄",
+   "en": "right-left-arrows",
+   "en0": "rightleftarrows",
+   "kind": "单目运算符",
+   "mono": "优化：挑最好的那个参数",
+   "dyad": "",
+   "use": "找最优",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/right-left-arrows.html",
+   "mean": [
+    "optimize"
+   ],
+   "mean0": [
+    "optimize"
+   ],
+   "gl": [
+    "找最优"
+   ]
+  },
+  {
+   "hz": "右",
+   "py": "yòu",
+   "py0": "you",
+   "sym": "⊢",
+   "en": "right-tack",
+   "en0": "righttack",
+   "kind": "函数",
+   "mono": "恒等：原样返回",
+   "dyad": "取右：只留右边那个",
+   "use": "占位、在链子里留住一边",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/right-tack.html",
+   "mean": [
+    "same",
+    "right"
+   ],
+   "mean0": [
+    "same",
+    "right"
+   ],
+   "gl": [
+    "原样给出",
+    "取右边"
+   ]
+  },
+  {
+   "hz": "于",
+   "py": "yú",
+   "py0": "yu",
+   "sym": "@",
+   "en": "at",
+   "en0": "at",
+   "kind": "双目运算符",
+   "mono": "变换下：先改，算完再改回来",
+   "dyad": "",
+   "use": "在某种视角下算",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/at.html",
+   "mean": [
+    "under"
+   ],
+   "mean0": [
+    "under"
+   ],
+   "gl": [
+    "在下面改"
+   ]
+  },
+  {
+   "hz": "圆",
+   "py": "yuán",
+   "py0": "yuan",
+   "sym": "○",
+   "en": "circle",
+   "en0": "circle",
+   "kind": "函数",
+   "mono": "单位圆函数：把数变成圆上的方向",
+   "dyad": "圆函数：按 0 到 7 挑三角函数",
+   "use": "算角度、算波",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle.html",
+   "mean": [
+    "cis",
+    "circular"
+   ],
+   "mean0": [
+    "cis",
+    "circular"
+   ],
+   "gl": [
+    "画圆用",
+    "按圆算"
+   ]
+  },
+  {
+   "hz": "择",
+   "py": "zé",
+   "py0": "ze",
+   "sym": "⍚",
+   "en": "diamond-underbar",
+   "en0": "diamondunderbar",
+   "kind": "双目运算符",
+   "mono": "分支选择：按条件挑不同的函数",
+   "dyad": "",
+   "use": "分情况处理",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/diamond-underbar.html",
+   "mean": [
+    "agenda"
+   ],
+   "mean0": [
+    "agenda"
+   ],
+   "gl": [
+    "按条件挑"
+   ]
+  },
+  {
+   "hz": "展",
+   "py": "zhǎn",
+   "py0": "zhan",
+   "sym": "∊",
+   "en": "epsilon",
+   "en0": "epsilon",
+   "kind": "函数",
+   "mono": "摊平：把套着的层都拆开成一条",
+   "dyad": "",
+   "use": "把嵌套的摊平",
+   "note": "同一个符号的另一种读法：属",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/epsilon.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "值",
+   "py": "zhí",
+   "py0": "zhi",
+   "sym": "⌻",
+   "en": "quad-jot",
+   "en0": "quadjot",
+   "kind": "函数",
+   "mono": "",
+   "dyad": "多项式求值：代进去算出结果",
+   "use": "代入算值",
+   "note": "同一个符号的另一种读法：零",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/quad-jot.html",
+   "mean": [
+    "polyval"
+   ],
+   "mean0": [
+    "polyval"
+   ],
+   "gl": [
+    "多项式值"
+   ]
+  },
+  {
+   "hz": "止",
+   "py": "zhǐ",
+   "py0": "zhi",
+   "sym": "⍣",
+   "en": "star-diaeresis",
+   "en0": "stardiaeresis",
+   "kind": "双目运算符",
+   "mono": "同一个符号的另一种写法：给它一个次数，就到此为止",
+   "dyad": "",
+   "use": "定次数",
+   "note": "同一个符号的另一种读法：次",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/star-diaeresis.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "至",
+   "py": "zhì",
+   "py0": "zhi",
+   "sym": "↦",
+   "en": "right-arrow-from-bar",
+   "en0": "rightarrowfrombar",
+   "kind": "函数",
+   "mono": "范围：从 1 数到这么多",
+   "dyad": "到：左右之间取整数，两头都算",
+   "use": "生成号段、算连续区间",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/right-arrow-from-bar.html",
+   "mean": [
+    "range",
+    "to"
+   ],
+   "mean0": [
+    "range",
+    "to"
+   ],
+   "gl": [
+    "排 1 到 n",
+    "数到几"
+   ]
+  },
+  {
+   "hz": "秩",
+   "py": "zhì",
+   "py0": "zhi",
+   "sym": "⍤",
+   "en": "jot-diaeresis",
+   "en0": "jotdiaeresis",
+   "kind": "双目运算符",
+   "mono": "秩：指定按几层来算",
+   "dyad": "",
+   "use": "只对最外层算",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/jot-diaeresis.html",
+   "mean": [
+    "rank"
+   ],
+   "mean0": [
+    "rank"
+   ],
+   "gl": [
+    "限层级"
+   ]
+  },
+  {
+   "hz": "掷",
+   "py": "zhì",
+   "py0": "zhi",
+   "sym": "¿",
+   "en": "inverted-question",
+   "en0": "invertedquestion",
+   "kind": "函数",
+   "mono": "随机整数：掷出 0 到 n-1 的整数",
+   "dyad": "",
+   "use": "抽奖、随机取号",
+   "note": "同一个符号的另一种读法：抽",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/inverted-question.html",
+   "mean": [
+    "roll",
+    "deal"
+   ],
+   "mean0": [
+    "roll",
+    "deal"
+   ],
+   "gl": [
+    "随机整数",
+    "随机抽取"
+   ]
+  },
+  {
+   "hz": "重",
+   "py": "zhòng",
+   "py0": "zhong",
+   "sym": "∩",
+   "en": "up-shoe",
+   "en0": "upshoe",
+   "kind": "函数",
+   "mono": "重复项：只留出现过不止一次的",
+   "dyad": "",
+   "use": "找重复的",
+   "note": "同一个符号的另一种读法：交",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/up-shoe.html",
+   "mean": [],
+   "mean0": [],
+   "gl": []
+  },
+  {
+   "hz": "周",
+   "py": "zhōu",
+   "py0": "zhou",
+   "sym": "π",
+   "en": "pi",
+   "en0": "pi",
+   "kind": "函数",
+   "mono": "π 倍：每个数乘上圆周率",
+   "dyad": "π 比值：拿左边除以右边的 π 倍",
+   "use": "算圆周长、算圆面积",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/pi.html",
+   "mean": [
+    "pi-times",
+    "pi-ratio"
+   ],
+   "mean0": [
+    "pitimes",
+    "piratio"
+   ],
+   "gl": [
+    "乘上 π",
+    "π 的比"
+   ]
+  },
+  {
+   "hz": "轴",
+   "py": "zhóu",
+   "py0": "zhou",
+   "sym": "⍠",
+   "en": "quad-colon",
+   "en0": "quadcolon",
+   "kind": "双目运算符",
+   "mono": "指定轴：换个方向算",
+   "dyad": "",
+   "use": "按列算而不是按行算",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/quad-colon.html",
+   "mean": [
+    "axis"
+   ],
+   "mean0": [
+    "axis"
+   ],
+   "gl": [
+    "指定轴"
+   ]
+  },
+  {
+   "hz": "注",
+   "py": "zhù",
+   "py0": "zhu",
+   "sym": "⍝",
+   "en": "lamp",
+   "en0": "lamp",
+   "kind": "注释",
+   "mono": "注释：从这个记号到行尾都不算代码，只给人看",
+   "dyad": "",
+   "use": "给自己留说明",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/lamp.html",
+   "mean": [
+    "comment"
+   ],
+   "mean0": [
+    "comment"
+   ],
+   "gl": [
+    "注释"
+   ]
+  },
+  {
+   "hz": "转",
+   "py": "zhuǎn",
+   "py0": "zhuan",
+   "sym": "⌽",
+   "en": "circle-stile",
+   "en0": "circlestile",
+   "kind": "函数",
+   "mono": "反转：整条倒过来",
+   "dyad": "轮转：按次数把元素挪圈",
+   "use": "倒着看、循环移位",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle-stile.html",
+   "mean": [
+    "reverse",
+    "rotate"
+   ],
+   "mean0": [
+    "reverse",
+    "rotate"
+   ],
+   "gl": [
+    "倒过来",
+    "转几格"
+   ]
+  },
+  {
+   "hz": "转₀",
+   "py": "zhuǎn",
+   "py0": "zhuan",
+   "sym": "⌽₀",
+   "en": "circle-bar",
+   "en0": "circlebar",
+   "kind": "函数",
+   "mono": "反转首维：几行几列的表上下翻",
+   "dyad": "轮转首维：表按行挪圈",
+   "use": "表格上下颠倒",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/circle-bar.html",
+   "mean": [
+    "reverse-first",
+    "rotate-first"
+   ],
+   "mean0": [
+    "reversefirst",
+    "rotatefirst"
+   ],
+   "gl": [
+    "首轴翻转：表格上下翻",
+    "首轴轮转：按行挪圈"
+   ]
+  },
+  {
+   "hz": "总",
+   "py": "zǒng",
+   "py0": "zong",
+   "sym": "/",
+   "en": "slash",
+   "en0": "slash",
+   "kind": "单目运算符",
+   "mono": "归约：把一整条压成一个值",
+   "dyad": "",
+   "use": "求和、求最大",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/slash.html",
+   "mean": [
+    "reduce"
+   ],
+   "mean0": [
+    "reduce"
+   ],
+   "gl": [
+    "全加起来"
+   ]
+  },
+  {
+   "hz": "组",
+   "py": "zǔ",
+   "py0": "zu",
+   "sym": "⌸",
+   "en": "quad-equal",
+   "en0": "quadequal",
+   "kind": "单目运算符",
+   "mono": "按键分组：按同样的键归堆再算",
+   "dyad": "",
+   "use": "分类统计",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/quad-equal.html",
+   "mean": [
+    "key"
+   ],
+   "mean0": [
+    "key"
+   ],
+   "gl": [
+    "按键分组"
+   ]
+  },
+  {
+   "hz": "左",
+   "py": "zuǒ",
+   "py0": "zuo",
+   "sym": "⊣",
+   "en": "left-tack",
+   "en0": "lefttack",
+   "kind": "函数",
+   "mono": "左恒等：原样返回",
+   "dyad": "取左：只留左边那个",
+   "use": "取左边的值",
+   "note": "",
+   "doc": "https://answerdotai.github.io/basedpl/glyphs/left-tack.html",
+   "mean": [
+    "same-left",
+    "left"
+   ],
+   "mean0": [
+    "sameleft",
+    "left"
+   ],
+   "gl": [
+    "原样给出",
+    "取左边"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,164 @@
+#dvkb { box-sizing: border-box; position: fixed; z-index: 20; left: 50%; transform: translateX(-50%); bottom: 0; width: min(940px, 100vw);
+  max-height: 62vh; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px;
+  background: rgba(14,15,30,.97); border: 1px solid rgba(255,181,71,.35); border-bottom: 0;
+  border-radius: 16px 16px 0 0; box-shadow: 0 -12px 40px rgba(0,0,0,.55); backdrop-filter: blur(12px); }
+#dvkb .kb-head { display: flex; align-items: center; gap: 10px; }
+#dvkb .kb-live { flex: 1; min-width: 0; font-family: var(--mono); font-size: 13px; color: var(--fg); overflow-x: auto; overflow-y: hidden; text-overflow: clip; white-space: pre; }
+#dvkb .kb-live.empty { color: var(--muted); }
+#dvkb .kb-buf { font-family: var(--mono); font-size: 15px; color: var(--amber); letter-spacing: .06em; }
+#dvkb .kb-hint { color: var(--muted); font-size: 12px; letter-spacing: 0; }
+#dvkb .kb-count { font-size: 12px; color: var(--muted); }
+#dvkb .kb-act { font: inherit; font-size: 12.5px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--rule); background: rgba(255,255,255,.05); color: var(--fg); cursor: pointer; }
+#dvkb .kb-keys { display: grid; gap: 5px; }
+#dvkb .kb-row { display: flex; gap: 5px; }
+#dvkb .kb-row.act { align-items: center; }
+#dvkb .kb-key { flex: 1; font: inherit; font-size: 14px; padding: 8px 0; border-radius: 8px; border: 1px solid var(--rule);
+  background: rgba(255,255,255,.055); color: var(--fg); cursor: pointer; }
+#dvkb .kb-key:hover { border-color: var(--amber); }
+#dvkb .kb-key.wide { flex: 0 0 auto; padding: 8px 16px; }
+#dvkb .kb-tip { flex: 1; font-size: 11.5px; color: var(--muted); }
+#dvkb .kb-res { overflow-y: auto; display: grid; gap: 6px; min-height: 64px; }
+#dvkb .kb-hit { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: center; text-align: left;
+  padding: 8px 10px; border-radius: 10px; border: 1px solid var(--rule); background: rgba(255,255,255,.04); color: var(--fg); cursor: pointer; }
+#dvkb .kb-hit:hover, #dvkb .kb-hit[data-cur="1"] { border-color: var(--amber); }
+#dvkb .kb-hz { font-family: var(--disp); font-size: 26px; line-height: 1.1; color: var(--amber); display: inline-flex; align-items: baseline; gap: 4px; }
+#dvkb .kb-hz .kb-sym { font-size: 13px; color: var(--fg); font-style: normal; opacity: .75; }
+#dvkb .kb-hz .kb-rl { font-family: var(--mono); font-size: 10px; font-weight: 400; color: var(--muted); border: 1px solid var(--rule); border-radius: 5px; padding: 0 3px; }
+#dvkb .kb-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); align-items: baseline; }
+#dvkb .kb-py { color: var(--fg); }
+#dvkb .kb-gl { color: var(--fg); }
+#dvkb .kb-mean { color: var(--amber); font-family: var(--mono); }
+#dvkb .kb-name { font-family: var(--mono); opacity: .8; }
+#dvkb .kb-empty { margin: 6px 2px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+#dvkb.sym .kb-count::after { content: " · 写入英文符号"; color: var(--muted); }
+#b-kb[data-state="0"] { opacity: .72; }
+#dvkb .kb-live { flex: 1; min-width: 0; box-sizing: border-box; font-family: var(--mono); font-size: 13.5px; line-height: 1.35;
+  min-height: 30px; height: auto; padding: 5px 8px; border: 1px solid var(--rule); border-radius: 8px; background: rgba(0,0,0,.35);
+  color: var(--fg); resize: none; overflow-x: auto; overflow-y: hidden; white-space: pre; caret-color: var(--amber); }
+#dvkb .kb-live:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 0 2px rgba(255,181,71,.15); }
+#dvkb .kb-live.empty { color: var(--muted); }
+#dvkb.editing .kb-live { border-color: var(--amber); box-shadow: 0 0 0 2px rgba(255,181,71,.15); }
+#dvkb .kb-tip { flex: 1; }
+/* 手机：按键不要长按选中文字、不要双击放大 */
+#dvkb .kb-key, #dvkb .kb-hit, #dvkb .kb-act { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+#dvkb .kb-live { -webkit-user-select: text; user-select: text; }
+@media (max-width: 560px) {
+  #dvkb { gap: 6px; padding: 8px 8px 10px; border-radius: 14px 14px 0 0; }
+  #dvkb .kb-key { padding: 9px 0; font-size: 15px; }
+  #dvkb .kb-tip { font-size: 11px; }
+}
+
+/* ── 候选卡：跟自家中文 Array Forge 一样，把拼音、英文名、英文含义、类别、
+   单目/双目说明、用在、官方文档都摆出来（信息都是 HZDET 给的） ───────────── */
+#dvkb .kb-hit { grid-template-columns: 62px 168px minmax(0, 1fr); gap: 4px 14px; align-items: start; }
+#dvkb .kb-hz { padding-top: 2px; }
+#dvkb .kb-meta { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; }
+#dvkb .kb-meta .kb-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+#dvkb .kb-kind { font-style: normal; font-size: 11px; color: var(--muted); border: 0; padding: 0; }
+#dvkb .kb-cap { font-style: normal; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--rule); }
+#dvkb .kb-cap.mono { border-color: rgba(120,200,255,.5); color: #9ed2ff; }
+#dvkb .kb-cap.dyad { border-color: rgba(255,181,71,.5); color: #ffc980; }
+#dvkb .kb-def { font-size: 12.5px; line-height: 1.55; color: rgba(236,232,255,.84); }
+#dvkb .kb-def b { color: #fff; font-weight: 600; }
+#dvkb .kb-use { color: rgba(160,230,190,.9); }
+#dvkb .kb-note { color: rgba(236,232,255,.45); }
+#dvkb .kb-doc { color: var(--amber); border-bottom: 1px dotted rgba(255,181,71,.5); cursor: pointer; }
+#dvkb .kb-doc:hover { background: rgba(255,181,71,.12); }
+@media (max-width: 720px) {
+  #dvkb .kb-hit { grid-template-columns: 52px minmax(0, 1fr); gap: 2px 10px; }
+  #dvkb .kb-def { grid-column: 2; font-size: 11.5px; line-height: 1.45; }
+}
+
+/* ── 上标 / 下标：末行再加两颗展开键（跟自家中文 Array Forge 一样） ───────── */
+#dvkb .kb-key[data-act] { font-family: var(--mono); letter-spacing: .02em; }
+#dvkb .kb-key[data-act].on { border-color: var(--amber); color: var(--amber); background: rgba(255,181,71,.14); }
+#dvkb.subs-on .kb-keys .kb-row:not(.act) { display: none; }   /* 字母排让位，末行留着 */
+#dvkb .kb-subs { overflow-y: auto; min-height: 64px; padding: 2px 2px 4px; }
+#dvkb .kb-subs[hidden] { display: none; }
+#dvkb .kb-subs-head { display: flex; align-items: baseline; gap: 10px; padding: 2px 2px 7px; flex-wrap: wrap; }
+#dvkb .kb-subs-title { font-size: 12px; letter-spacing: .08em; color: rgba(255,181,71,.9); }
+#dvkb .kb-subs-note { font-size: 11px; color: rgba(236,232,255,.45); }
+#dvkb .kb-subs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; }
+#dvkb .kb-subkey { height: 36px; font: inherit; font-size: 16px; padding: 0; border-radius: 8px; border: 1px solid var(--rule);
+  background: rgba(255,255,255,.055); color: var(--fg); cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+#dvkb .kb-subkey:hover { border-color: rgba(255,181,71,.6); background: rgba(255,181,71,.16); }
+#dvkb .kb-subkey:active { transform: translateY(1px); }
+@media (max-width: 560px) {
+  #dvkb .kb-subs-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+  #dvkb .kb-subkey { height: 34px; font-size: 15px; }
+}
+
+
+/* ── 接到 BPL Series 的纸色主题：键盘原是为深色站写的，这里换一套变量 ── */
+#dvkb{
+  --fg:#1b1a17; --muted:#78726a; --rule:#ddd5c7; --amber:#b4522a;
+  --mono:"SF Mono","Cascadia Mono","Menlo","Consolas",monospace;
+  --disp:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:#fffdf8; border-color:#ddd5c7; box-shadow:0 -12px 34px rgba(60,50,35,.18);
+}
+#dvkb .kb-key{background:#faf6ee}
+#dvkb .kb-key:hover{border-color:#b4522a}
+#dvkb .kb-hit{background:#fffdf8}
+#dvkb .kb-live{background:#fff}
+#dvkb .kb-act{background:#faf6ee}
+
+/* ── 纸色主题下，候选详情必须看得清：原来的淡紫白字在米色底上像消失了一样 ── */
+#dvkb .kb-def { color:#2b2925; }
+#dvkb .kb-def b { color:#1b1a17; }
+#dvkb .kb-use { color:#2f6b43; }
+#dvkb .kb-note { color:#7c6a4d; }
+#dvkb .kb-cap.mono { border-color:#a9c8dc; color:#2e6482; background:#eef7fc; }
+#dvkb .kb-cap.dyad { border-color:#dfb286; color:#8a4c20; background:#fdf1e3; }
+#dvkb .kb-kind { color:#6f6558; }
+#dvkb .kb-doc { color:#a8451e; border-bottom-color:rgba(168,69,30,.45); }
+#dvkb .kb-doc:hover { background:rgba(180,82,42,.1); }
+
+/* JEV 自然语言开关：末行最右，默认点亮；关掉只走拼音 / 英文名 / 英文含义 */
+#dvkb .kb-switch { flex:0 0 auto; display:inline-flex; align-items:center; gap:7px; font:inherit; font-size:11.5px;
+  padding:7px 10px; border-radius:999px; border:1px solid var(--rule); background:#faf6ee; color:#6f6558; cursor:pointer; }
+#dvkb .kb-switch .kb-switch-dot { width:8px; height:8px; border-radius:50%; background:#b9b1a4; box-shadow:0 0 0 2px rgba(185,177,164,.18); }
+#dvkb .kb-switch.on { border-color:#b4522a; color:#8a3617; background:#fdf0e6; }
+#dvkb .kb-switch.on .kb-switch-dot { background:#b4522a; box-shadow:0 0 0 3px rgba(180,82,42,.16); }
+#dvkb .kb-switch:hover { border-color:#b4522a; }
+#dvkb .kb-jev { font-style:normal; font-size:10px; color:#8a3617; border:1px solid #e1b08e; background:#fdf0e6;
+  border-radius:999px; padding:1px 6px; }
+
+/* 没配 OpenRouter key 时，候选区顶上给一条就地填写（只存本机） */
+#dvkb .kb-keybox { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:8px 10px; border:1px dashed #d8c4a8;
+  border-radius:10px; background:#fbf6ec; color:#5b5146; font-size:11.5px; }
+#dvkb .kb-keybox input { flex:1 1 150px; min-width:120px; font:inherit; font-size:12px; padding:5px 8px;
+  border:1px solid #ddd5c7; border-radius:7px; background:#fff; color:#1b1a17; }
+#dvkb .kb-keybox input:focus { outline:none; border-color:#b4522a; box-shadow:0 0 0 2px rgba(180,82,42,.12); }
+#dvkb .kb-keybox a { color:#a8451e; }
+#dvkb .kb-nlerr { margin:2px 2px 6px; font-size:11.5px; color:#9b2f2f; }
+
+@media (max-width:560px){
+  #dvkb .kb-tip { display:none; }
+  #dvkb .kb-switch { font-size:11px; padding:6px 8px; }
+}
+
+/* 一句话输入条：打字用系统输入法（中文、英文都行），不跟下面的拼音键盘抢键 */
+#dvkb .kb-nlbar { display:flex; align-items:center; gap:8px; padding:0 2px; }
+#dvkb .kb-nlbar[hidden] { display:none; }
+#dvkb .kb-nlbar-label { flex:0 0 auto; font:11px var(--mono); letter-spacing:.06em; color:#8a3617; border:1px solid #e1b08e;
+  background:#fdf0e6; border-radius:999px; padding:2px 7px; }
+#dvkb .kb-nlbar input { flex:1; min-width:0; font:inherit; font-size:12.5px; padding:6px 9px; border:1px solid #ddd5c7;
+  border-radius:8px; background:#fff; color:#1b1a17; }
+#dvkb .kb-nlbar input:focus { outline:none; border-color:#b4522a; box-shadow:0 0 0 2px rgba(180,82,42,.12); }
+#dvkb .kb-nlbar input::placeholder { color:#978b7c; }
+
+/* 转₀ / ⌽₀ 这种两字汉字＋符号在窄列里会被挤成竖排：给足宽度并禁止换行 */
+#dvkb .kb-hz { white-space:nowrap; }
+#dvkb .kb-hit { grid-template-columns:84px 168px minmax(0,1fr); }
+@media (max-width:720px){
+  #dvkb .kb-hit { grid-template-columns:auto minmax(0,1fr); }
+  #dvkb .kb-def { grid-column:2; }
+}
+
+/* ── JEV 用量小条：贴在底部提示 label 下面、JEV 开关左边 ─────────────── */
+#dvkb .kb-tipwrap { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+#dvkb .kb-tipwrap .kb-tip { flex:none; }
+#dvkb .kb-jevinfo { font:11px/1.35 var(--mono); color:var(--muted); letter-spacing:.01em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+#dvkb .kb-jevinfo[hidden] { display:none; }
