@@ -2402,6 +2402,22 @@ function readUserDoc(id){
     return null;
   }catch(e){ return null; }
 }
+async function readUserDocAsync(id){
+  if(!id) return null;
+  const cached = readUserDoc(id);
+  if(cached) return cached;
+  if(S.docStoreMode !== 'idb') return null;
+  try{
+    const doc = await aocDocGet(id);
+    if(doc && doc.id && doc.problem){
+      rememberUserDoc(doc, JSON.stringify(doc).length);
+      return doc;
+    }
+  }catch(e){
+    console.warn('按需读取关卡失败：', id, e);
+  }
+  return null;
+}
 function rememberUserDoc(doc, raw){
   if(!doc || !doc.id) return;
   USER_DOC_CACHE.set(doc.id, doc);
@@ -2449,7 +2465,7 @@ function deleteStoredUserDoc(id){
 }
 function upsertUserDocIndex(doc){
   const idx = readUserDocIndex();
-  const entry = { id:doc.id, no:doc.no || '00', title:doc.title, year:doc.problem.year, day:doc.problem.day, updated:doc.updated || docNow(), hash:doc.hash || '', exportedHash:doc.exportedHash || '', folderName:doc.folderName || '' };
+  const entry = { id:doc.id, no:doc.no || '00', title:doc.title, year:doc.problem.year, day:doc.problem.day, updated:doc.updated || docNow(), hash:doc.hash || '', exportedHash:doc.exportedHash || '', folderName:doc.folderName || '', bytes:USER_DOC_BYTES.get(doc.id) || 0 };
   const at = idx.findIndex(x => x.id === doc.id);
   if(at >= 0) idx[at] = entry; else idx.push(entry);
   idx.sort((a,b) => String(a.no).localeCompare(String(b.no)) || String(a.id).localeCompare(String(b.id)));
@@ -2469,34 +2485,33 @@ async function migrateLocalDocsToIdb(){
       if(!doc || doc.id !== entry.id || !doc.problem) throw new Error('localStorage 文档格式不合法');
       await aocDocPut(doc);
       localStorage.removeItem(USER_DOC_KEY(entry.id));
+      entry.bytes = raw.length;
       migrated++;
     }catch(e){
       failed++;
       console.warn('迁移关卡到 IndexedDB 失败：', entry.id, e);
     }
   }
-  if(migrated) console.info(`已把 ${migrated} 篇关卡从 localStorage 迁到 IndexedDB`);
+  if(migrated){
+    writeUserDocIndex(idx);
+    console.info(`已把 ${migrated} 篇关卡从 localStorage 迁到 IndexedDB`);
+  }
   if(failed) toast(`有 ${failed} 篇旧草稿迁移失败，暂时仍留在 localStorage。`, true);
 }
 async function initDocStore(){
   if(S.docStoreReady) return;
-  let dbDocs = [];
   try{
     await migrateLocalDocsToIdb();
-    dbDocs = await aocDocGetAll();
-    for(const doc of dbDocs){
-      if(doc && doc.id && doc.problem) rememberUserDoc(doc, JSON.stringify(doc).length);
+    // 正常情况下只读索引；只有索引整个丢了，才读一遍正文来重建。
+    let idx = readUserDocIndex();
+    if(!idx.length){
+      const dbDocs = await aocDocGetAll();
+      for(const doc of dbDocs){
+        if(!doc || !doc.id || !doc.problem) continue;
+        idx.push({ id:doc.id, no:doc.no || '00', title:doc.title, year:doc.problem && doc.problem.year, day:doc.problem && doc.problem.day, updated:doc.updated || docNow(), hash:doc.hash || '', exportedHash:doc.exportedHash || '', folderName:doc.folderName || '', bytes:JSON.stringify(doc).length });
+      }
+      if(idx.length) writeUserDocIndex(idx);
     }
-    // 如果 IndexedDB 里有文档、索引却丢了，用文档自身重建索引。
-    const idx = readUserDocIndex();
-    const ids = new Set(idx.map(x => x.id));
-    let changed = false;
-    for(const doc of dbDocs){
-      if(!doc || !doc.id || ids.has(doc.id)) continue;
-      idx.push({ id:doc.id, no:doc.no || '00', title:doc.title, year:doc.problem && doc.problem.year, day:doc.problem && doc.problem.day, updated:doc.updated || docNow(), hash:doc.hash || '', exportedHash:doc.exportedHash || '', folderName:doc.folderName || '' });
-      changed = true;
-    }
-    if(changed) writeUserDocIndex(idx);
     S.docStoreMode = 'idb';
   }catch(e){
     // IndexedDB 不可用：退回 Phase 1 的 localStorage 文档存储，页面仍能用。
@@ -2536,9 +2551,9 @@ function renderDocList(){
   if(S.demoActive) sel.value = '__demo__';
   else if(S.currentDocId && docs.some(d => d.id === S.currentDocId)) sel.value = S.currentDocId;
   else sel.value = '';
-  const cur = S.currentDocId && docs.find(d => d.id === S.currentDocId);
+  const cur = S.currentDocId ? docs.find(d => d.id === S.currentDocId) : null;
   const exported = !!(cur && cur.exportedHash && cur.exportedHash === cur.hash) && !S.docDirty;
-  const exportLabel = exported ? (cur.folderName ? '与文件一致' : '已导出') : (cur.folderName ? '网页较新，待写入' : '草稿未导出');
+  const exportLabel = !cur ? '' : (exported ? (cur.folderName ? '与文件一致' : '已导出') : (cur.folderName ? '网页较新，待写入' : '草稿未导出'));
   $('#docSave').disabled = !cur || S.demoActive;
   $('#docRename').disabled = !cur || S.demoActive;
   $('#docExport').disabled = !cur || S.demoActive;
@@ -2696,6 +2711,16 @@ async function aocDocDelete(id){
     tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB 文档删除失败。')); };
   });
 }
+async function aocDocGet(id){
+  const db = await aocIdbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AOC_IDB_DOC_STORE, 'readonly');
+    const req = tx.objectStore(AOC_IDB_DOC_STORE).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error || new Error('IndexedDB 文档读取失败。'));
+    tx.oncomplete = () => db.close();
+  });
+}
 async function aocDocGetAll(){
   const db = await aocIdbOpen();
   return new Promise((resolve, reject) => {
@@ -2711,12 +2736,32 @@ async function aocDocGetAll(){
    所有动画都在 sandbox iframe 里跑，不给 allow-same-origin，也不联网。 */
 const ANIM_LIMIT = 20 * 1024 * 1024;
 const ANIM_TOTAL_TIP = 100 * 1024 * 1024;
+const ANIM_BYTES_KEY = 'aoc:v1:animBytes';
 const ANIM_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 const ANIM_KINDS = new Set(['2d', '3d']);
 const ANIM_ENGINES = new Set(['dom', 'canvas2d', 'webgl', 'threejs']);
 const ANIM_CACHE = new Map();
 let ANIM_TOTAL_BYTES = 0;
 let THREE_SRC_PROMISE = null;
+
+function readAnimBytes(){
+  try{
+    const n = Number(localStorage.getItem(ANIM_BYTES_KEY) || 0);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }catch(e){ return 0; }
+}
+function writeAnimBytes(){
+  try{ localStorage.setItem(ANIM_BYTES_KEY, String(Math.max(0, ANIM_TOTAL_BYTES))); }catch(e){}
+}
+function adjustAnimBytes(delta){
+  ANIM_TOTAL_BYTES = Math.max(0, ANIM_TOTAL_BYTES + Number(delta || 0));
+  writeAnimBytes();
+}
+function pruneAnimCache(keepIds){
+  for(const id of [...ANIM_CACHE.keys()]){
+    if(!keepIds.has(id)) ANIM_CACHE.delete(id);
+  }
+}
 
 function animNow(){ return new Date().toISOString(); }
 function newAnimId(){ return 'anim-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7); }
@@ -2801,7 +2846,14 @@ function aocAnimPut(rec){
       const db = await aocIdbOpen();
       const tx = db.transaction(AOC_IDB_ANIM_STORE, 'readwrite');
       tx.objectStore(AOC_IDB_ANIM_STORE).put(rec);
-      tx.oncomplete = () => { db.close(); ANIM_CACHE.set(rec.id, rec); resolve(true); };
+      tx.oncomplete = () => {
+        db.close();
+        const prev = ANIM_CACHE.get(rec.id);
+        if(prev) adjustAnimBytes(-(Number(prev.size) || 0));
+        ANIM_CACHE.set(rec.id, rec);
+        adjustAnimBytes(Number(rec.size) || 0);
+        resolve(true);
+      };
       tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB 动画写入失败。')); };
     }catch(e){ reject(e); }
   });
@@ -2841,29 +2893,26 @@ function aocAnimDelete(id){
       const db = await aocIdbOpen();
       const tx = db.transaction(AOC_IDB_ANIM_STORE, 'readwrite');
       tx.objectStore(AOC_IDB_ANIM_STORE).delete(id);
-      tx.oncomplete = () => { db.close(); ANIM_CACHE.delete(id); resolve(true); };
+      tx.oncomplete = () => {
+        db.close();
+        const prev = ANIM_CACHE.get(id);
+        if(prev) adjustAnimBytes(-(Number(prev.size) || 0));
+        ANIM_CACHE.delete(id);
+        resolve(true);
+      };
       tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB 动画删除失败。')); };
     }catch(e){ reject(e); }
   });
 }
 async function initAnimStore(){
   if(S.animStoreReady) return;
-  try{
-    const all = await aocAnimGetAll();
-    for(const rec of all){ if(rec && rec.id) ANIM_CACHE.set(rec.id, rec); }
-    ANIM_TOTAL_BYTES = all.reduce((n, rec) => n + (Number(rec && rec.size) || 0), 0);
-  }catch(e){
-    console.warn('动画 IndexedDB 初始化失败：', e);
-  }
+  // 动画正文按需读取：启动时只恢复总字节数，不把所有 .aoc-anim.html 读进内存。
+  ANIM_TOTAL_BYTES = readAnimBytes();
   S.animStoreReady = true;
   updateDocStoreUI();
 }
 async function refreshAnimStats(){
-  try{
-    const all = await aocAnimGetAll();
-    for(const rec of all){ if(rec && rec.id) ANIM_CACHE.set(rec.id, rec); }
-    ANIM_TOTAL_BYTES = all.reduce((n, rec) => n + (Number(rec && rec.size) || 0), 0);
-  }catch(e){ console.warn('动画容量统计失败：', e); }
+  // 上传/删除时已经在 aocAnimPut/aocAnimDelete 里增量更新；这里不再全量读动画。
   updateDocStoreUI();
 }
 function loadThreeSrc(){
@@ -3148,9 +3197,9 @@ function updateDocStoreUI(){
   if(!status) return;
   const docs = S.userDocs || [];
   let bytes = 0;
-  for(const entry of docs) bytes += USER_DOC_BYTES.get(entry.id) || 0;
+  for(const entry of docs) bytes += entry.bytes || USER_DOC_BYTES.get(entry.id) || 0;
   const modeLabel = S.docStoreMode === 'idb' ? 'IndexedDB' : (S.docStoreMode === 'local' ? 'localStorage' : '存储');
-  let text = `${modeLabel} · ${docs.length} 篇 · 约 ${formatDocSize(bytes)}`;
+  let text = `${modeLabel} · ${docs.length} 篇${bytes ? ' · 约 ' + formatDocSize(bytes) : ''}`;
   if(ANIM_TOTAL_BYTES) text += ` · 动画总量 ${formatDocSize(ANIM_TOTAL_BYTES)}`;
   if(S.docStoreMode === 'idb' && bytes > USER_DOC_CLOUD_TIP) text += ' · 大文档较多，可清理已导出草稿';
   if(ANIM_TOTAL_BYTES > ANIM_TOTAL_TIP) text += ' · 动画超过 100MB，建议清理旧动画';
@@ -3417,7 +3466,7 @@ async function scanFolderDocs(){
       }
       incoming.folderName = item.name;
       incoming.exportedHash = incoming.hash;
-      const existing = readUserDoc(incoming.id);
+      const existing = await readUserDocAsync(incoming.id);
       if(!existing){
         persistUserDoc(incoming);
         if(!upsertUserDocIndex(incoming)){ failed++; continue; }
@@ -3461,7 +3510,7 @@ async function scanFolderDocs(){
   // 有动画但找不到归属关卡的，留在 IDB 里；不要静默丢。
   for(const cand of animCands.values()){
     if(!cand.docId || !seen.has(cand.docId)){ unassigned++; continue; }
-    const doc = readUserDoc(cand.docId);
+    const doc = await readUserDocAsync(cand.docId);
     if(!doc) { unassigned++; continue; }
     if(!animRefsOf(doc).some(ref => ref.id === cand.id)){
       doc.animations = (doc.animations || []).concat(animRefOf(cand));
@@ -3504,7 +3553,11 @@ async function scanFolderDocs(){
 
 async function batchExportDocs(){
   if(S.currentDocId) saveCurrentDoc({ quiet:true });
-  const docs = (S.userDocs || []).map(x => readUserDoc(x.id)).filter(Boolean);
+  const docs = [];
+  for(const entry of (S.userDocs || [])){
+    const doc = await readUserDocAsync(entry.id);
+    if(doc) docs.push(doc);
+  }
   if(!docs.length){ toast('还没有自己的关卡可导出。', true); return; }
   let folder = S.folderHandle;
   if(!folder && folderSupported()){
@@ -3615,6 +3668,7 @@ async function openUserDoc(doc, opts = {}){
   S.problem = Object.assign({}, doc.problem, { code:[] });
   S.problemMode = 'edit';
   S.docAnimations = animRefsOf(doc).map(x => Object.assign({}, x));
+  pruneAnimCache(new Set((S.docAnimations || []).map(x => x.id)));
   S.animRecords = new Map();
   S.currentAnimId = null;
   clearAnimPreview();
@@ -3668,7 +3722,7 @@ async function openUserDoc(doc, opts = {}){
 async function restoreCurrentUserDoc(){
   const id = localStorage.getItem(USER_DOC_CURRENT_KEY);
   if(!id) return false;
-  const doc = readUserDoc(id);
+  const doc = await readUserDocAsync(id);
   if(!doc){ writeCurrentDocKey(null); return false; }
   try{
     await openUserDoc(doc, { restore:true, autoRun:false });
@@ -3835,7 +3889,7 @@ async function deleteCurrentUserDoc(){
     toast('公共 DEMO 不能删除；只能删除自己的关卡。', true);
     return false;
   }
-  const doc = readUserDoc(S.currentDocId);
+  const doc = await readUserDocAsync(S.currentDocId);
   if(!doc) return false;
   const animCount = animRefsOf(doc).length;
   const animNote = animCount ? `\n\n这篇关卡还挂着 ${animCount} 个浏览器动画，会一起删掉；文件夹里的动画文件不自动删。` : '';
@@ -3867,7 +3921,7 @@ async function importUserDocFiles(files){
     }
     try{
       const doc = parseUserDoc(await readTextFile(file));
-      const existing = readUserDoc(doc.id);
+      const existing = await readUserDocAsync(doc.id);
       let asCopy = false;
       if(existing){
         const overwrite = confirm(`已有同 id 的关卡：${existing.title || existing.id}。\n\n确定用“${file.name}”覆盖它吗？\n点“取消”会问你是否保留为副本。`);
@@ -5762,7 +5816,7 @@ async function loadCurrentStudy(){
   }
   if(!S.currentDocId){ toast('先在我的关卡里选一篇关卡，再点“载入实验”。', true); return; }
   saveCurrentDoc({ quiet:true });
-  const doc = readUserDoc(S.currentDocId);
+  const doc = await readUserDocAsync(S.currentDocId);
   if(!doc){ toast('当前关卡不在浏览器里了，请重新选择或导入。', true); syncStudyActionButtons(); return; }
   await openUserDoc(doc, { autoRun:false });
   toast(`已载入 ${doc.no} · ${doc.title} 的 Study`, false);
@@ -7886,7 +7940,7 @@ async function boot(){
         await openPublicDemo({ autoRun:false });
         return;
       }
-      const doc = readUserDoc(id);
+      const doc = await readUserDocAsync(id);
       if(!doc) throw new Error('这篇关卡不在浏览器里了。');
       await openUserDoc(doc);
     }catch(err){
