@@ -723,15 +723,9 @@
     .pmGrid{grid-template-columns:1fr}
   }
 
-  .expBar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px 13px;border:1px solid var(--line);
-    border-radius:11px;background:var(--paper2)}
-  .expBar label{font-size:12px;color:var(--muted);white-space:nowrap}
-  .expBar select{flex:1 1 155px;min-width:135px;width:auto}
-  .expBar select#studySel{flex:2 1 245px;min-width:210px}
-  .expBar .miniBtn{white-space:nowrap;background:#fff}
-  .expBar .miniBtn.primary{border-color:#c96a42;background:var(--accent);color:#fff5e8}
-  .expBar .miniBtn.primary:hover{background:#9d4522;border-color:#9d4522;color:#fff}
-  .expBar .miniBtn:disabled{opacity:.45;cursor:not-allowed}
+  .miniBtn.primary{border-color:#c96a42;background:var(--accent);color:#fff5e8}
+  .miniBtn.primary:hover{background:#9d4522;border-color:#9d4522;color:#fff}
+  .miniBtn:disabled{opacity:.45;cursor:not-allowed}
   .studyStatus{font-size:11.5px;color:var(--muted);margin:8px 2px 0;line-height:1.6}
   .studyLegend{color:#8d8678;font-size:11px}
   /* Study 左侧目录：按 Part 分组，点条目跳到对应代码格。 */
@@ -957,6 +951,12 @@
         <input type="file" id="docFile" accept=".md,.aoc.md,text/markdown,text/plain" multiple hidden>
         <span class="docStatus" id="docStatus">新关卡先存在浏览器草稿里；导出后才写成 MD 文件。</span>
       </div>
+      <div class="problemBar docBar studyBar">
+        <span class="problemPick">Study</span>
+        <button type="button" class="miniBtn primary" id="studyLoadCurrent" title="从当前“我的关卡”重新载入 Study 代码格" disabled>载入实验</button>
+        <button type="button" class="miniBtn" id="studyNew" title="在当前“我的关卡”里新建一个空白 Study 代码格" disabled>＋ 新建 Study</button>
+        <button type="button" class="miniBtn" id="studyRunAll" title="重新运行当前 Study 里的全部代码格（快捷键 R）" aria-keyshortcuts="R" disabled>全部重跑</button>
+      </div>
       <div class="problemBar docBar folderBar">
         <span class="problemPick">文件夹</span>
         <button type="button" class="miniBtn" id="docPickFolder" disabled>选择文件夹</button>
@@ -1038,10 +1038,13 @@
 
   <section class="panel studyPanel" id="studyPanel">
     <div class="panelhead">
-      <h2>Study 对话 · AoC 起步</h2>
-      <span class="hint">先选文件夹，再选文件 · 代码可改可跑</span>
+      <h2>Study 对话</h2>
+      <span class="hint">从当前“我的关卡”载入 · 代码可改可跑</span>
     </div>
-    <div class="dataBody" id="studyGrid"></div>
+    <div class="dataBody" id="studyGrid">
+      <div class="studyStatus" id="studyStatus">选中“我的关卡”后，Study 会自动载入。</div>
+      <div class="studyLegend">注释只写在「汉字 BPL」；符号 BPL 是无声对照，Python 块只在确实只能用 Python 时出现。</div>
+    </div>
   </section>
   </div>
 
@@ -1273,6 +1276,9 @@ const I18N_RULES = [
   [/^(\d+) 道本地题目$/, (m, p1) => `${p1} local problem${+p1 === 1 ? '' : 's'}`],
   [/^(\d+) 个代码格$/, (m, p1) => `${p1} code block${+p1 === 1 ? '' : 's'}`],
   [/^注释 (\d+) 行$/, (m, p1) => `Notes · ${p1} line${+p1 === 1 ? '' : 's'}`],
+  [/^已打开我的关卡 · (.*?) · (.*?) · (\d+) 个代码格。$/, (m, p1, p2, p3) => `Opened my level · ${p1} · ${p2} · ${p3} code block${+p3 === 1 ? '' : 's'}.`],
+  [/^已新建我的关卡 · (.*?) · (.*?)。先写第一格，再导出 MD。$/, (m, p1, p2) => `Created my level · ${p1} · ${p2}. Write the first block, then export MD.`],
+  [/^已载入 (.*?) · (.*?) 的 Study$/, (m, p1, p2) => `Loaded Study: ${p1} · ${p2}`],
 ];
 function tr(text){
   const s = String(text == null ? '' : text);
@@ -2533,6 +2539,7 @@ function renderDocList(){
   $('#docRename').disabled = !cur || S.demoActive;
   $('#docExport').disabled = !cur || S.demoActive;
   $('#docDelete').disabled = !cur || S.demoActive;
+  syncStudyActionButtons();
   const copyBtn = $('#docCopy');
   if(copyBtn){
     copyBtn.hidden = !S.demoActive;
@@ -3620,7 +3627,7 @@ async function openUserDoc(doc, opts = {}){
   updateSummaryMeta();
   const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = false;
   $('#studyHead').hidden = false;
-  const runAll = $('#studyRunAll'); if(runAll) runAll.disabled = !S.studyRows.length;
+  syncStudyActionButtons();
   const status = $('#studyStatus');
   if(status) status.textContent = isDemo
     ? `公共 DEMO · ${doc.title} · ${S.studyRows.length} 个代码格；只读，复制后才能改。`
@@ -3685,8 +3692,6 @@ function applyStorageModeUI(){
   if(libLabel) libLabel.hidden = cloud;
   const problemNew = $('#problemNew'); if(problemNew) problemNew.hidden = cloud;
   const searchWrap = $('#searchWrap'); if(searchWrap) searchWrap.hidden = cloud;
-  const toggleStudy = $('#toggleStudy'); if(toggleStudy) toggleStudy.hidden = cloud;
-  const studyPanel = $('#studyPanel'); if(studyPanel) studyPanel.hidden = cloud;
   const aocFetch = $('#aocFetch'); if(aocFetch) aocFetch.hidden = cloud;
   if(cloud){
     const ps = $('#problemStatus');
@@ -3744,7 +3749,9 @@ function setDemoEditorLock(locked){
   const saveSum = $('#saveSummary');
   if(saveSum) saveSum.disabled = !!locked || !S.studyLoaded;
   const studyNew = $('#studyNew');
-  if(studyNew) studyNew.disabled = !!locked;
+  if(studyNew) studyNew.disabled = !!locked || !S.currentDocId;
+  const studyLoad = $('#studyLoadCurrent');
+  if(studyLoad) studyLoad.disabled = !!locked || !S.currentDocId;
   const addBottom = $('#addBottom');
   if(addBottom) addBottom.disabled = !!locked;
 }
@@ -3762,8 +3769,7 @@ function clearDocView(){
   clearStudyRows();
   renderProblemPanel();
   const head = $('#studyHead'); if(head) head.hidden = true;
-  const runAll = $('#studyRunAll'); if(runAll) runAll.disabled = true;
-  const status = $('#studyStatus'); if(status) status.textContent = '先选一篇我的关卡，或新建一个。';
+  const status = $('#studyStatus'); if(status) status.textContent = '选中“我的关卡”后，Study 会自动载入。';
   setDemoEditorLock(false);
   renderDocList();
 }
@@ -3914,7 +3920,7 @@ async function createUserDoc(problem){
   setSummaryValue('', false);
   $('#studyHead').hidden = false;
   const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = false;
-  const runAll = $('#studyRunAll'); if(runAll) runAll.disabled = false;
+  syncStudyActionButtons();
   renderStudyTOC();
   writeCurrentDocKey(doc.id);
   S.docLoading = false;
@@ -4988,13 +4994,6 @@ async function openSearchResult(id){
   if(!item || !item.ready){ toast('这篇 Study 还没准备好。', true); return; }
   if(S.studySummaryDirty && !confirm('当前总结还没保存，仍要跳到另一篇 Study 吗？')) return;
   closeSearchResults();
-  const folderSel = $('#studyFolder'), fileSel = $('#studySel');
-  if(folderSel && fileSel){
-    folderSel.value = item.folderId || '';
-    folderSel.dispatchEvent(new Event('change'));
-    fileSel.value = item.id;
-    fileSel.dispatchEvent(new Event('change'));
-  }
   try{
     await loadStudy(item);
     setPanelOpen('summary', true, true);
@@ -5318,7 +5317,7 @@ async function restoreWorkspaceState(){
       setSummaryValue(restoredSummary, !!ws.studySummaryDirty);
       updateSummaryIndexEntry();
       const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = false;
-      const runAll = $('#studyRunAll'); if(runAll) runAll.disabled = false;
+      syncStudyActionButtons();
       const studyRows = S.studyRows.length;
       const stepCountMismatch = !!(loadedItem.steps && studyRows !== Number(loadedItem.steps));
       const wsLineCount = (ws.rows || []).reduce((n, r) => {
@@ -5417,7 +5416,18 @@ function clearStudyRows(){
   renderStudyTOC();
   $('#studyHead').hidden = true;
   renumber();
+  syncStudyActionButtons();
   scheduleWorkspaceSave();
+}
+/* Study 不再是独立的下拉列表：一律从当前“我的关卡”载入。
+   三个按钮都在“我的关卡”工具栏里，禁用状态跟着当前关卡和代码格数量走。 */
+function syncStudyActionButtons(){
+  const load = $('#studyLoadCurrent');
+  if(load) load.disabled = !(S.currentDocId || S.demoActive);
+  const newBtn = $('#studyNew');
+  if(newBtn) newBtn.disabled = !S.currentDocId || S.demoActive;
+  const run = $('#studyRunAll');
+  if(run) run.disabled = !S.studyRows.length;
 }
 function withStudyComment(code, zh){
   const c = String(code || '').replace(/\r\n?/g, '\n').trim();
@@ -5493,8 +5503,7 @@ async function loadStudy(item, opts = {}){
   }
   const status = $('#studyStatus');
   if(status) status.textContent = `${opts.restore ? '已恢复上次载入的' : '已载入'} ${item.no} · ${item.label} · ${steps.length} 个代码格。代码格可以改，改完点“运行”或“边敲边运行”。`;
-  const runAll = $('#studyRunAll');
-  if(runAll) runAll.disabled = false;
+  syncStudyActionButtons();
   if(!opts.restore) writeStudyState({ folderId:item.folderId || null, selectedId:item.id, loadedId:item.id, anchor:null, scrollY:0 });
   if(!opts.quiet) toast(`已载入 ${item.no} · ${item.label}：${steps.length} 个代码格`);
   if(!opts.restore) setTimeout(scrollToStudyStart, 120);
@@ -5526,7 +5535,7 @@ function scheduleStudyAutoRun(delay = 450){
 }
 async function runAllStudy(opts = {}){
   if(S.studyRunning) return;
-  if(!S.studyLoaded || !S.studyRows.length){ toast('先选一篇实验，再点“载入实验”。', true); return; }
+  if(!S.studyLoaded || !S.studyRows.length){ toast('先在我的关卡里选一篇关卡，再点“载入实验”。', true); return; }
   const auto = !!(opts && opts.auto);
   const runLabel = auto ? '自动运行' : '全部重跑';
   clearTimeout(studyAutoTimer);
@@ -5554,7 +5563,7 @@ async function runAllStudy(opts = {}){
     done++;
   }
   S.studyRunning = false;
-  if(btn) btn.disabled = false;
+  syncStudyActionButtons();
   if(aborted) return;
   if(status) status.textContent = `${runLabel}完成：${done} / ${total} 个代码格。红框就是出错的那一格。`;
   toast(`${runLabel}完成：${done} 格`);
@@ -5728,53 +5737,32 @@ async function saveSummaryOnly(){
     updateSummaryMeta();
   }
 }
-async function startNewStudy(){
-  const btn = $('#studyNew');
-  if(!S.problem){ toast('先在题目工作台载入或新建一道题，再新建 Study。', true); return; }
-  if(S.demoActive){ toast('公共 DEMO 是只读的；先点“复制成我的关卡”。', true); return; }
-  if(S.currentDocId){
-    const last = S.studyRows[S.studyRows.length - 1];
-    const section = last && last.section || 'Part A';
-    const row = addRow({ lang:'zh', bpl:'', zh:'', tag:`第 ${S.studyRows.length + 1} 步`, section, study:true, container:$('#studyRows') });
-    if(S.studyLoaded) S.studyLoaded.steps = S.studyRows.length;
-    saveCurrentDoc({ quiet:true });
-    toast('已在当前我的关卡里新建一个空白代码格', false);
-    row.ta.focus();
+async function loadCurrentStudy(){
+  if(S.demoActive){
+    await openPublicDemo({ autoRun:false });
+    setTimeout(scrollToStudyStart, 120);
     return;
   }
-  if(!S.serverWrites){ toast('云端模式不新建服务器 Study；请用“＋ 新建关卡”。', true); return; }
-  if(S.studyLoaded && !confirm('新建 Study 会清空当前 Study 的代码格（已保存的内容不会受影响）。继续？')) return;
-  const p = S.problem;
-  const year = Number(p.year) || 2025;
-  const day = Number(p.day) || 1;
-  const problemTitle = String(p.title || `Day ${day}`);
-  const title = `AoC ${year} Day ${day} · ${problemTitle}`;
-  const oldLabel = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = '新建中…';
-  try{
-    const res = await fetch('/aoc/study/new', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        year, day, title,
-        label: `${problemTitle} · 从零构建`,
-        source: `https://adventofcode.com/${year}/day/${day}`,
-        intro: `从空白开始：先把「${problemTitle}」的题面和样例读一遍，再写第一格；每加一格都让它只做一件事。`,
-      }),
-    });
-    const d = await res.json().catch(() => ({}));
-    if(!res.ok || !d.ok) throw new Error(d.error || ('HTTP ' + res.status));
-    const item = d.item;
-    writeStudyState({ folderId:item.folderId || `aoc_${year}`, selectedId:item.id, loadedId:item.id, anchor:null, scrollY:0 });
-    await loadStudyList({ skipRestore:true });
-    await loadStudy(item);
-    toast(`已新建 ${item.no} · ${item.label}：第一格是空白的，右下角＋可以继续加格。`);
-  }catch(e){
-    toast('新建 Study 失败：' + (e.message || e), true);
-  }finally{
-    btn.disabled = false;
-    btn.textContent = oldLabel || '＋ 新建 Study';
-  }
+  if(!S.currentDocId){ toast('先在我的关卡里选一篇关卡，再点“载入实验”。', true); return; }
+  saveCurrentDoc({ quiet:true });
+  const doc = readUserDoc(S.currentDocId);
+  if(!doc){ toast('当前关卡不在浏览器里了，请重新选择或导入。', true); syncStudyActionButtons(); return; }
+  await openUserDoc(doc, { autoRun:false });
+  toast(`已载入 ${doc.no} · ${doc.title} 的 Study`, false);
+  setTimeout(scrollToStudyStart, 120);
+}
+async function startNewStudy(){
+  if(S.demoActive){ toast('公共 DEMO 是只读的；先点“复制成我的关卡”。', true); return; }
+  if(!S.currentDocId){ toast('先新建或选择一篇“我的关卡”，再新建 Study。', true); return; }
+  const last = S.studyRows[S.studyRows.length - 1];
+  const section = last && last.section || 'Part A';
+  const row = addRow({ lang:'zh', bpl:'', zh:'', tag:`第 ${S.studyRows.length + 1} 步`, section, study:true, container:$('#studyRows') });
+  if(S.studyLoaded) S.studyLoaded.steps = S.studyRows.length;
+  syncStudyActionButtons();
+  saveCurrentDoc({ quiet:true });
+  toast('已在当前我的关卡里新建一个空白代码格', false);
+  row.ta.focus();
+  setTimeout(scrollToStudyStart, 80);
 }
 async function loadStudyList(opts = {}){
   if(S.storageMode === 'cloud') return;
@@ -5799,106 +5787,14 @@ async function loadStudyList(opts = {}){
     folderHint: f.hint,
   })));
   S.studyItems = items;
-  const ready = items.filter(x => x.ready).length;
-  const folderOpts = folders.map(f => {
-    const n = f.items.filter(x => x.ready).length;
-    return `<option value="${escapeHtml(f.id)}">${escapeHtml(f.label)} · ${n} 篇</option>`;
-  }).join('');
-
-  $('#studyGrid').innerHTML = `<div class="expBar">
-    <label for="studyFolder">选择文件夹</label>
-    <select class="dataSel" id="studyFolder">${folderOpts}</select>
-    <label for="studySel">选择文件</label>
-    <select class="dataSel" id="studySel" disabled><option value="">先选文件夹…</option></select>
-    <button type="button" class="miniBtn primary" id="studyLoad" disabled>载入实验</button>
-    <button type="button" class="miniBtn" id="studyNew" title="从空白开始新建一篇 Study 对话">＋ 新建 Study</button>
-    <button type="button" class="miniBtn" id="studyRunAll" title="重新运行当前实验里的全部代码格（快捷键 R）" aria-keyshortcuts="R" disabled>全部重跑</button>
-  </div>
-  <div class="studyStatus" id="studyStatus">${folders.length} 个文件夹 · ${ready} 篇已转换。先选文件夹，再选文件，最后点“载入实验”；也可以点“＋ 新建 Study”从空白开始。</div>
-  <div class="studyLegend">注释只写在「汉字 BPL」；符号 BPL 是无声对照，Python 块只在确实只能用 Python 时出现。</div>`;
-
-  const folderSel = $('#studyFolder');
-  const fileSel = $('#studySel');
-  const loadBtn = $('#studyLoad');
-
-  function folderOf(id){ return folders.find(f => f.id === id) || null; }
-  function itemOf(id){ return items.find(x => x.id === id) || null; }
-  function fillFiles(folderId, preferredId){
-    const folder = folderOf(folderId);
-    if(!folder){
-      fileSel.innerHTML = '<option value="">先选文件夹…</option>';
-      fileSel.disabled = true;
-      loadBtn.disabled = true;
-      return;
-    }
-    const opts = folder.items.map(it => `<option value="${escapeHtml(it.id)}"${it.ready ? '' : ' disabled'}>${escapeHtml(it.no)} · ${escapeHtml(it.label)}${it.steps ? '（' + it.steps + ' 格）' : ''}${it.ready ? '' : '（待转换）'}</option>`).join('');
-    fileSel.innerHTML = `<option value="">选一篇…</option>${opts}`;
-    fileSel.disabled = false;
-    loadBtn.disabled = true;
-    if(preferredId && folder.items.some(it => it.id === preferredId)) fileSel.value = preferredId;
-    if(fileSel.value){
-      const it = itemOf(fileSel.value);
-      if(it) loadBtn.disabled = !it.ready;
-    }
+  renderStudyPanel();
+}
+function renderStudyPanel(){
+  const status = $('#studyStatus');
+  if(status && !S.currentDocId && !S.demoActive && !S.studyLoaded){
+    status.textContent = '选中“我的关卡”后，Study 会自动载入。';
   }
-  function selectedText(){
-    const it = itemOf(fileSel.value);
-    if(!it) return;
-    $('#studyStatus').textContent = `已选择 ${it.folderLabel} / ${it.no} · ${it.label}${it.steps ? '（' + it.steps + ' 格）' : ''}。点“载入实验”开始。`;
-  }
-
-  folderSel.addEventListener('change', () => {
-    const folderId = folderSel.value || null;
-    writeStudyState({ folderId, selectedId:null });
-    fillFiles(folderId, null);
-    const f = folderOf(folderId);
-    if(f) $('#studyStatus').textContent = `${f.label}：${f.hint || ''} 现在选一篇文件。`;
-  });
-  fileSel.addEventListener('change', () => {
-    const id = fileSel.value || null;
-    writeStudyState({ folderId:folderSel.value || null, selectedId:id });
-    const it = itemOf(id);
-    loadBtn.disabled = !it || !it.ready;
-    selectedText();
-  });
-  loadBtn.addEventListener('click', async () => {
-    const item = itemOf(fileSel.value);
-    if(!item){ toast('先在两个下拉里选文件夹和文件。', true); return; }
-    try{ await loadStudy(item); }
-    catch(err){ toast(String(err.message || err), true); }
-  });
-  $('#studyNew').addEventListener('click', startNewStudy);
-  $('#studyRunAll').addEventListener('click', runAllStudy);
-
-  const saved = readStudyState();
-  const savedItem = itemOf(saved.loadedId) || itemOf(saved.selectedId);
-  const savedFolder = folderOf(saved.folderId)?.id || savedItem?.folderId || folders[0].id;
-  folderSel.value = savedFolder;
-  fillFiles(savedFolder, savedItem?.id || null);
-  if(savedItem && savedItem.folderId !== savedFolder){
-    folderSel.value = savedItem.folderId;
-    fillFiles(savedItem.folderId, savedItem.id);
-  }
-
-  if(opts.skipRestore) return;
-  if(saved.loadedId){
-    const item = itemOf(saved.loadedId);
-    if(item && item.ready){
-      $('#studyStatus').textContent = `正在恢复上次载入的 ${item.folderLabel} / ${item.no} · ${item.label}…`;
-      try{
-        await loadStudy(item, { quiet:true, restore:true, autoRun:false });
-        await restoreStudyView(saved);
-        scheduleStudyAutoRun(600);
-      }catch(err){
-        toast('上次载入的实验恢复失败：' + String(err.message || err), true);
-        await restoreStudyView(saved);
-      }
-    }else{
-      await restoreStudyView(saved);
-    }
-  }else{
-    await restoreStudyView(saved);
-  }
+  syncStudyActionButtons();
 }
 function renderChips(){
   const box = $('#varChips');
@@ -8008,6 +7904,9 @@ async function boot(){
     if(doc) downloadUserDoc(doc).catch(e => toast('导出失败：' + (e.message || e), true));
   });
   $('#docImport').addEventListener('click', () => $('#docFile').click());
+  $('#studyLoadCurrent').addEventListener('click', loadCurrentStudy);
+  $('#studyNew').addEventListener('click', startNewStudy);
+  $('#studyRunAll').addEventListener('click', runAllStudy);
   $('#docPickFolder').addEventListener('click', () => pickFolder());
   $('#docFolderSave').addEventListener('click', async () => {
     if(!S.currentDocId || S.demoActive) return;

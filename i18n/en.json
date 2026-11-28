@@ -465,5 +465,14 @@
   "授权一个真实文件夹，把关卡 MD 直接读写进去": "Authorize a real folder and read/write level MD files directly",
   "在编辑与 Markdown 渲染之间切换": "Toggle between Edit and Markdown render",
   "关闭这一行的注释": "Close the notes for this line",
-  "拖动改变注释框高度": "Drag to resize the notes box"
+  "拖动改变注释框高度": "Drag to resize the notes box",
+  "选中“我的关卡”后，Study 会自动载入。": "Pick a level and its Study loads automatically.",
+  "从当前“我的关卡”重新载入 Study 代码格": "Reload the Study code blocks from the current level",
+  "在当前“我的关卡”里新建一个空白 Study 代码格": "Add a blank Study code block to the current level",
+  "重新运行当前 Study 里的全部代码格（快捷键 R）": "Run all code blocks in the current Study (R)",
+  "先在我的关卡里选一篇关卡，再点“载入实验”。": "Pick a level in My levels first, then click Load study.",
+  "先新建或选择一篇“我的关卡”，再新建 Study。": "Create or pick a level in My levels first, then start a new Study.",
+  "当前关卡不在浏览器里了，请重新选择或导入。": "The current level is no longer in this browser. Pick or import it again.",
+  "从当前“我的关卡”载入 · 代码可改可跑": "Loads from the current level · editable and runnable",
+  "已在当前我的关卡里新建一个空白代码格": "Added a blank Study code block to the current level."
 }
