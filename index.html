@@ -3297,7 +3297,7 @@ async function writeDocToFolder(doc, opts = {}){
         const oldDoc = parseUserDoc(old);
         if(oldDoc.id === doc.id && oldDoc.hash === doc.hash) same = true;
       }catch(e){}
-      if(!same && !opts.overwrite && !confirm(`文件夹里已有：${name}\n但内容和网页版本不同。要用网页版本覆盖这个旧文件吗？`)){
+      if(!same && !opts.overwrite && !confirm(`网页版本和文件夹里的 ${name} 不一致。\n要用网页版本覆盖它吗？（文件夹里的旧文件会被替换）`)){
         return false;
       }
     }
