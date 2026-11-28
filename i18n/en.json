@@ -477,5 +477,7 @@
   "已在当前我的关卡里新建一个空白代码格": "Added a blank Study code block to the current level.",
   "文件一致": "Matches the file",
   "文件待更新": "File needs an update",
-  "浏览器草稿": "Browser draft"
+  "浏览器草稿": "Browser draft",
+  "与文件一致": "Matches the file",
+  "网页较新，待写入": "Browser is newer · needs writing"
 }

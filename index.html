@@ -945,7 +945,7 @@
         <button type="button" class="miniBtn" id="docSave" disabled>保存草稿</button>
         <button type="button" class="miniBtn" id="docRename" disabled>重命名</button>
         <button type="button" class="miniBtn primary" id="docCopy" hidden>复制成我的关卡</button>
-        <button type="button" class="miniBtn" id="docExport" disabled>导出 MD</button>
+        <button type="button" class="miniBtn" id="docExport" disabled title="下载当前关卡到浏览器下载目录；不覆盖文件夹里的同名文件">导出 MD</button>
         <button type="button" class="miniBtn" id="docDelete" disabled>删除</button>
         <button type="button" class="miniBtn" id="docImport">导入 MD</button>
         <input type="file" id="docFile" accept=".md,.aoc.md,text/markdown,text/plain" multiple hidden>
@@ -960,9 +960,9 @@
       <div class="problemBar docBar folderBar">
         <span class="problemPick">文件夹</span>
         <button type="button" class="miniBtn" id="docPickFolder" disabled>选择文件夹</button>
-        <button type="button" class="miniBtn" id="docFolderSave" disabled>写入文件夹</button>
-        <button type="button" class="miniBtn" id="docFolderScan" disabled>扫描文件夹</button>
-        <button type="button" class="miniBtn" id="docExportAll" disabled>批量导出</button>
+        <button type="button" class="miniBtn" id="docFolderSave" disabled title="把当前关卡写入已授权文件夹，同名文件会询问是否覆盖">写入文件夹</button>
+        <button type="button" class="miniBtn" id="docFolderScan" disabled title="从文件夹读取 .aoc.md 到浏览器；普通 .md 不读">扫描文件夹</button>
+        <button type="button" class="miniBtn" id="docExportAll" disabled title="把所有我的关卡写入文件夹；没有文件夹则逐个下载">批量导出</button>
         <span class="docFolderStatus" id="docFolderStatus">文件夹未绑定</span>
       </div>
       <div class="problemBar docBar storageBar">
@@ -2524,11 +2524,11 @@ function renderDocList(){
     ? `<option value="__demo__">${tr('公共 DEMO')} · ${escapeHtml(demoTitle)}（${tr('只读')}）</option>`
     : '';
   const docOpts = docs.map(d => {
-    const exported = !!(d.exportedHash && d.exportedHash === d.hash);
+    const exported = !!(d.exportedHash && d.exportedHash === d.hash) && !(S.docDirty && d.id === S.currentDocId);
     const fileName = d.folderName || tr('浏览器草稿');
     const syncLabel = tr(exported
-      ? (d.folderName ? '文件一致' : '已导出')
-      : (d.folderName ? '文件待更新' : '草稿未导出'));
+      ? (d.folderName ? '与文件一致' : '已导出')
+      : (d.folderName ? '网页较新，待写入' : '草稿未导出'));
     const label = `${fileName} · ${d.title} · ${syncLabel}`;
     return `<option value="${escapeHtml(d.id)}" title="${escapeHtml(label)}">${escapeHtml(label)}</option>`;
   }).join('');
@@ -2537,8 +2537,8 @@ function renderDocList(){
   else if(S.currentDocId && docs.some(d => d.id === S.currentDocId)) sel.value = S.currentDocId;
   else sel.value = '';
   const cur = S.currentDocId && docs.find(d => d.id === S.currentDocId);
-  const exported = !!(cur && cur.exportedHash && cur.exportedHash === cur.hash);
-  const exportLabel = exported ? (cur.folderName ? '文件一致' : '已导出') : (cur.folderName ? '文件待更新' : '草稿未导出');
+  const exported = !!(cur && cur.exportedHash && cur.exportedHash === cur.hash) && !S.docDirty;
+  const exportLabel = exported ? (cur.folderName ? '与文件一致' : '已导出') : (cur.folderName ? '网页较新，待写入' : '草稿未导出');
   $('#docSave').disabled = !cur || S.demoActive;
   $('#docRename').disabled = !cur || S.demoActive;
   $('#docExport').disabled = !cur || S.demoActive;
@@ -3297,7 +3297,7 @@ async function writeDocToFolder(doc, opts = {}){
         const oldDoc = parseUserDoc(old);
         if(oldDoc.id === doc.id && oldDoc.hash === doc.hash) same = true;
       }catch(e){}
-      if(!same && !opts.overwrite && !confirm(`文件夹里已经有同名文件：${name}\n内容不同。要覆盖它吗？`)){
+      if(!same && !opts.overwrite && !confirm(`文件夹里已有：${name}\n但内容和网页版本不同。要用网页版本覆盖这个旧文件吗？`)){
         return false;
       }
     }
@@ -3499,7 +3499,7 @@ async function scanFolderDocs(){
   if(animSynced) extra.push(`动画一致 ${animSynced}`);
   if(animCopied) extra.push(`动画副本 ${animCopied}`);
   if(unassigned) extra.push(`未归属动画 ${unassigned}`);
-  toast(`扫描文件夹：新增 ${imported} · 覆盖 ${updated} · 文件一致 ${synced}${extra.length ? ' · ' + extra.join(' · ') : ''}`, failed > 0);
+  toast(`扫描文件夹：新增 ${imported} · 覆盖 ${updated} · 与文件一致 ${synced}${extra.length ? ' · ' + extra.join(' · ') : ''}`, failed > 0);
 }
 
 async function batchExportDocs(){
@@ -3545,7 +3545,11 @@ function currentDocNeedsExport(){
 }
 function confirmLeaveCurrentDoc(){
   if(!currentDocNeedsExport()) return true;
-  return confirm('这篇关卡还有没导出/同步到文件夹的改动。\n继续切走吗？草稿会留在浏览器，之后还能再导出。');
+  const cur = (S.userDocs || []).find(x => x.id === S.currentDocId);
+  const msg = cur && cur.folderName
+    ? '网页里的这篇关卡已经改过，文件夹里还是旧版。\n继续切走吗？草稿会留在浏览器，之后还能再“写入文件夹”。'
+    : '这篇关卡还有改动没导出。\n继续切走吗？草稿会留在浏览器，之后还能再导出。';
+  return confirm(msg);
 }
 async function downloadUserDoc(doc, opts = {}){
   if(!doc) return false;
@@ -3559,12 +3563,17 @@ async function downloadUserDoc(doc, opts = {}){
   }
   const text = buildUserDoc(doc);
   try{
-    doc.exportedHash = doc.hash;
+    if(doc.folderName){
+      // 已经绑定文件夹的文档：下载只是另存一份，不算把文件夹里的旧文件覆盖掉。
+      doc.downloadedHash = doc.hash;
+    }else{
+      doc.exportedHash = doc.hash;
+    }
     persistUserDoc(doc);
     upsertUserDocIndex(doc);
     renderDocList();
   }catch(e){}
-  const name = docFileName(doc);
+  const name = doc.folderName || docFileName(doc);
   const blob = new Blob([text], { type:'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -7865,6 +7874,10 @@ async function boot(){
     const id = e.target.value;
     if(!id) return;
     if(S.currentDocId && !S.demoActive && id !== S.currentDocId && !confirmLeaveCurrentDoc()){
+      renderDocList();
+      return;
+    }
+    if(S.currentDocId && !S.demoActive && id !== S.currentDocId && !saveCurrentDoc({ quiet:true })){
       renderDocList();
       return;
     }
