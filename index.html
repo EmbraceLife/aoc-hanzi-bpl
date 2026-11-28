@@ -3604,7 +3604,7 @@ async function openUserDoc(doc, opts = {}){
   S.currentAnimId = null;
   clearAnimPreview();
   clearLabForProblem();
-  clearStudyRows();
+  clearStudyRows({ markDoc:false });
   renderProblemPanel();
   await applyProblemData(S.problem);
   for(const item of (doc.rows || [])){
@@ -3646,7 +3646,7 @@ async function openUserDoc(doc, opts = {}){
   renderDocList();
   await renderMyAnims({ autoOpen:true });
   S.docLoading = false;
-  scheduleWorkspaceSave();
+  scheduleWorkspaceSave({ markDoc:false });
   if(opts.autoRun !== false) scheduleStudyAutoRun(600);
   return true;
 }
@@ -3766,7 +3766,7 @@ function clearDocView(){
   S.currentAnimId = null;
   clearAnimPreview();
   clearLabForProblem();
-  clearStudyRows();
+  clearStudyRows({ markDoc:false });
   renderProblemPanel();
   const head = $('#studyHead'); if(head) head.hidden = true;
   const status = $('#studyStatus'); if(status) status.textContent = '选中“我的关卡”后，Study 会自动载入。';
@@ -3927,7 +3927,7 @@ async function createUserDoc(problem){
   saveCurrentDoc({ quiet:true });
   renderDocList();
   await renderMyAnims({ autoOpen:false });
-  scheduleWorkspaceSave();
+  scheduleWorkspaceSave({ markDoc:false });
   const status = $('#studyStatus');
   if(status) status.textContent = `已新建我的关卡 · ${doc.no} · ${doc.title}。先写第一格，再导出 MD。`;
   toast(`已新建关卡 ${doc.no} · ${doc.title}`, false);
@@ -5148,13 +5148,15 @@ function captureWorkspace(){
     const raw = JSON.stringify(data);
     if(raw.length <= WORKSPACE_LIMIT) localStorage.setItem(WORKSPACE_STATE_KEY, raw);
   }catch(e){}
-  if(!S.demoActive && S.currentDocId && S.workspaceReady && !S.docLoading) saveCurrentDoc({ quiet:true });
+  if(!S.demoActive && S.currentDocId && S.workspaceReady && !S.docLoading && S.docDirty) saveCurrentDoc({ quiet:true });
 }
 let workspaceTimer = null;
-function scheduleWorkspaceSave(){
+function scheduleWorkspaceSave(opts = {}){
   if(!S.workspaceReady) return;
   if(S.demoActive) return;
-  if(S.currentDocId){
+  // 只更新“工作区快照”（例如跑完一格的结果）时，不要把整个关卡标成“有改动”。
+  // 结果不在 .aoc.md 的正文里，标脏只会让状态条不停闪“正在存草稿”。
+  if(S.currentDocId && opts.markDoc !== false){
     S.docDirty = true;
     renderDocList();
     scheduleUserDocSave();
@@ -5347,7 +5349,7 @@ async function restoreWorkspaceState(){
     warmCodeSession();
     await restoreStudyView(saved);
     S.workspaceReady = true;
-    scheduleWorkspaceSave();
+    scheduleWorkspaceSave({ markDoc:false });
     scheduleStudyAutoRun(600);
     if(S.problem && ws.rows.length) toast('已恢复上次的题目、数据和代码结果');
     return true;
@@ -5365,7 +5367,7 @@ async function restoreWorkspaceState(){
   }
   warmCodeSession();
   await restoreStudyView(saved);
-  scheduleWorkspaceSave();
+  scheduleWorkspaceSave({ markDoc:false });
   scheduleStudyAutoRun(600);
   return false;
 }
@@ -5404,7 +5406,7 @@ async function restoreStudyView(state){
   }
   window.scrollTo(0, y);
 }
-function clearStudyRows(){
+function clearStudyRows(opts = {}){
   const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = true;
   for(const rec of S.studyRows) detachRowArtifacts(rec);
   S.rows = S.rows.filter(r => !r.study);
@@ -5417,7 +5419,7 @@ function clearStudyRows(){
   $('#studyHead').hidden = true;
   renumber();
   syncStudyActionButtons();
-  scheduleWorkspaceSave();
+  scheduleWorkspaceSave({ markDoc: opts.markDoc !== false });
 }
 /* Study 不再是独立的下拉列表：一律从当前“我的关卡”载入。
    三个按钮都在“我的关卡”工具栏里，禁用状态跟着当前关卡和代码格数量走。 */
@@ -5475,7 +5477,7 @@ async function loadStudy(item, opts = {}){
   // 换到非 AoC 的课（例如 Arithmetic）时，把上一题的数据卡和工作台都清掉，
   // 让新课文从干净的一页开始。
   if(!String(item.folderId || '').startsWith('aoc_')) await clearLabForProblem();
-  clearStudyRows();
+  clearStudyRows({ markDoc: !opts.restore });
   for(const st of steps){
     addRow({
       lang:'zh',
@@ -5508,7 +5510,7 @@ async function loadStudy(item, opts = {}){
   if(!opts.quiet) toast(`已载入 ${item.no} · ${item.label}：${steps.length} 个代码格`);
   if(!opts.restore) setTimeout(scrollToStudyStart, 120);
   renderStudyTOC();
-  scheduleWorkspaceSave();
+  scheduleWorkspaceSave({ markDoc: !opts.restore });
   if(opts.autoRun !== false) scheduleStudyAutoRun(450);
 }
 /* 载入/恢复完成后，等数据和 BPL 会话都就绪，自动把这一篇全部跑一遍。
@@ -7677,7 +7679,7 @@ function captureResult(rec){
 }
 function storeResult(rec, lang){
   rec.results[lang] = captureResult(rec);
-  scheduleWorkspaceSave();
+  scheduleWorkspaceSave({ markDoc:false });
 }
 function applyResult(rec, r){
   rec.resHead.className = r.headClass || 'resHead';
@@ -8131,7 +8133,7 @@ async function boot(){
   if(restoredUserDoc){
     S.workspaceReady = true;
     renderDocList();
-    scheduleWorkspaceSave();
+    scheduleWorkspaceSave({ markDoc:false });
     scheduleStudyAutoRun(600);
   }else if(S.demoDoc){
     try{
