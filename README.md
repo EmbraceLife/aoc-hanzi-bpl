@@ -94,6 +94,6 @@ git grep -nE '/Users/|BEGIN .*PRIVATE KEY|api[_-]?key|secret|password' \
 
 ### History policy
 
-- Public history starts on 2026-11-28 with two clean commits. Every future push adds a commit on top; private history is never merged.
+- Public history starts on 2026-11-28. Every commit contains public-site files only; private history is never merged.
 - Never copy the private `.git` into this repo, add the private repo as a remote and push directly, or use `git push --mirror` / `git push --all`.
 - If a private file is ever pushed, deleting it in a later commit does **not** remove it from the old commit. Treat it as leaked, rotate any exposed secrets, then decide whether to rewrite history and force-push.
