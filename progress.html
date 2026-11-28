@@ -33,6 +33,11 @@
   .langToggle button:focus-visible{outline:2px solid #cd8f58;outline-offset:-2px}
   .back{padding:7px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:rgba(255,255,255,.72)}
   .back:hover{color:var(--ink);border-color:rgba(180,82,42,.5);text-decoration:none}
+  .ghLink{display:inline-flex;align-items:center;justify-content:center;width:29px;height:29px;
+    border:1px solid var(--line);border-radius:999px;color:var(--ink);background:rgba(255,255,255,.72);
+    flex:0 0 auto}
+  .ghLink:hover{color:#fff;background:var(--ink);border-color:var(--ink);text-decoration:none}
+  .ghLink svg{width:16px;height:16px;display:block}
   .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--accent);margin:0 0 10px}
   h1{font-size:clamp(32px,7vw,50px);line-height:1.15;letter-spacing:-.02em;margin:0 0 12px;font-weight:600}
   .lead{color:#4d4942;font-size:16px;margin:0 0 20px;max-width:60em}
@@ -43,6 +48,7 @@
   .rule{height:1px;background:var(--line);margin:28px 0 34px}
   .intro{background:rgba(255,253,248,.72);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 26px}
   .intro h2{font-size:18px;margin:0 0 8px;line-height:1.5}
+  .intro h3{font-size:15px;margin:16px 0 6px;line-height:1.5;letter-spacing:.02em}
   .intro p{margin:0 0 8px;color:#4f4a43}
   .intro p:last-child{margin-bottom:0}
   .entry{position:relative;padding:0 0 34px 30px;border-left:1px solid rgba(180,82,42,.24);margin-left:10px}
@@ -65,6 +71,8 @@
   .end{margin-top:10px;padding:22px 0 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
   @media (max-width:560px){
     .wrap{padding-top:26px}
+    .topActions{justify-content:flex-start}
+    .ghLink{margin-left:auto}
     .entry{padding-left:22px;margin-left:4px}
     .entry::before{left:-5px}
     .entry h2{font-size:18px}
@@ -83,6 +91,7 @@
         <button type="button" data-lang="zh" class="on" aria-pressed="true">中文</button>
         <button type="button" data-lang="en" aria-pressed="false">EN</button>
       </div>
+      <a class="ghLink" href="https://github.com/EmbraceLife/aoc-hanzi-bpl" target="_blank" rel="noopener noreferrer" title="GitHub · EmbraceLife/aoc-hanzi-bpl" aria-label="GitHub public repository"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.08-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.32.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.9 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
       <a class="back" href="index.html" data-i18n="返回 AoC 解题">返回 AoC 解题</a>
     </div>
   </div>
@@ -98,23 +107,35 @@
   </div>
 
   <div class="intro">
-    <h2 data-i18n="这个站是什么">这个站是什么</h2>
-    <p>它是我的个人学习网站，学的是汉字 BPL。学法是拿 Advent of Code 的题当练习：每一题都尽量用汉字 BPL 从头解释、从头解出来，边解边认每一个符号的用法，也练怎么把同一套思路用到现实里那些常见的算法问题。</p>
-    <p>Advent of Code 不是生活里的真问题，但它离真问题很近，用的也是大家认可、非常常见的算法。如果汉字 BPL 能把它们解得漂亮、轻松、高效、优雅，就同时证明两件事：我确实学会了汉字 BPL；这套语言本身也很好用、很有用。</p>
-    <p>红字上按住 <b>Option</b> 悬停，会弹出对应的 3D 动画入口；这些关卡都来自 <code>3d.hanzibpl.com</code>，AoC 只挑与当前 BPL 符号最相关的代表关。</p>
+    <h2 data-en="What this site is">这个站，是做什么的</h2>
+    <p data-en="This is my personal learning site, where I study Hanzi BPL. The method is to use Advent of Code puzzles as exercises: explain and solve each one from scratch in Hanzi BPL, learn every symbol by using it, and practise carrying the same thinking into ordinary algorithm problems.">它是我的个人学习网站，学的是汉字 BPL。学法是拿 Advent of Code 的题当练习：每一题都尽量用汉字 BPL 从头解释、从头解出来，边解边认每一个符号的用法，也练怎么把同一套思路用到现实里那些常见的算法问题。</p>
+    <p data-en="Advent of Code is not a real-life problem, but it is close to one: the algorithms are standard and widely recognised. If Hanzi BPL can solve them cleanly, easily, efficiently and elegantly, that proves two things at once: I have really learned Hanzi BPL, and the language itself is pleasant and useful.">Advent of Code 不是生活里的真问题，但它离真问题很近，用的也是大家认可、非常常见的算法。如果汉字 BPL 能把它们解得漂亮、轻松、高效、优雅，就同时证明两件事：我确实学会了汉字 BPL；这套语言本身也很好用、很有用。</p>
+    <p data-en="Hold <b>Option</b> and hover over a red symbol to open its 3D animation. Those levels come from <code>3d.hanzibpl.com</code>; AoC picks the representative level most closely tied to the symbol in front of you.">红字上按住 <b>Option</b> 悬停，会弹出对应的 3D 动画入口；这些关卡都来自 <code>3d.hanzibpl.com</code>，AoC 只挑与当前 BPL 符号最相关的代表关。</p>
+    <p data-en="The site is open source. Its pages, scripts, public demo and build tools live in my public GitHub repo: <a href='https://github.com/EmbraceLife/aoc-hanzi-bpl' target='_blank' rel='noopener noreferrer'>EmbraceLife/aoc-hanzi-bpl</a>. You can watch how it grew, or clone it and run your own copy.">这个站是开源的；页面、脚本、公共 DEMO 和构建工具都放在我的公开 GitHub 仓库 <a href="https://github.com/EmbraceLife/aoc-hanzi-bpl" target="_blank" rel="noopener noreferrer">EmbraceLife/aoc-hanzi-bpl</a> 里。你可以看它怎么一步步长出来，也可以拉一份下来自己跑。</p>
   </div>
 
   <div class="intro">
-    <h2 data-i18n="BPL、SolveIt 和 Jeremy 是什么">BPL、SolveIt 和 Jeremy 是什么</h2>
-    <p><b><a href="https://answerdotai.github.io/basedpl/">BPL（BasedPL）</a></b> —— 一种从 APL 派生的数组语言，借了 J 和 BQN 的想法，强调简单、一致的记法。官方文档在 <a href="https://answerdotai.github.io/basedpl/">answerdotai.github.io/basedpl</a>。</p>
-    <p><b><a href="https://jeremy.fast.ai/">Jeremy Howard</a></b> —— fast.ai 和 Answer.AI 的联合创始人，BPL、fastai 课程和 SolveIt 都出自他这条线；个人介绍、文章和项目都放在 <a href="https://jeremy.fast.ai/">jeremy.fast.ai</a>。</p>
-    <p><b><a href="https://solve.it.com/">SolveIt</a></b> —— Jeremy 和 fast.ai 团队做的 AI 编程学习平台：给你一个自己控制的 Linux 工作区，用 AI 小步做题、边做边学。</p>
-    <p><b>这个 AoC 站点</b> 由 @Kenny深度碎片 设计、编写和验收；豆包（AI）协助把页面、脚本、Study 内容和文档落到代码里。简单说：语言和平台是 Jeremy 那条线的，AoC 这套学习记录是我们的。</p>
+    <h2 data-en="About me">关于我</h2>
+    <p data-en="I am <b>Kenny 深度碎片</b> (Kenny Shen), known by that name in the <b>SolveIt Discord community</b>. This site is my personal Hanzi BPL workbook: I explain and solve Advent of Code puzzles one at a time, then turn each step into a Study page and a 3D animation.">我是 <b>Kenny 深度碎片</b>（Kenny Shen），在 <b>SolveIt 的 Discord 社区</b>里用这个名字。这个站是我学汉字 BPL 的个人练习本：把 Advent of Code 的题一题一题讲清楚、解出来，再把每一步写成 Study 和 3D 动画。</p>
+    <p data-en="The code, pages and this log live in my public repo: <a href='https://github.com/EmbraceLife/aoc-hanzi-bpl' target='_blank' rel='noopener noreferrer'>github.com/EmbraceLife/aoc-hanzi-bpl</a>. If you want to see how the site grew, run your own copy, or point out something I got wrong, that is the place to start.">代码、页面和这份日志都放在我的公开仓库：<a href="https://github.com/EmbraceLife/aoc-hanzi-bpl" target="_blank" rel="noopener noreferrer">github.com/EmbraceLife/aoc-hanzi-bpl</a>。想看这个站怎么长出来的、想自己跑一份，或者想指出哪里讲错了，都可以从那里开始。</p>
+  </div>
+
+  <div class="intro">
+    <h2 data-en="BPL, SolveIt and Jeremy — a short introduction">聊聊 BPL、SolveIt 和 Jeremy</h2>
+    <p data-en="<b><a href='https://answerdotai.github.io/basedpl/'>BPL (BasedPL)</a></b> is an array language derived from APL, borrowing ideas from J and BQN, with a focus on simple, consistent notation. The official docs are at <a href='https://answerdotai.github.io/basedpl/'>answerdotai.github.io/basedpl</a>."><b><a href="https://answerdotai.github.io/basedpl/">BPL（BasedPL）</a></b> —— 一种从 APL 派生的数组语言，借了 J 和 BQN 的想法，强调简单、一致的记法。官方文档在 <a href="https://answerdotai.github.io/basedpl/">answerdotai.github.io/basedpl</a>。</p>
+    <p data-en="<b><a href='https://jeremy.fast.ai/'>Jeremy Howard</a></b> is a co-founder of fast.ai and Answer.AI. BPL, the fastai courses and SolveIt all come from that line; his bio, writing and projects are at <a href='https://jeremy.fast.ai/'>jeremy.fast.ai</a>."><b><a href="https://jeremy.fast.ai/">Jeremy Howard</a></b> —— fast.ai 和 Answer.AI 的联合创始人，BPL、fastai 课程和 SolveIt 都出自他这条线；个人介绍、文章和项目都放在 <a href="https://jeremy.fast.ai/">jeremy.fast.ai</a>。</p>
+    <p data-en="<b><a href='https://solve.it.com/'>SolveIt</a></b> is an AI programming-learning platform built by Jeremy and the fast.ai team: it gives you a Linux workspace you control, and you learn by doing small tasks with AI."><b><a href="https://solve.it.com/">SolveIt</a></b> —— Jeremy 和 fast.ai 团队做的 AI 编程学习平台：给你一个自己控制的 Linux 工作区，用 AI 小步做题、边做边学。</p>
+    <p data-en="<b>This AoC site</b> was designed, written and verified by @Kenny深度碎片; Doubao (AI) helped put the pages, scripts, Study content and docs into code. In short: the language and platform come from Jeremy's line; this AoC learning record is ours."><b>这个 AoC 站点</b> 由 @Kenny深度碎片 设计、编写和验收；豆包（AI）协助把页面、脚本、Study 内容和文档落到代码里。简单说：语言和平台是 Jeremy 那条线的，AoC 这套学习记录是我们的。</p>
+    <h3 data-en="Copyright and reuse">版权与转载</h3>
+    <p data-en="<b>Ownership</b>: the pages, Chinese explanations, Study pages, animations and this log are by me, <b>@Kenny深度碎片</b> (2026). Advent of Code puzzle text belongs to Eric Wastl / Advent of Code; BPL and SolveIt belong to Answer.AI and Jeremy Howard's line."><b>归属</b>：这个站的页面、中文讲解、Study、动画和这份日志，是我（<b>@Kenny深度碎片</b>，2026）写的；Advent of Code 的题目原文和题面属于 Eric Wastl / Advent of Code；BPL 语言与 SolveIt 平台属于 Answer.AI 和 Jeremy Howard 那条线。</p>
+    <p data-en="<b>License</b>: my original content is under <a href='https://creativecommons.org/licenses/by-nc/4.0/' target='_blank' rel='noopener noreferrer'>CC BY-NC 4.0</a>. Personal learning, non-commercial sharing and reposting are welcome; keep the credit and a link. For commercial use, paid courses or closed-source products, ask for written permission first."><b>许可</b>：本站原创内容采用 <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>：欢迎个人学习、非盈利分享和转载，请保留署名和链接；商用、售卖课程或放进闭源产品前，请先取得书面许可。</p>
+    <p data-en="<b>Third-party rights</b>: the BPL engine, three.js, the SAX2B font and other components belong to their respective authors. This is a non-commercial personal learning project; your progress stays in your own browser."><b>第三方</b>：BPL 引擎、three.js、SAX2B 字体等第三方组件归各自作者；这个站是非盈利的个人学习项目，进度只存在你自己的浏览器里。</p>
+    <p data-en="For copyright questions or takedown requests, open an issue in the GitHub repo.">版权疑问或侵权申诉，可以在 GitHub 仓库开 issue。</p>
   </div>
 
   <div class="rule"></div>
 
-  <p class="note">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。</p>
+  <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
   <section class="entry">
@@ -419,13 +440,13 @@
 
   <div class="rule"></div>
   <section class="credits" id="credits">
-    <h2 data-i18n="致谢 · ACKNOWLEDGEMENTS">致谢 · ACKNOWLEDGEMENTS</h2>
-    <p><b>BPL 语言</b>：感谢 Jeremy Howard（Answer.AI）创造 BasedPL（BPL）。这个站能跑 BPL、能用汉字写 BPL，根都在他这里。</p>
-    <p><b>本站工作</b>：AoC 工作区、题目工作台、Study 全汉字化、3D 悬停入口、独立站点和这份进展日志，由 @Kenny深度碎片 设计、编写和验收；豆包（AI）协助把实现落到页面、脚本和文档里。</p>
-    <p><b>边界</b>：AoC 站点不是 BPL 语言本身的作者；这里 credit 的是 BPL 的创造者，以及把 BPL 用到 Advent of Code 的这套工作。</p>
+    <h2 data-en="Acknowledgements">致谢 · ACKNOWLEDGEMENTS</h2>
+    <p data-en="<b>BPL language</b>: thanks to Jeremy Howard (Answer.AI) for creating BasedPL (BPL). This site can run BPL, and write BPL in Chinese, because of his work."><b>BPL 语言</b>：感谢 Jeremy Howard（Answer.AI）创造 BasedPL（BPL）。这个站能跑 BPL、能用汉字写 BPL，根都在他这里。</p>
+    <p data-en="<b>Work on this site</b>: the AoC workspace, problem workbench, full-Hanzi Study, 3D hover entries, the standalone site and this progress log were designed, written and verified by @Kenny深度碎片; Doubao (AI) helped put the implementation into pages, scripts and docs."><b>本站工作</b>：AoC 工作区、题目工作台、Study 全汉字化、3D 悬停入口、独立站点和这份进展日志，由 @Kenny深度碎片 设计、编写和验收；豆包（AI）协助把实现落到页面、脚本和文档里。</p>
+    <p data-en="<b>Boundaries</b>: the AoC site is not the author of BPL itself; the credit here goes to BPL's creator, and to this body of work applying BPL to Advent of Code."><b>边界</b>：AoC 站点不是 BPL 语言本身的作者；这里 credit 的是 BPL 的创造者，以及把 BPL 用到 Advent of Code 的这套工作。</p>
   </section>
 
-  <div class="end">最后更新：2026-11-28 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
+  <div class="end" data-en="Last updated: 2026-11-28 · Older entries come from the BPL Series <code>changelog.html</code> · New entries are kept in <code>advent_of_code/progress.html</code>">最后更新：2026-11-28 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
 </div>
 <script>
 (function(){
@@ -445,8 +466,12 @@
       const on=b.getAttribute('data-lang')===locale;
       b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false');
     });
-    document.querySelectorAll('[data-i18n]').forEach(el=>{
+    document.querySelectorAll('[data-i18n],[data-en]').forEach(el=>{
       if(el.dataset.zh==null) el.dataset.zh=el.innerHTML;
+      if(el.dataset.en){
+        el.innerHTML = locale==='en' ? el.dataset.en : el.dataset.zh;
+        return;
+      }
       const key=el.getAttribute('data-i18n');
       el.innerHTML = locale==='en' ? (dict[key]||el.dataset.zh) : el.dataset.zh;
     });
