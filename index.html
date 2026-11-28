@@ -2525,8 +2525,12 @@ function renderDocList(){
     : '';
   const docOpts = docs.map(d => {
     const exported = !!(d.exportedHash && d.exportedHash === d.hash);
-    const syncLabel = tr(exported ? (d.folderName ? '已同步文件夹' : '已导出') : '草稿未导出');
-    return `<option value="${escapeHtml(d.id)}">${escapeHtml(d.no)} · ${escapeHtml(d.title)} · ${syncLabel}</option>`;
+    const fileName = d.folderName || tr('浏览器草稿');
+    const syncLabel = tr(exported
+      ? (d.folderName ? '文件一致' : '已导出')
+      : (d.folderName ? '文件待更新' : '草稿未导出'));
+    const label = `${fileName} · ${d.title} · ${syncLabel}`;
+    return `<option value="${escapeHtml(d.id)}" title="${escapeHtml(label)}">${escapeHtml(label)}</option>`;
   }).join('');
   sel.innerHTML = `<option value="">${tr('选择我的关卡…')}</option>` + demoOpt + docOpts;
   if(S.demoActive) sel.value = '__demo__';
@@ -2534,7 +2538,7 @@ function renderDocList(){
   else sel.value = '';
   const cur = S.currentDocId && docs.find(d => d.id === S.currentDocId);
   const exported = !!(cur && cur.exportedHash && cur.exportedHash === cur.hash);
-  const exportLabel = exported ? (cur.folderName ? '已同步文件夹' : '已导出') : '草稿未导出';
+  const exportLabel = exported ? (cur.folderName ? '文件一致' : '已导出') : (cur.folderName ? '文件待更新' : '草稿未导出');
   $('#docSave').disabled = !cur || S.demoActive;
   $('#docRename').disabled = !cur || S.demoActive;
   $('#docExport').disabled = !cur || S.demoActive;
@@ -2551,7 +2555,8 @@ function renderDocList(){
     if(S.demoActive){
       text = `${S.demoDoc && S.demoDoc.title || '公共 DEMO'} · 只读；点“复制成我的关卡”后修改。`;
     }else if(cur){
-      text = `${cur.no} · ${cur.title} · ${S.docDirty ? '有改动，正在存草稿' : '草稿已保存'} · ${exportLabel}`;
+      const fileLabel = cur.folderName || `${cur.no} · ${cur.title}`;
+      text = `${fileLabel} · ${S.docDirty ? '有改动，正在存草稿' : '草稿已保存'} · ${exportLabel}`;
     }else if(docs.length){
       text = `${docs.length} 篇关卡 · 存在浏览器里；导出才写成文件。`;
     }else{
@@ -3487,13 +3492,14 @@ async function scanFolderDocs(){
   }
   const extra = [];
   if(skipped) extra.push(`跳过 ${skipped}`);
+  if(plainMd) extra.push(`普通 .md 未读 ${plainMd}`);
   if(failed) extra.push(`失败 ${failed}`);
   if(animNew) extra.push(`动画新增 ${animNew}`);
   if(animUpdated) extra.push(`动画覆盖 ${animUpdated}`);
-  if(animSynced) extra.push(`动画已同步 ${animSynced}`);
+  if(animSynced) extra.push(`动画一致 ${animSynced}`);
   if(animCopied) extra.push(`动画副本 ${animCopied}`);
   if(unassigned) extra.push(`未归属动画 ${unassigned}`);
-  toast(`扫描文件夹：新增 ${imported} · 覆盖 ${updated} · 已同步 ${synced}${extra.length ? ' · ' + extra.join(' · ') : ''}`, failed > 0);
+  toast(`扫描文件夹：新增 ${imported} · 覆盖 ${updated} · 文件一致 ${synced}${extra.length ? ' · ' + extra.join(' · ') : ''}`, failed > 0);
 }
 
 async function batchExportDocs(){

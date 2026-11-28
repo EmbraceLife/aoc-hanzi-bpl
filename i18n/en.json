@@ -474,5 +474,8 @@
   "先新建或选择一篇“我的关卡”，再新建 Study。": "Create or pick a level in My levels first, then start a new Study.",
   "当前关卡不在浏览器里了，请重新选择或导入。": "The current level is no longer in this browser. Pick or import it again.",
   "从当前“我的关卡”载入 · 代码可改可跑": "Loads from the current level · editable and runnable",
-  "已在当前我的关卡里新建一个空白代码格": "Added a blank Study code block to the current level."
+  "已在当前我的关卡里新建一个空白代码格": "Added a blank Study code block to the current level.",
+  "文件一致": "Matches the file",
+  "文件待更新": "File needs an update",
+  "浏览器草稿": "Browser draft"
 }
