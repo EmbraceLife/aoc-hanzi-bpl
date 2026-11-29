@@ -6585,6 +6585,41 @@ function wireHoverResultCard(card){
   if(!card || card.dataset.hoverWired === '1') return;
   card.dataset.hoverWired = '1';
   const suppressed = new WeakSet();
+  // 结果行是绝对定位、逐行钉在代码行上的；展开一条后，它的 body 会盖住下面的行。
+  // 只靠 pointerover 看 DOM，会一直命中那条展开的 body。这里在鼠标“进入结果框”时
+  // 按纵向坐标找最近的行头，直接打开那一条，保证从代码第 16 行水平移过来
+  // 打开的是第 16 行，而不是还盖在上面的第 13 行。
+  card.addEventListener('pointerenter', e => {
+    const its = [...card.querySelectorAll('.diagItem[data-line-start]')];
+    if(!its.length) return;
+    const y = e.clientY;
+    const heads = its.map(it => {
+      const h = it.querySelector('summary') || it.querySelector('.diagHead') || it;
+      return { it, r:h.getBoundingClientRect() };
+    });
+    const first = heads[0].r, last = heads[heads.length - 1].r;
+    if(y < first.top - 8 || y > last.bottom + 8) return;
+    let hit = null, best = Infinity;
+    heads.forEach(x => {
+      if(y >= x.r.top - 4 && y <= x.r.bottom + 4) hit = x.it;
+      const dist = Math.abs(y - (x.r.top + x.r.height / 2));
+      if(!hit && dist < best){ best = dist; hit = x.it; }
+    });
+    if(!hit) return;
+    its.forEach(it => {
+      if(it === hit) return;
+      if(it.open){
+        it.open = false;
+        it.dataset.manualOpen = '0';
+        suppressed.add(it);
+      }
+    });
+    if(!hit.open){
+      hit.open = true;
+      hit.dataset.manualOpen = '0';
+      suppressed.delete(hit);
+    }
+  });
   card.addEventListener('pointerover', e => {
     const d = e.target.closest && e.target.closest('details.diagItem');
     if(!d || !card.contains(d) || d.open || d.dataset.manualOpen === '1' || suppressed.has(d)) return;
@@ -6696,8 +6731,8 @@ function layoutResultLines(rec){
   // 把代码行高交给 CSS，未展开的结果行严格压成同一条高度；这样字再大也不会错行。
   wrap.style.setProperty('--resultLineH', lineH.toFixed(2) + 'px');
   if(items.some(it => {
-    // 展开的那一条要自然撑开，不能盖住后面的结果；收起后 toggle 事件会重新排队对齐。
-    if(it.open) return true;
+    // 展开的结果也保持对齐：body 会盖住下面的行，但行头还钉在代码行上，
+    // 鼠标按纵向坐标进来时仍能选到正确的那一条（见 wireHoverResultCard）。
     // 普通结果有 summary；定义行没有 summary，要量它的 .diagHead，
     // 不能量整条 .diagItem，否则边框和上下留白会把它误判成“太高”。
     const head = it.querySelector('summary') || it.querySelector('.diagHead') || it;
