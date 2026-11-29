@@ -4854,6 +4854,10 @@ function closeSearchResults(){
 function updateSearchScope(){
   const el = $('#searchScope');
   if(!el) return;
+  if(!S.folderHandle && !(S.studyItems || []).length){
+    el.textContent = searchS('搜索范围：还没选关卡文件夹；先选择并扫描 .summary.md','Search scope: no level folder yet; choose one and scan .summary.md');
+    return;
+  }
   const source = S.folderHandle ? searchS('我的关卡','My levels') : searchS('内置 Study','Built-in Study');
   const total = summaryIndexReady() ? activeSummaryIndex().length : null;
   el.textContent = searchS('搜索范围：','Search scope: ') + source
@@ -5174,7 +5178,9 @@ function renderSearchResults(q){
   if(!index.length){
     showSearchMessage(S.folderHandle
       ? searchS('这个文件夹里还没有 summary.md。导出关卡时会自动生成；也可以先放一个同名的 .summary.md。','This folder has no summary.md yet. Exporting a level creates one automatically; you can also drop in a matching .summary.md.')
-      : searchS('还没有可搜的 Study。','There is no Study to search yet.'));
+      : (!(S.studyItems || []).length
+        ? searchS('还没选关卡文件夹。先选一个文件夹并扫描，搜索只读每篇的 .summary.md。','No level folder yet. Choose a folder and scan it; search reads only each level’s .summary.md.')
+        : searchS('还没有可搜的 Study。','There is no Study to search yet.')));
     return;
   }
   const mode = searchModeInfo().id;
