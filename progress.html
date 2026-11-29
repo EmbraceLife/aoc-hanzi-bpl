@@ -147,6 +147,7 @@
       <li>公共 DEMO：移除下拉选项、启动自动加载和“复制成我的关卡”入口；<code>content/demo</code> 文件也从站点和云端包移除，云端包现在不带任何 <code>*.aoc.md</code>。</li>
       <li>验收：种入 2 篇草稿 + 1 个动画，点清空后下拉只剩 1 个占位项，IndexedDB 文档/动画计数为 0，<code>aoc:v1:index</code> 为 <code>[]</code>，当前关卡、工作区、Study 键都为 null；刷新后仍为空。</li>
       <li>不点清空时，草稿、当前关卡和下拉列表都保持原状。</li>
+      <li>打包：<code>start.sh</code> 每次启动先重建 <code>dist/cloud</code>，再生成 <code>aoc_cloud_YYYYMMDD_HHMMSS.zip</code>；不再生成重复的 <code>summary</code> 包。</li>
     </ul>
   </section>
 
