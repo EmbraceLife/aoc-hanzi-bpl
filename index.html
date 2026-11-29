@@ -6364,8 +6364,9 @@ function renderPayload(p){
       }
       if(it.payload && (it.payload.kind === 'definition' || it.payload.kind === 'noout')){ h += renderDefinitionItem(it); return; }
       const payload = it.payload || { kind:'text', text:'已执行，没有返回值' };
-      // 长结果默认收起：先看见每一行的类型和条数，再按需展开，避免一格把页面拉得很长。
-      const open = (!hasLong && okIndex === 0) ? ' open' : '';
+      // 宽屏默认全部收起：每一条都和代码行齐平，悬停或点击才展开那一条。
+      // 手机/单栏没有逐行对齐，保留“第一条默认展开”，避免一进来什么输出都看不见。
+      const open = (!hasLong && okIndex === 0 && window.innerWidth <= 980) ? ' open' : '';
       h += `<details class="diagItem bare"${open} data-line-start="${it.start}" data-line-end="${it.end}"><summary class="diagHead" title="悬停自动展开；点一下收起或展开">`
         + `<span class="diagLeft"><span class="diagLabel">${where} · ${payloadSummary(payload)}</span>${codeBit}</span><b class="diagToggle"></b></summary>`
         + `<div class="diagVal">${renderPayload(payload)}</div></details>`;
@@ -6674,6 +6675,8 @@ function layoutResultLines(rec){
   // 把代码行高交给 CSS，未展开的结果行严格压成同一条高度；这样字再大也不会错行。
   wrap.style.setProperty('--resultLineH', lineH.toFixed(2) + 'px');
   if(items.some(it => {
+    // 展开的那一条要自然撑开，不能盖住后面的结果；收起后 toggle 事件会重新排队对齐。
+    if(it.open) return true;
     const head = it.querySelector('summary') || it;
     return head.offsetHeight > lineH + 1;
   })){
