@@ -427,6 +427,10 @@
   .diagWrap.lineAligned .diagItem.def .diagCode{padding:0 4px;font-size:calc(9px * var(--resTextScale));line-height:1.05}
   .diagWrap.lineAligned .diagItem.def .diagNoOut{font-size:calc(9px * var(--resTextScale));line-height:1}
   .diagWrap.lineAligned .diagItem[open]{z-index:4;background:#fffdf8}
+  .diagWrap.lineAligned .diagItem.bad{z-index:8;background:#fdf7f4;
+    box-shadow:0 10px 24px rgba(127,47,36,.13),0 0 0 1px rgba(236,205,195,.32)}
+  .diagWrap.lineAligned .diagItem.bad .diagVal{background:#fdf7f4}
+  .diagWrap.lineAligned .diagItem.bad .errBox{background:#fbefeb}
   .diagWrap.lineAligned .diagItem.def{background:transparent}
   summary.diagHead{list-style:none;cursor:pointer;user-select:none}
   summary.diagHead::-webkit-details-marker{display:none}
@@ -6779,9 +6783,10 @@ function layoutResultLines(rec){
     return y;
   };
   let maxBottom = 0;
+  let pushDown = 0;
   items.forEach(it => {
     const startLine = Math.max(1, parseInt(it.dataset.lineStart, 10) || 1);
-    const target = lineTop(startLine);
+    const target = lineTop(startLine) + pushDown;
     const headEl = it.querySelector('summary') || it.querySelector('.diagHead') || it;
     // 定义行有一条 1px 虚线边框；只把整条推到目标高度，里面的 head 会低 1px。
     // 按 head 相对整条的偏移补偿，保证 head 中心落在代码行中心。
@@ -6792,6 +6797,11 @@ function layoutResultLines(rec){
     it.style.top = (target - headOffset).toFixed(2) + 'px';
     it.style.marginTop = '0';
     maxBottom = Math.max(maxBottom, target + it.offsetHeight);
+    // 错误结果默认展开；它不是浮层，而是把后面的结果整体往下推一行。
+    // 这里按“错误卡实际高度 - 它本来占的一行高度”累计偏移，避免下面的行叠上来。
+    if(it.classList.contains('bad')){
+      pushDown += Math.max(0, it.offsetHeight - lineH) + 4;
+    }
   });
   const codeHeight = heights.reduce((sum, h) => sum + h, 0);
   const codeMaxScroll = Math.max(0, ta.scrollHeight - ta.clientHeight);
