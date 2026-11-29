@@ -1338,7 +1338,6 @@ class NoStoreHandler(SimpleHTTPRequestHandler):
                 "serverWrites": not CLOUD_MODE,
                 "problemLibrary": not CLOUD_MODE,
                 "studyCatalog": not CLOUD_MODE,
-                "demo": "content/demo/demo.aoc.md",
             })
         if parsed.path == "/problem_library" or parsed.path.startswith("/problem_library/"):
             return self.send_error(404)

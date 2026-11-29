@@ -111,7 +111,7 @@
     <p data-en="This is my personal learning site, where I study Hanzi BPL. The method is to use Advent of Code puzzles as exercises: explain and solve each one from scratch in Hanzi BPL, learn every symbol by using it, and practise carrying the same thinking into ordinary algorithm problems.">它是我的个人学习网站，学的是汉字 BPL。学法是拿 Advent of Code 的题当练习：每一题都尽量用汉字 BPL 从头解释、从头解出来，边解边认每一个符号的用法，也练怎么把同一套思路用到现实里那些常见的算法问题。</p>
     <p data-en="Advent of Code is not a real-life problem, but it is close to one: the algorithms are standard and widely recognised. If Hanzi BPL can solve them cleanly, easily, efficiently and elegantly, that proves two things at once: I have really learned Hanzi BPL, and the language itself is pleasant and useful.">Advent of Code 不是生活里的真问题，但它离真问题很近，用的也是大家认可、非常常见的算法。如果汉字 BPL 能把它们解得漂亮、轻松、高效、优雅，就同时证明两件事：我确实学会了汉字 BPL；这套语言本身也很好用、很有用。</p>
     <p data-en="Hold <b>Option</b> and hover over a red symbol to open its 3D animation. Those levels come from <code>3d.hanzibpl.com</code>; AoC picks the representative level most closely tied to the symbol in front of you.">红字上按住 <b>Option</b> 悬停，会弹出对应的 3D 动画入口；这些关卡都来自 <code>3d.hanzibpl.com</code>，AoC 只挑与当前 BPL 符号最相关的代表关。</p>
-    <p data-en="The site is open source. Its pages, scripts and public demo live in my public GitHub repo: <a href='https://github.com/EmbraceLife/aoc-hanzi-bpl' target='_blank' rel='noopener noreferrer'>EmbraceLife/aoc-hanzi-bpl</a>. You can watch how it grew, or clone it and run your own copy.">这个站是开源的；页面、脚本和公共 DEMO 都放在我的公开 GitHub 仓库 <a href="https://github.com/EmbraceLife/aoc-hanzi-bpl" target="_blank" rel="noopener noreferrer">EmbraceLife/aoc-hanzi-bpl</a> 里。你可以看它怎么一步步长出来，也可以拉一份下来自己跑。</p>
+    <p data-en="The site is open source. Its pages and scripts live in my public GitHub repo: <a href='https://github.com/EmbraceLife/aoc-hanzi-bpl' target='_blank' rel='noopener noreferrer'>EmbraceLife/aoc-hanzi-bpl</a>. You can watch how it grew, or clone it and run your own copy.">这个站是开源的；页面和脚本都放在我的公开 GitHub 仓库 <a href="https://github.com/EmbraceLife/aoc-hanzi-bpl" target="_blank" rel="noopener noreferrer">EmbraceLife/aoc-hanzi-bpl</a> 里。你可以看它怎么一步步长出来，也可以拉一份下来自己跑。</p>
   </div>
 
   <div class="intro">
@@ -137,6 +137,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-29">2026-11-29</time><span>清空全部草稿，移除公共 DEMO</span></h2>
+    <p>“清理已导出草稿”原来只删“非当前且已导出”的副本，所以点完下拉列表里还会留着当前关卡、未导出草稿和 DEMO。现在按钮改成“清空全部草稿”：一次清掉 IndexedDB 里的全部关卡、关联动画、当前关卡键、工作区快照和索引，下拉只回到“选择我的关卡…”这个占位项。</p>
+    <ul>
+      <li>清空范围：<code>aoc:v1:index</code>、每篇 <code>aoc:v1:doc:*</code>、IndexedDB 的 <code>docs</code> / <code>anims</code>、<code>aoc:v1:current</code>、<code>series:workspace</code>、<code>series:study</code>；不碰文件夹里的 MD，也不碰已经下载的文件。</li>
+      <li>防误删：确认框会列出总篇数和“还没导出/还有改动”的篇数；清空后题目、数据、Study 和动画预览一起回到空白起点。</li>
+      <li>公共 DEMO：移除下拉选项、启动自动加载和“复制成我的关卡”入口；<code>content/demo</code> 文件也从站点和云端包移除，云端包现在不带任何 <code>*.aoc.md</code>。</li>
+      <li>验收：种入 2 篇草稿 + 1 个动画，点清空后下拉只剩 1 个占位项，IndexedDB 文档/动画计数为 0，<code>aoc:v1:index</code> 为 <code>[]</code>，当前关卡、工作区、Study 键都为 null；刷新后仍为空。</li>
+      <li>不点清空时，草稿、当前关卡和下拉列表都保持原状。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-11-28">2026-11-28</time><span>Phase 6：中英文界面切换——英文模式 100% 覆盖</span></h2>
@@ -201,13 +213,13 @@
 
   <section class="entry">
     <h2><time datetime="2026-11-28">2026-11-28</time><span>Phase 3：本地 / 云端存储模式拆分</span></h2>
-    <p>把“本地能写文件夹、云端只读浏览器”变成显式配置，而不是靠域名或端口猜。云端服务只提供程序、引擎和一份公共 DEMO；所有人新建的关卡、题目、代码和总结只存自己的浏览器，导出才落成文件。</p>
+    <p>把“本地能写文件夹、云端只读浏览器”变成显式配置，而不是靠域名或端口猜。云端服务只提供程序、引擎和界面；所有人新建的关卡、题目、代码和总结只存自己的浏览器，导出才落成文件。</p>
     <ul>
       <li>模式开关：<code>AOC_STORAGE_MODE</code> 只接受 <code>local</code> / <code>cloud</code>，非法值启动即报错；新增只读接口 <code>GET /aoc/mode</code>，页面启动先问服务器当前模式。</li>
       <li>云端关写：<code>/study/save</code>、<code>/aoc/study/new</code>、<code>/aoc/problem/save</code>、<code>/aoc/fetch</code> 的 POST 一律 403；<code>/content/study</code>、<code>/aoc/problems</code>、<code>/aoc/problem</code> 一律 404；<code>/problem_library</code> 始终不暴露。</li>
       <li>前端守卫：读不到模式接口时按云端只读运行（fail-closed）；云端隐藏题目库选择器、新建题目、Study 目录与面板、AoC 服务端取数按钮，状态栏标“云端模式”；保存题目 / 保存 Study / 保存总结 / 新建 Study / 服务端取数都加了 <code>serverWrites</code> 守卫。</li>
       <li>本地不变：<code>bash start.sh</code> 默认 <code>AOC_STORAGE_MODE=local</code>，新建 Study、保存 Study、保存题目仍写本目录的 <code>content/study</code> 和 <code>problem_library</code>。</li>
-      <li>云端打包：<code>deploy/build_cloud.py</code> 用白名单输出 <code>dist/cloud</code>，只带 <code>content/demo/demo.aoc.md</code> 一份关卡；打包后自动扫描 <code>content/study</code>、<code>problem_library</code> 和多余 <code>*.aoc.md</code>，发现即报错。</li>
+      <li>云端打包：<code>deploy/build_cloud.py</code> 用白名单输出 <code>dist/cloud</code>，只带程序、引擎和界面，不带任何 <code>*.aoc.md</code>；打包后自动扫描 <code>content/study</code>、<code>content/demo</code>、<code>problem_library</code> 和多余 <code>*.aoc.md</code>，发现即报错。</li>
       <li>验收：云端页面复制 DEMO、编辑总结、新建关卡全程 0 个 POST，临时工作目录保持空；本地 <code>/aoc/study/new</code> 仍写 <code>content/study</code>（测试文件已删除、index 已恢复）；云端包只有公共 DEMO，没有私有目录。</li>
       <li>还没做：Phase 4 文件夹同步与批量导出；Phase 1 的“两个浏览器 profile 互不可见”和“4.5MB 上限塞满”仍待手工复测，前者是浏览器天然隔离、不是要修的 bug，后者留给 Phase 5 的 IndexedDB 迁移解决容量。</li>
       <li>Git：<code>5b2878e</code> Phase 3 本地 / 云端存储模式拆分。</li>

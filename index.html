@@ -910,7 +910,7 @@
     <div class="qsHead"><h2>English quick start</h2><button type="button" class="qsClose" id="quickStartClose" title="隐藏快速开始（快捷键 Q）" aria-label="隐藏快速开始">×</button></div>
     <p>This is a personal Advent of Code notebook. The buttons and hints are English; problem text, samples, code and your notes stay exactly as you wrote them.</p>
     <ol>
-      <li>Open the public DEMO, then click <b>Copy to my levels</b> to make an editable copy.</li>
+      <li>Click <b>New level</b>, or choose a folder, to start your own level.</li>
       <li>Write or paste your problem, sample and input; use pure-symbol BPL in the code cells.</li>
       <li><b>Save problem</b> writes a <code>.aoc.md</code> file. Animations are separate <code>.aoc-anim.html</code> files in the same folder.</li>
       <li>Your folder is the source of truth; the browser is only a draft. <b>Read folder</b> restores both levels and animations.</li>
@@ -956,7 +956,6 @@
         <button type="button" class="miniBtn primary" id="docNew">＋ 新建关卡</button>
         <button type="button" class="miniBtn" id="docSave" disabled>保存草稿</button>
         <button type="button" class="miniBtn" id="docRename" disabled>重命名</button>
-        <button type="button" class="miniBtn primary" id="docCopy" hidden>复制成我的关卡</button>
         <button type="button" class="miniBtn" id="docExport" disabled title="下载当前关卡到浏览器下载目录；不覆盖文件夹里的同名文件">导出 MD</button>
         <button type="button" class="miniBtn" id="docDelete" disabled>删除</button>
         <button type="button" class="miniBtn" id="docImport">导入 MD</button>
@@ -980,7 +979,7 @@
       <div class="problemBar docBar storageBar">
         <span class="problemPick">存储</span>
         <span class="docFolderStatus" id="docStoreStatus">正在读取 IndexedDB…</span>
-        <button type="button" class="miniBtn" id="docCleanup" disabled>清理已导出草稿</button>
+        <button type="button" class="miniBtn" id="docCleanup" disabled>清空全部草稿</button>
       </div>
       <div class="problemMeta" id="problemMeta">还没有题目。先新建一道，粘贴官方 URL、中文题面、sample 和 input。</div>
       <div class="problemStatement" id="problemStatement" hidden></div>
@@ -1469,8 +1468,8 @@ async function initI18n(){
   paintQuickStart();
   try{
     const [enRes, zhRes] = await Promise.all([
-      fetch('i18n/en.json?v=10', { cache:'no-store' }),
-      fetch('i18n/zh.json?v=10', { cache:'no-store' }),
+      fetch('i18n/en.json?v=11', { cache:'no-store' }),
+      fetch('i18n/zh.json?v=11', { cache:'no-store' }),
     ]);
     if(enRes.ok) I18N_EN = await enRes.json();
     if(zhRes.ok) I18N_ZH = await zhRes.json();
@@ -2408,10 +2407,6 @@ function renderDocList(){
   const sel = $('#docSelect');
   if(!sel) return;
   const docs = S.userDocs || [];
-  const demoTitle = S.demoDoc ? String(S.demoDoc.title || '').replace(/^DEMO\s*·\s*/i, '') : '';
-  const demoOpt = S.demoDoc
-    ? `<option value="__demo__">${tr('公共 DEMO')} · ${escapeHtml(demoTitle)}（${tr('只读')}）</option>`
-    : '';
   const docOpts = docs.map(d => {
     const exported = !!(d.exportedHash && d.exportedHash === d.hash) && !(S.docDirty && d.id === S.currentDocId);
     const fileName = d.folderName || tr('浏览器草稿');
@@ -2421,35 +2416,32 @@ function renderDocList(){
     const label = `${fileName} · ${d.title} · ${syncLabel}`;
     return `<option value="${escapeHtml(d.id)}" title="${escapeHtml(label)}">${escapeHtml(label)}</option>`;
   }).join('');
-  sel.innerHTML = `<option value="">${tr('选择我的关卡…')}</option>` + demoOpt + docOpts;
-  if(S.demoActive) sel.value = '__demo__';
-  else if(S.currentDocId && docs.some(d => d.id === S.currentDocId)) sel.value = S.currentDocId;
+  sel.innerHTML = `<option value="">${tr('选择我的关卡…')}</option>` + docOpts;
+  if(S.currentDocId && docs.some(d => d.id === S.currentDocId)) sel.value = S.currentDocId;
   else sel.value = '';
   const cur = S.currentDocId ? docs.find(d => d.id === S.currentDocId) : null;
   const exported = !!(cur && cur.exportedHash && cur.exportedHash === cur.hash) && !S.docDirty;
   const exportLabel = !cur ? '' : (exported ? (cur.folderName ? '与文件一致' : '已导出') : (cur.folderName ? '网页较新，待写入' : '草稿未导出'));
-  $('#docSave').disabled = !cur || S.demoActive;
-  $('#docRename').disabled = !cur || S.demoActive;
-  $('#docExport').disabled = !cur || S.demoActive;
-  $('#docDelete').disabled = !cur || S.demoActive;
+  $('#docSave').disabled = !cur;
+  $('#docRename').disabled = !cur;
+  $('#docExport').disabled = !cur;
+  $('#docDelete').disabled = !cur;
   syncStudyActionButtons();
   const copyBtn = $('#docCopy');
   if(copyBtn){
-    copyBtn.hidden = !S.demoActive;
-    copyBtn.disabled = !S.demoActive;
+    copyBtn.hidden = true;
+    copyBtn.disabled = true;
   }
   const status = $('#docStatus');
   if(status){
     let text = '';
-    if(S.demoActive){
-      text = `${S.demoDoc && S.demoDoc.title || '公共 DEMO'} · 只读；点“复制成我的关卡”后修改。`;
-    }else if(cur){
+    if(cur){
       const fileLabel = cur.folderName || `${cur.no} · ${cur.title}`;
       text = `${fileLabel} · ${S.docDirty ? '有改动，正在存草稿' : '草稿已保存'} · ${exportLabel}`;
     }else if(docs.length){
       text = `${docs.length} 篇关卡 · 存在浏览器里；导出才写成文件。`;
     }else{
-      text = S.demoDoc ? '公共 DEMO 可看；点“复制成我的关卡”开始自己的版本。' : '新关卡先存在浏览器草稿里；导出后才写成 MD 文件。';
+      text = '新关卡先存在浏览器草稿里；导出后才写成 MD 文件。';
     }
     status.textContent = (S.storageMode === 'cloud' ? '云端模式 · ' : '') + text;
   }
@@ -2918,7 +2910,7 @@ function downloadAnimRecord(rec, opts = {}){
   return true;
 }
 async function handleAnimFiles(files){
-  if(S.demoActive || !S.currentDocId){ toast('先复制成我的关卡，再上传动画。', true); return false; }
+  if(S.demoActive || !S.currentDocId){ toast('先新建或选择一篇我的关卡，再上传动画。', true); return false; }
   const list = [...(files || [])].filter(Boolean);
   if(!list.length) return false;
   const doc = readUserDoc(S.currentDocId) || snapshotCurrentDoc();
@@ -3040,8 +3032,8 @@ async function renderMyAnims(opts = {}){
   if(upload) upload.disabled = !S.currentDocId || S.demoActive;
   if(dlAll) dlAll.disabled = !records.size;
   if(drop) drop.textContent = (!S.currentDocId || S.demoActive)
-    ? '公共 DEMO 只读；点“复制成我的关卡”后才能上传动画'
-    : '把 AI 生成的 .aoc-anim.html 拖到这里，或点“上传”';
+    ? tr('先新建或选择一篇我的关卡，才能上传动画')
+    : tr('把 AI 生成的 .aoc-anim.html 拖到这里，或点“上传”');
   if(!refs.some(x => x.id === S.currentAnimId) && refs.length){
     S.currentAnimId = refs[0].id;
   }
@@ -3111,33 +3103,92 @@ function updateDocStoreUI(){
   const modeLabel = S.docStoreMode === 'idb' ? 'IndexedDB' : (S.docStoreMode === 'local' ? 'localStorage' : '存储');
   let text = `${modeLabel} · ${docs.length} 篇${bytes ? ' · 约 ' + formatDocSize(bytes) : ''}`;
   if(ANIM_TOTAL_BYTES) text += ` · 动画总量 ${formatDocSize(ANIM_TOTAL_BYTES)}`;
-  if(S.docStoreMode === 'idb' && bytes > USER_DOC_CLOUD_TIP) text += ' · 大文档较多，可清理已导出草稿';
+  if(S.docStoreMode === 'idb' && bytes > USER_DOC_CLOUD_TIP) text += ' · 大文档较多，可清空全部草稿';
   if(ANIM_TOTAL_BYTES > ANIM_TOTAL_TIP) text += ' · 动画超过 100MB，建议清理旧动画';
   status.textContent = text;
-  const candidates = docs.filter(entry => entry.id !== S.currentDocId && entry.exportedHash && entry.exportedHash === entry.hash);
   if(cleanup){
-    cleanup.disabled = !candidates.length;
-    cleanup.title = candidates.length
-      ? `删除 ${candidates.length} 篇已经导出/同步的浏览器草稿；文件夹或下载文件不受影响`
-      : '没有可清理的已导出草稿';
+    cleanup.disabled = !docs.length;
+    cleanup.title = docs.length
+      ? `清空浏览器里的全部 ${docs.length} 篇关卡草稿；文件夹或下载文件不受影响`
+      : '没有可清理的浏览器草稿';
   }
   scheduleI18n();
 }
-async function cleanupExportedDocs(){
+async function clearAllDrafts(){
   const docs = S.userDocs || [];
-  const candidates = docs.filter(entry => entry.id !== S.currentDocId && entry.exportedHash && entry.exportedHash === entry.hash);
-  if(!candidates.length){ toast('没有可清理的已导出草稿。', false); return; }
-  if(!confirm(`清理 ${candidates.length} 篇已经导出/同步的浏览器草稿？\n\n已经下载的 MD 或文件夹里的文件不会被删除；只是清掉浏览器里的副本。`)) return;
-  let removed = 0;
-  for(const entry of candidates){
-    deleteStoredUserDoc(entry.id);
-    removed++;
+  if(!docs.length){ toast('没有可清理的浏览器草稿。', false); return; }
+  const unexported = docs.filter(entry => !(entry.exportedHash && entry.exportedHash === entry.hash) || (entry.id === S.currentDocId && S.docDirty)).length;
+  const chinese = `清空浏览器里的全部 ${docs.length} 篇关卡草稿？\n\n`
+    + (unexported ? `其中 ${unexported} 篇还没导出/还有改动，删除后无法从浏览器找回。\n` : '')
+    + '文件夹里的 MD、已经下载的文件不受影响。\n\n'
+    + '清空后“我的关卡”下拉会是空的；你可以新建关卡，或从文件夹重新扫描。';
+  const english = `Clear all ${docs.length} level drafts from this browser?\n\n`
+    + (unexported ? `${unexported} of them are not exported or still have changes; they cannot be recovered from the browser after deletion.\n` : '')
+    + 'MD files in your folder and files already downloaded are not affected.\n\n'
+    + 'Afterwards the “My levels” dropdown will be empty; start a new level or scan a folder again.';
+  if(!confirm(I18N_LOCALE === 'en' ? english : chinese)) return;
+
+  S.workspaceReady = false;
+  S.docLoading = true;
+  clearTimeout(userDocTimer);
+  clearTimeout(workspaceTimer);
+
+  // 连索引之外的 IndexedDB 文档也删掉，避免下拉列表出现“看不见但还在”的旧关卡。
+  let idbDocs = [];
+  try{ idbDocs = await aocDocGetAll(); }catch(e){ console.warn('读取 IndexedDB 草稿失败：', e); }
+  const ids = new Set([...docs.map(d => d.id), ...idbDocs.map(d => d && d.id).filter(Boolean)]);
+  for(const id of ids){
+    forgetUserDoc(id);
+    try{ localStorage.removeItem(USER_DOC_KEY(id)); }catch(e){}
+    if(S.docStoreMode === 'idb') await aocDocDelete(id).catch(e => console.warn('IndexedDB 删除失败：', id, e));
   }
-  const remain = readUserDocIndex().filter(x => !candidates.some(c => c.id === x.id));
-  writeUserDocIndex(remain);
-  S.userDocs = remain;
+  // 动画也是草稿的一部分；清空后不留“0 篇但还有 28KB 动画”的残影。
+  try{
+    const anims = await aocAnimGetAll();
+    for(const rec of anims) await aocAnimDelete(rec.id).catch(e => console.warn('动画删除失败：', rec && rec.id, e));
+  }catch(e){ console.warn('读取 IndexedDB 动画失败：', e); }
+  ANIM_CACHE.clear();
+  ANIM_TOTAL_BYTES = 0;
+  writeAnimBytes();
+
+  writeUserDocIndex([]);
+  try{
+    localStorage.removeItem(USER_DOC_CURRENT_KEY);
+    localStorage.removeItem(WORKSPACE_STATE_KEY);
+    localStorage.removeItem(STUDY_STATE_KEY);
+  }catch(e){}
+
+  S.userDocs = [];
+  S.currentDocId = null;
+  S.demoActive = false;
+  S.demoDoc = null;
+  S.docDirty = false;
+  S.problem = null;
+  S.problemMode = 'new';
+  S.docAnimations = [];
+  S.animRecords = new Map();
+  S.currentAnimId = null;
+  S.studyLoaded = null;
+  S.studySummaryDirty = false;
+  clearAnimPreview();
+  clearLabForProblem();
+  clearStudyRows({ markDoc:false });
+  setSummaryValue('', false);
+  updateSummaryMeta();
+  renderProblemPanel();
+  $('#studyHead').hidden = true;
+  syncStudyActionButtons();
+  renderStudyTOC();
   renderDocList();
-  toast(`已清理 ${removed} 篇浏览器草稿；文件夹/下载文件不受影响。`, false);
+  updateDocStoreUI();
+  updateFolderUI();
+  await renderMyAnims({ autoOpen:false });
+
+  S.docLoading = false;
+  S.workspaceReady = true;
+  toast(I18N_LOCALE === 'en'
+    ? `Cleared ${ids.size} browser drafts and linked animations; folder/downloaded files are untouched.`
+    : `已清空 ${ids.size} 篇浏览器草稿和关联动画；文件夹/下载文件不受影响。`, false);
 }
 
 async function loadFolderHandle(){
@@ -5369,6 +5420,11 @@ function workspaceRowSnapshot(rec){
 }
 function captureWorkspace(){
   if(!S.workspaceReady || S.demoActive) return;
+  // 空工作台不写快照：清空草稿后刷新也不该再造出一个空白 workspace 键。
+  if(!S.problem && !S.rows.length){
+    try{ localStorage.removeItem(WORKSPACE_STATE_KEY); }catch(e){}
+    return;
+  }
   const state = readStudyState();
   const data = {
     v:1,
@@ -8109,10 +8165,6 @@ async function boot(){
       return;
     }
     try{
-      if(id === '__demo__'){
-        await openPublicDemo({ autoRun:false });
-        return;
-      }
       const doc = await readUserDocAsync(id);
       if(!doc) throw new Error('这篇关卡不在浏览器里了。');
       await openUserDoc(doc);
@@ -8122,7 +8174,6 @@ async function boot(){
     }
   });
   $('#docSave').addEventListener('click', () => saveCurrentDoc({ quiet:false }));
-  $('#docCopy').addEventListener('click', () => copyDemoToUserDoc());
   $('#docDelete').addEventListener('click', () => deleteCurrentUserDoc());
   $('#docRename').addEventListener('click', () => {
     if(!S.currentDocId) return;
@@ -8168,7 +8219,7 @@ async function boot(){
   });
   $('#docFolderScan').addEventListener('click', () => scanFolderDocs().catch(e => toast('扫描文件夹失败：' + (e.message || e), true)));
   $('#docExportAll').addEventListener('click', () => batchExportDocs().catch(e => toast('批量导出失败：' + (e.message || e), true)));
-  $('#docCleanup').addEventListener('click', () => cleanupExportedDocs().catch(e => toast('清理草稿失败：' + (e.message || e), true)));
+  $('#docCleanup').addEventListener('click', () => clearAllDrafts().catch(e => toast('清空草稿失败：' + (e.message || e), true)));
   $('#animUploadBtn')?.addEventListener('click', () => $('#animFile').click());
   $('#animFile')?.addEventListener('change', async e => {
     const files = e.target.files ? [...e.target.files] : [];
@@ -8376,7 +8427,6 @@ async function boot(){
     }
   }
   await loadUserDocs();
-  await loadPublicDemo();
   let restoredUserDoc = false;
   try{
     restoredUserDoc = await restoreCurrentUserDoc();
@@ -8388,14 +8438,6 @@ async function boot(){
     renderDocList();
     scheduleWorkspaceSave({ markDoc:false });
     scheduleStudyAutoRun(600);
-  }else if(S.demoDoc){
-    try{
-      await openPublicDemo({ autoRun:false });
-    }catch(e){
-      toast('公共 DEMO 打开失败：' + String(e.message || e), true);
-    }
-    S.workspaceReady = true;
-    renderDocList();
   }else{
     try{
       await restoreWorkspaceState();

@@ -493,5 +493,9 @@
   "搜": "Go",
   "模糊": "Fuzzy",
   "自然语言": "Natural language",
-  "搜索范围：": "Search scope: "
+  "搜索范围：": "Search scope: ",
+  "清空全部草稿": "Clear all drafts",
+  "大文档较多，可清空全部草稿": "many large documents; clear all drafts",
+  "先新建或选择一篇我的关卡，才能上传动画": "Create or select a level before uploading animations",
+  "先新建或选择一篇我的关卡，再上传动画。": "Create or select a level before uploading animations."
 }
