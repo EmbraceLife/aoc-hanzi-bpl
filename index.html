@@ -327,9 +327,9 @@
   .labhead div:last-child{color:#6f6657}
   .rows{display:flex;flex-direction:column;gap:14px}
   .labrow{display:grid;grid-template-columns:minmax(340px,.92fr) minmax(420px,1.08fr);gap:14px;align-items:start}
-  /* 宽屏：代码列不再跟着变宽，省出的横向空间全部让给结果列。 */
-  @media(min-width:1500px){
-    .labhead,.labrow{grid-template-columns:minmax(0,1fr) minmax(420px,760px)}
+  /* 桌面两列按用户要求定比例：代码为 1，结果为 1.2；省出来的横向空间都归结果。 */
+  @media(min-width:1200px){
+    .labhead,.labrow{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
   }
   .labrow.displayFolded{grid-template-columns:1fr}
   .labrow.displayFolded .resCard{display:none}
@@ -414,8 +414,16 @@
   .diagItem.def .diagCode::-webkit-scrollbar-thumb{background:#cdbb9e;border-radius:4px}
   .diagNoOut{flex:0 0 auto;color:#a08863;font-size:10px;white-space:nowrap}
   /* 行对齐时把定义行压到一行高度；展开的结果仍可撑开，不影响普通流 */
-  .diagWrap.lineAligned .diagItem.def .diagHead{padding:2px 9px}
-  .diagWrap.lineAligned .diagItem.def .diagCode{padding:0 6px;font-size:10px;line-height:1.45}
+  /* 行对齐时，未展开的结果必须严格只占一条代码行的高度；
+     字再大也不往上顶，超出宽度的标签/代码片段用省略号，悬停看全文。 */
+  .diagWrap.lineAligned .diagItem > .diagHead{height:var(--resultLineH,31.5px);padding:0 2px;overflow:hidden;align-items:center;line-height:1.05}
+  .diagWrap.lineAligned .diagItem > .diagHead .diagLeft{min-width:0;overflow:hidden}
+  .diagWrap.lineAligned .diagItem > .diagHead .diagLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .diagWrap.lineAligned .diagItem.bare > summary.diagHead .diagCode{line-height:1.05;padding:0 5px;max-width:55%}
+  .diagWrap.lineAligned .diagItem > .diagHead .diagToggle{line-height:1;flex:0 0 auto}
+  .diagWrap.lineAligned .diagItem.def .diagHead{padding:0 4px;height:var(--resultLineH,31.5px);overflow:hidden;align-items:center;line-height:1.05}
+  .diagWrap.lineAligned .diagItem.def .diagCode{padding:0 4px;font-size:calc(9px * var(--resTextScale));line-height:1.05}
+  .diagWrap.lineAligned .diagItem.def .diagNoOut{font-size:calc(9px * var(--resTextScale));line-height:1}
   .diagWrap.lineAligned .diagItem[open]{z-index:4;background:#fffdf8}
   .diagWrap.lineAligned .diagItem.def{background:transparent}
   summary.diagHead{list-style:none;cursor:pointer;user-select:none}
@@ -443,7 +451,7 @@
   /* 结果面板整体放大：宽屏直接 2 倍，中等屏 1.5 倍，避免大字把行挤在一起。
      --resTextScale 同时供结果行对齐逻辑读取。 */
   .resCard{--resTextScale:1.5}
-  @media(min-width:1600px){.resCard{--resTextScale:2}}
+  @media(min-width:1300px){.resCard{--resTextScale:2}}
   .resCard .resHead{font-size:calc(11.5px * var(--resTextScale));padding:calc(10px * var(--resTextScale)) calc(13px * var(--resTextScale))}
   .resCard .resHead strong{font-size:calc(12px * var(--resTextScale))}
   .resCard .resBody .placeholder{font-size:calc(12.5px * var(--resTextScale));line-height:1.7}
@@ -6603,7 +6611,11 @@ function wireHoverDetails(d){
 }
 /* ── 结果面板：与代码框等高、按源码行对齐、跟随代码滚动 ── */
 function resultActiveTa(rec){
-  return rec && rec.tas ? rec.tas[rec.lang] : null;
+  // 以当前屏幕上真正显示、且有宽度的代码格为准。
+  // 同一个 codePane 里还有一块 0 宽的隐藏镜像 textarea，行高不同，不能拿来量。
+  const hits = rec && rec.row ? [...rec.row.querySelectorAll('.codePane.active textarea')] : [];
+  const visible = hits.find(t => t.clientWidth > 0);
+  return visible || (rec && rec.tas ? rec.tas[rec.lang] : null);
 }
 function resetResultLineLayout(rec, keepScroll){
   if(!rec || !rec.resBody) return;
@@ -6614,6 +6626,7 @@ function resetResultLineLayout(rec, keepScroll){
     wrap.style.gap = '';
     wrap.style.position = '';
     wrap.style.minHeight = '';
+    wrap.style.removeProperty('--resultLineH');
     wrap.querySelectorAll('.diagItem[data-line-start]').forEach(it => {
       it.style.marginTop = '';
       it.style.position = '';
@@ -6658,9 +6671,12 @@ function layoutResultLines(rec){
   const cs = getComputedStyle(ta);
   const bs = getComputedStyle(rec.resBody);
   const lineH = parseFloat(cs.lineHeight) || 31.5;
-  // 结果字号放大后，一条结果可能比一行代码更高；这时硬钉在代码行上会互相压住，
-  // 直接退回自然流，保住可读性。字号正常时仍然逐行对齐。
-  if(items.some(it => it.offsetHeight > lineH + 1)){
+  // 把代码行高交给 CSS，未展开的结果行严格压成同一条高度；这样字再大也不会错行。
+  wrap.style.setProperty('--resultLineH', lineH.toFixed(2) + 'px');
+  if(items.some(it => {
+    const head = it.querySelector('summary') || it;
+    return head.offsetHeight > lineH + 1;
+  })){
     resetResultLineLayout(rec, true);
     return;
   }
