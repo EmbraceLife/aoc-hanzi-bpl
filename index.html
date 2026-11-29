@@ -6698,7 +6698,9 @@ function layoutResultLines(rec){
   if(items.some(it => {
     // 展开的那一条要自然撑开，不能盖住后面的结果；收起后 toggle 事件会重新排队对齐。
     if(it.open) return true;
-    const head = it.querySelector('summary') || it;
+    // 普通结果有 summary；定义行没有 summary，要量它的 .diagHead，
+    // 不能量整条 .diagItem，否则边框和上下留白会把它误判成“太高”。
+    const head = it.querySelector('summary') || it.querySelector('.diagHead') || it;
     return head.offsetHeight > lineH + 1;
   })){
     resetResultLineLayout(rec, true);
@@ -6722,10 +6724,14 @@ function layoutResultLines(rec){
   items.forEach(it => {
     const startLine = Math.max(1, parseInt(it.dataset.lineStart, 10) || 1);
     const target = lineTop(startLine);
+    const headEl = it.querySelector('summary') || it.querySelector('.diagHead') || it;
+    // 定义行有一条 1px 虚线边框；只把整条推到目标高度，里面的 head 会低 1px。
+    // 按 head 相对整条的偏移补偿，保证 head 中心落在代码行中心。
+    const headOffset = headEl.getBoundingClientRect().top - it.getBoundingClientRect().top;
     it.style.position = 'absolute';
     it.style.left = '0';
     it.style.right = '0';
-    it.style.top = target.toFixed(2) + 'px';
+    it.style.top = (target - headOffset).toFixed(2) + 'px';
     it.style.marginTop = '0';
     maxBottom = Math.max(maxBottom, target + it.offsetHeight);
   });
