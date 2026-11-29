@@ -3171,12 +3171,15 @@ async function clearAllDrafts(){
   S.studyLoaded = null;
   S.studySummaryDirty = false;
   clearAnimPreview();
+  closeSearchPanel();
   clearLabForProblem();
   clearStudyRows({ markDoc:false });
   setSummaryValue('', false);
   updateSummaryMeta();
   renderProblemPanel();
   $('#studyHead').hidden = true;
+  const studyStatus = $('#studyStatus');
+  if(studyStatus) studyStatus.textContent = tr('选中“我的关卡”后，Study 会自动载入。');
   syncStudyActionButtons();
   renderStudyTOC();
   renderDocList();
