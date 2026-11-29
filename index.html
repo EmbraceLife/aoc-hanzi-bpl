@@ -761,6 +761,15 @@
   .shareResult .miniBtn{white-space:nowrap}
   .shareFootNote{font-size:11px;line-height:1.55;color:#8a7e6b;margin-top:8px}
   .shareGistLink{font-size:11.5px;color:#8f3f1f;word-break:break-all}
+  .shareHistoryList{display:flex;flex-direction:column;gap:7px;margin-top:10px;max-height:min(56vh,480px);overflow:auto}
+  .shareHistItem{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;
+    border:1px solid #ddd2bf;border-radius:9px;background:#fffdf8;padding:9px 10px;cursor:pointer;font:12px inherit;color:var(--ink)}
+  .shareHistItem:hover{border-color:#b9a98b;background:#fff9ec}
+  .shareHistItem.sel{border-color:#8f3f1f;background:#fbf1e8;box-shadow:0 0 0 1px rgba(143,63,31,.12)}
+  .shareHistItem .histMain{min-width:0;display:flex;flex-direction:column;gap:3px}
+  .shareHistItem .histTitle{font-weight:600}
+  .shareHistItem .histMeta{font:10.5px/1.4 var(--mono);color:#8c8271;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .shareHistItem .histBadge{font-size:10px;color:#8f3f1f;white-space:nowrap}
   .pmTop{display:grid;grid-template-columns:minmax(260px,2.4fr) 92px 78px minmax(180px,1fr);gap:9px;margin-bottom:10px}
   .pmTop label,.pmBlock,.pmDataFoot label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted)}
   .pmTop input,.pmBlock textarea,.pmDataBox textarea,.pmDataFoot input,.pmDataFoot select{
@@ -1030,6 +1039,8 @@
         <button type="button" class="miniBtn" id="docRename" disabled>重命名</button>
         <button type="button" class="miniBtn" id="docExport" disabled title="下载当前关卡到浏览器下载目录；不覆盖文件夹里的同名文件">导出 MD</button>
         <button type="button" class="miniBtn" id="docShare" disabled title="把当前关卡、总结和动画发布到公开 GitHub Gist，并生成只读分享链接">分享</button>
+        <button type="button" class="miniBtn" id="docHistory" hidden disabled title="查看这个分享 Gist 的历史版本">历史</button>
+        <button type="button" class="miniBtn primary" id="docCopy" hidden disabled title="把当前看到的版本复制成自己的关卡；复制后可以编辑和保存">复制成我的关卡</button>
         <button type="button" class="miniBtn" id="docDelete" disabled>删除</button>
         <button type="button" class="miniBtn" id="docImport">导入 MD</button>
         <input type="file" id="docFile" accept=".md,.aoc.md,text/markdown,text/plain" multiple hidden>
@@ -1265,7 +1276,7 @@
       <button type="button" id="shareClose" aria-label="关闭">×</button>
     </div>
     <div class="modalBody">
-      <p class="shareLead">把当前关卡的三样东西一起发布到一个<b>公开 GitHub Gist</b>：<b>.aoc.md</b> 关卡正文、<b>.summary.md</b> 总结、以及挂在这篇关卡上的 <b>.aoc-anim.html</b> 动画。别人打开分享链接时，页面会从 Gist 读回这三样东西，在自己的浏览器里以只读方式运行。</p>
+      <p class="shareLead">把当前关卡的三样东西一起发布到一个<b>公开 GitHub Gist</b>：<b>.aoc.md</b> 关卡正文、<b>.summary.md</b> 总结、以及挂在这篇关卡上的 <b>.aoc-anim.html</b> 动画。别人打开分享链接时，页面会从 Gist 读回这三样东西，在自己的浏览器里运行；代码可以临时改着玩，但不会保存到你的版本里。</p>
       <label class="shareField">GitHub Token（只需要 gist 权限）
         <input id="shareToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_… 或 github_pat_…">
       </label>
@@ -1279,12 +1290,30 @@
           </div>
         </label>
         <div class="shareGistLink" id="shareGistLink"></div>
-        <div class="shareFootNote">这个链接指向 GitHub Pages 上的只读页面；Gist 里是公开文件。之后想更新实验，重新点“分享”会生成新的链接。</div>
+        <div class="shareFootNote">同一个关卡再次分享时，默认更新同一个 Gist，<b>链接不变</b>，旧版本会留在 Gist 的 revision 历史里。想另起一份快照，可以点“新建一个分享链接”。</div>
       </div>
     </div>
     <div class="modalFoot">
+      <button type="button" class="cancel" id="shareNew" hidden>新建一个分享链接</button>
       <button type="button" class="cancel" id="shareCancel">取消</button>
       <button type="button" class="confirm" id="shareCreate">创建公开 Gist</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="historyModal" aria-hidden="true">
+  <div class="modalBox shareModalBox" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="modalHead">
+      <h3 id="historyTitle">分享历史</h3>
+      <button type="button" id="historyClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modalBody">
+      <p class="shareLead">这是同一个 Gist 的 revision 历史。点任意一版，会打开当时的关卡、总结和动画，用来回看实验过程。</p>
+      <div class="shareStatus" id="shareHistoryStatus">正在读取历史…</div>
+      <div class="shareHistoryList" id="shareHistoryList"></div>
+    </div>
+    <div class="modalFoot">
+      <button type="button" class="cancel" id="historyCancel">关闭</button>
     </div>
   </div>
 </div>
@@ -1617,7 +1646,7 @@ const S = {
   studySummary:'', studySummaryDirty:false, summaryIndex:null, summaryIndexLoading:null,
   folderSummaryIndex:null, folderSummaryIndexLoading:null,
   problem:null, problemMode:'new', problemList:[],
-  currentDocId:null, userDocs:[], docDirty:false, docLoading:false, demoDoc:null, demoActive:false, problemModalFlow:'server',
+  currentDocId:null, userDocs:[], docDirty:false, docLoading:false, demoDoc:null, demoActive:false, demoSandbox:false, problemModalFlow:'server',
   docStoreReady:false, docStoreMode:'unknown',
   docAnimations:[], animRecords:new Map(), currentAnimId:null, animStoreReady:false, animTotalBytes:0,
   folderHandle:null, folderPermission:'', folderReady:false,
@@ -2079,6 +2108,7 @@ const AOC_DATA_INLINE_LIMIT = 500_000;
 const SHARE_GIST_API = 'https://api.github.com/gists';
 const SHARE_PAGE_BASE = 'https://embracelife.github.io/aoc-hanzi-bpl/';
 const SHARE_TOKEN_KEY = 'aoc:v1:gistToken';
+const SHARE_INDEX_KEY = 'aoc:v1:shareIndex';
 const SHARE_FILE_LIMIT = 1_000_000;
 const SHARE_ANIMS = new Map();
 let SHARE_GIST_ID = '';
@@ -2558,11 +2588,17 @@ function renderDocList(){
   $('#docExport').disabled = !cur;
   $('#docShare').disabled = !cur;
   $('#docDelete').disabled = !cur;
+  const histBtn = $('#docHistory');
+  if(histBtn){
+    const sharedOpen = S.demoActive && !!(S.demoDoc && S.demoDoc.sharedGistId);
+    histBtn.hidden = !sharedOpen;
+    histBtn.disabled = !sharedOpen;
+  }
   syncStudyActionButtons();
   const copyBtn = $('#docCopy');
   if(copyBtn){
-    copyBtn.hidden = true;
-    copyBtn.disabled = true;
+    copyBtn.hidden = !S.demoActive;
+    copyBtn.disabled = !S.demoActive;
   }
   const status = $('#docStatus');
   if(status){
@@ -3795,10 +3831,12 @@ async function openUserDoc(doc, opts = {}){
   S.docLoading = true;
   if(isDemo){
     S.demoActive = true;
+    S.demoSandbox = !!opts.sandbox;
     S.currentDocId = null;
     writeCurrentDocKey(null);
   }else{
     S.demoActive = false;
+    S.demoSandbox = false;
     S.currentDocId = doc.id;
   }
   S.docDirty = false;
@@ -3835,11 +3873,21 @@ async function openUserDoc(doc, opts = {}){
   $('#studyHead').hidden = false;
   syncStudyActionButtons();
   const status = $('#studyStatus');
-  if(status) status.textContent = isDemo
-    ? `${doc.sharedGistId ? '分享实验' : '公共 DEMO'} · ${doc.title} · ${S.studyRows.length} 个代码格；只读，复制后才能改。`
-    : `已打开我的关卡 · ${doc.no} · ${doc.title} · ${S.studyRows.length} 个代码格。`;
+  if(status){
+    if(isDemo){
+      const shareLabel = doc.sharedGistId
+        ? `分享实验${doc.sharedRev ? ' · 历史版 ' + String(doc.sharedRev).slice(0, 7) : ''}`
+        : '公共 DEMO';
+      const editNote = S.demoSandbox
+        ? '可以临时改代码和数据并运行；改动不会保存，点“复制成我的关卡”才能保存。'
+        : '只读，复制后才能改。';
+      status.textContent = `${shareLabel} · ${doc.title} · ${S.studyRows.length} 个代码格；${editNote}`;
+    }else{
+      status.textContent = `已打开我的关卡 · ${doc.no} · ${doc.title} · ${S.studyRows.length} 个代码格。`;
+    }
+  }
   renderStudyTOC();
-  setDemoEditorLock(isDemo);
+  setDemoEditorLock(isDemo && !opts.sandbox, { sandbox:!!opts.sandbox });
   if(isDemo){
     renderDocList();
     await renderMyAnims({ autoOpen:true });
@@ -3875,8 +3923,48 @@ async function restoreCurrentUserDoc(){
    2. 生成 ?share=<gist-id> 的只读链接；
    3. 打开链接时从 Gist 读回三样东西，挂到 demo 模式里。
    不经过任何后端；Token 只进 sessionStorage，只发给 api.github.com。 */
-function sharePageUrl(gistId){
-  return SHARE_PAGE_BASE + '?share=' + encodeURIComponent(String(gistId || ''));
+function sharePageUrl(gistId, rev){
+  const id = encodeURIComponent(String(gistId || ''));
+  const sha = String(rev || '').trim();
+  return SHARE_PAGE_BASE + '?share=' + id + (sha ? '&rev=' + encodeURIComponent(sha) : '');
+}
+function shareIndexRead(){
+  try{
+    const raw = localStorage.getItem(SHARE_INDEX_KEY);
+    const obj = raw ? JSON.parse(raw) : {};
+    return obj && typeof obj === 'object' ? obj : {};
+  }catch(e){ return {}; }
+}
+function shareEntryFor(docId){
+  if(!docId) return null;
+  const entry = shareIndexRead()[String(docId)];
+  if(!entry || !entry.id) return null;
+  return entry;
+}
+function shareRememberEntry(docId, data, fileNames){
+  if(!docId || !data || !data.id) return null;
+  const idx = shareIndexRead();
+  const entry = {
+    id:String(data.id),
+    url:sharePageUrl(data.id),
+    updated:docNow(),
+    files:Array.isArray(fileNames) ? fileNames.slice() : [],
+  };
+  idx[String(docId)] = entry;
+  try{ localStorage.setItem(SHARE_INDEX_KEY, JSON.stringify(idx)); }catch(e){}
+  return entry;
+}
+function showShareGistLink(gistId, htmlUrl){
+  const gistLink = $('#shareGistLink');
+  if(!gistLink) return;
+  const href = htmlUrl || ('https://gist.github.com/' + String(gistId || ''));
+  gistLink.textContent = 'Gist：';
+  const a = document.createElement('a');
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.textContent = href;
+  gistLink.appendChild(a);
 }
 function shareTokenFromSession(){
   try{ return sessionStorage.getItem(SHARE_TOKEN_KEY) || ''; }catch(e){ return ''; }
@@ -3897,6 +3985,12 @@ function setShareStatus(text, bad){
   el.textContent = String(text || '');
   el.classList.toggle('bad', !!bad);
 }
+function setShareHistoryStatus(text, bad){
+  const el = $('#shareHistoryStatus');
+  if(!el) return;
+  el.textContent = String(text || '');
+  el.classList.toggle('bad', !!bad);
+}
 function openShareModal(){
   if(S.demoActive || !S.currentDocId){
     toast('先打开一篇“我的关卡”，再分享。', true);
@@ -3911,13 +4005,28 @@ function openShareModal(){
     token.value = shareTokenFromSession();
     setTimeout(() => { try{ token.focus(); }catch(e){} }, 60);
   }
+  const existing = shareEntryFor(S.currentDocId);
   const result = $('#shareResult');
-  if(result) result.hidden = true;
-  const gistLink = $('#shareGistLink');
-  if(gistLink) gistLink.textContent = '';
+  const input = $('#shareUrl');
+  const newBtn = $('#shareNew');
   const create = $('#shareCreate');
-  if(create){ create.disabled = false; create.textContent = '创建公开 Gist'; }
-  setShareStatus('准备发布：.aoc.md + .summary.md + 动画。');
+  if(existing){
+    SHARE_GIST_ID = existing.id;
+    if(input) input.value = existing.url || sharePageUrl(existing.id);
+    if(result) result.hidden = false;
+    showShareGistLink(existing.id);
+    if(create){ create.disabled = false; create.textContent = '更新这个分享'; }
+    if(newBtn) newBtn.hidden = false;
+    setShareStatus('这篇关卡已经有一个分享链接；点“更新这个分享”会在同一个 Gist 上新增一版，链接不会变。');
+  }else{
+    SHARE_GIST_ID = '';
+    if(result) result.hidden = true;
+    const gistLink = $('#shareGistLink');
+    if(gistLink) gistLink.textContent = '';
+    if(create){ create.disabled = false; create.textContent = '创建公开 Gist'; }
+    if(newBtn) newBtn.hidden = true;
+    setShareStatus('准备发布：.aoc.md + .summary.md + 动画。');
+  }
   scheduleI18n();
 }
 function closeShareModal(){
@@ -3932,6 +4041,12 @@ function shareIdFromQuery(){
   raw = String(raw || '').trim();
   return /^[A-Za-z0-9]{16,40}$/.test(raw) ? raw : '';
 }
+function shareRevFromQuery(){
+  let raw = '';
+  try{ raw = new URLSearchParams(location.search).get('rev') || ''; }catch(e){}
+  raw = String(raw || '').trim();
+  return /^[a-f0-9]{40}$/i.test(raw) ? raw : '';
+}
 async function gistFileText(file){
   if(!file) throw new Error('Gist 文件不存在。');
   if(file.content && !file.truncated) return String(file.content);
@@ -3943,7 +4058,10 @@ async function gistFileText(file){
   if(file.content) return String(file.content);
   throw new Error('Gist 文件既没有 content，也没有 raw_url。');
 }
-async function createShareGist(){
+function shareOldFileName(name){
+  return /\.aoc\.md$/i.test(name) || /\.summary\.md$/i.test(name) || /\.aoc-anim\.html$/i.test(name);
+}
+async function createShareGist(mode){
   if(S.demoActive || !S.currentDocId){
     toast('先打开一篇“我的关卡”，再分享。', true);
     return false;
@@ -3954,9 +4072,12 @@ async function createShareGist(){
     try{ $('#shareToken').focus(); }catch(e){}
     return false;
   }
+  const existing = shareEntryFor(S.currentDocId);
+  const action = mode === 'new' ? 'new' : (existing ? 'update' : 'new');
   const btn = $('#shareCreate');
-  if(btn){ btn.disabled = true; btn.textContent = '正在发布…'; }
-  setShareStatus('正在整理关卡、总结和动画…');
+  const newBtn = $('#shareNew');
+  if(btn){ btn.disabled = true; btn.textContent = action === 'update' ? '正在更新…' : '正在发布…'; }
+  setShareStatus(action === 'update' ? '正在整理当前版本，准备更新同一个 Gist…' : '正在整理关卡、总结和动画…');
   try{
     const doc = snapshotCurrentDoc();
     if(!doc) throw new Error('当前关卡还没有可分享的内容。');
@@ -3980,14 +4101,36 @@ async function createShareGist(){
         throw new Error(`文件“${name}”超过 1MB，GitHub Gist API 不能直接发布。`);
       }
     }
+    if(action === 'update' && existing && existing.id){
+      setShareStatus(`正在读取旧文件列表，准备在同一个 Gist 上更新 ${fileNames.length} 个文件…`);
+      const oldRes = await fetch(SHARE_GIST_API + '/' + encodeURIComponent(existing.id), {
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': 'Bearer ' + token,
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+        cache: 'no-store',
+      });
+      let oldData = null;
+      try{ oldData = await oldRes.json(); }catch(e){}
+      if(!oldRes.ok){
+        const msg = oldData && oldData.message ? oldData.message : ('HTTP ' + oldRes.status);
+        throw new Error(`旧分享 Gist 读取失败：${msg}。可以点“新建一个分享链接”另起一份。`);
+      }
+      const oldNames = oldData && oldData.files && typeof oldData.files === 'object' ? Object.keys(oldData.files) : [];
+      for(const oldName of oldNames){
+        if(shareOldFileName(oldName) && !(oldName in files)) files[oldName] = null;
+      }
+    }
     const payload = {
       description: `AoC 汉字 BPL 实验 · ${doc.title || '未命名'} · ${docNow()}`,
       public: true,
       files,
     };
-    setShareStatus(`正在调用 GitHub API，发布 ${fileNames.length} 个文件…`);
-    const res = await fetch(SHARE_GIST_API, {
-      method: 'POST',
+    setShareStatus(`正在调用 GitHub API，${action === 'update' ? '更新' : '发布'} ${fileNames.length} 个文件…`);
+    const endpoint = action === 'update' ? (SHARE_GIST_API + '/' + encodeURIComponent(existing.id)) : SHARE_GIST_API;
+    const res = await fetch(endpoint, {
+      method: action === 'update' ? 'PATCH' : 'POST',
       headers: {
         'Accept': 'application/vnd.github+json',
         'Authorization': 'Bearer ' + token,
@@ -4000,34 +4143,30 @@ async function createShareGist(){
     try{ data = await res.json(); }catch(e){}
     if(!res.ok){
       const msg = data && data.message ? data.message : ('HTTP ' + res.status);
-      throw new Error(`GitHub 拒绝了这次发布：${msg}`);
+      throw new Error(`GitHub 拒绝了这次${action === 'update' ? '更新' : '发布'}：${msg}`);
     }
     if(!data || !data.id) throw new Error('GitHub 没有返回 Gist id。');
     SHARE_GIST_ID = String(data.id);
     shareRememberToken(token);
-    const url = sharePageUrl(SHARE_GIST_ID);
+    const entry = shareRememberEntry(S.currentDocId, data, fileNames);
+    const url = entry ? entry.url : sharePageUrl(SHARE_GIST_ID);
     const input = $('#shareUrl');
     if(input) input.value = url;
     const result = $('#shareResult');
     if(result) result.hidden = false;
-    const gistLink = $('#shareGistLink');
-    if(gistLink){
-      gistLink.textContent = 'Gist：';
-      const a = document.createElement('a');
-      a.href = data.html_url || ('https://gist.github.com/' + SHARE_GIST_ID);
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      a.textContent = data.html_url || ('https://gist.github.com/' + SHARE_GIST_ID);
-      gistLink.appendChild(a);
-    }
-    setShareStatus(`已发布 ${fileNames.length} 个文件（${fileNames.join('、')}）。把下面的链接发给别人即可。`);
-    if(btn){ btn.disabled = false; btn.textContent = '再创建一个新分享'; }
-    toast('分享链接已生成，点“复制”发给别人。', false);
+    showShareGistLink(SHARE_GIST_ID, data.html_url);
+    if(newBtn) newBtn.hidden = false;
+    setShareStatus(action === 'update'
+      ? `已更新同一个 Gist（${fileNames.length} 个文件）。链接不变，旧版本保留在“历史”里。`
+      : `已发布 ${fileNames.length} 个文件（${fileNames.join('、')}）。把下面的链接发给别人即可。`);
+    if(btn){ btn.disabled = false; btn.textContent = '更新这个分享'; }
+    toast(action === 'update' ? '分享已更新，链接不变。' : '分享链接已生成，点“复制”发给别人。', false);
     return true;
   }catch(e){
     console.error('分享失败：', e);
     setShareStatus('分享失败：' + (e && (e.message || e) || '未知错误'), true);
-    if(btn){ btn.disabled = false; btn.textContent = '重试创建公开 Gist'; }
+    if(btn){ btn.disabled = false; btn.textContent = action === 'update' ? '重试更新' : '重试创建公开 Gist'; }
+    if(newBtn && shareEntryFor(S.currentDocId)) newBtn.hidden = false;
     return false;
   }
 }
@@ -4051,8 +4190,78 @@ async function copyShareLink(){
     }
   }
 }
-async function loadSharedGist(id){
-  const res = await fetch(SHARE_GIST_API + '/' + encodeURIComponent(id), {
+function shareTimeText(value){
+  if(!value) return '';
+  const d = new Date(value);
+  if(Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString('zh-CN', { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' });
+}
+function closeShareHistory(){
+  const modal = $('#historyModal');
+  if(!modal) return;
+  modal.classList.remove('on');
+  modal.setAttribute('aria-hidden', 'true');
+}
+async function loadShareHistory(gistId){
+  const id = String(gistId || '').trim();
+  if(!id) return false;
+  const list = $('#shareHistoryList');
+  if(list) list.innerHTML = '';
+  setShareHistoryStatus('正在读取历史版本…');
+  try{
+    const res = await fetch(SHARE_GIST_API + '/' + encodeURIComponent(id) + '/commits', {
+      headers: { 'Accept': 'application/vnd.github+json' },
+      cache: 'no-store',
+    });
+    let data = null;
+    try{ data = await res.json(); }catch(e){}
+    if(!res.ok){
+      const msg = data && data.message ? data.message : ('HTTP ' + res.status);
+      throw new Error(`历史读取失败：${msg}`);
+    }
+    const commits = Array.isArray(data) ? data : [];
+    if(!commits.length){
+      setShareHistoryStatus('这个 Gist 还没有历史版本。', true);
+      return false;
+    }
+    const currentRev = String((S.demoDoc && S.demoDoc.sharedRev) || '');
+    const html = commits.map((c, index) => {
+      const version = String(c.version || '');
+      const selected = currentRev ? version === currentRev : index === 0;
+      const label = index === 0 ? '最新版' : `第 ${commits.length - index} 版`;
+      const status = c.change_status || {};
+      const changes = typeof status.total === 'number' ? `${status.total} 处改动` : '查看这一版';
+      return `<button type="button" class="shareHistItem${selected ? ' sel' : ''}" data-rev="${escapeHtml(version)}">`
+        + `<span class="histMain"><span class="histTitle">${label}${selected ? ' · 正在看' : ''}</span>`
+        + `<span class="histMeta">${escapeHtml(shareTimeText(c.committed_at))} · ${escapeHtml(version.slice(0, 8))}</span></span>`
+        + `<span class="histBadge">${changes}</span></button>`;
+    }).join('');
+    if(list) list.innerHTML = html;
+    setShareHistoryStatus(`共 ${commits.length} 个版本；点任意一版，会把当时的 .aoc.md、.summary.md 和动画一起打开。`);
+    return true;
+  }catch(e){
+    console.error('历史读取失败：', e);
+    setShareHistoryStatus('历史读取失败：' + (e && (e.message || e) || '未知错误'), true);
+    return false;
+  }
+}
+function openShareHistory(){
+  const id = (S.demoDoc && S.demoDoc.sharedGistId) || SHARE_GIST_ID;
+  if(!id){
+    toast('先打开一个分享实验，再查看历史。', true);
+    return false;
+  }
+  const modal = $('#historyModal');
+  if(!modal) return false;
+  modal.classList.add('on');
+  modal.setAttribute('aria-hidden', 'false');
+  loadShareHistory(id);
+  return true;
+}
+async function loadSharedGist(id, rev){
+  const sha = String(rev || '').trim();
+  const endpoint = SHARE_GIST_API + '/' + encodeURIComponent(id) + (sha ? '/' + encodeURIComponent(sha) : '');
+  const res = await fetch(endpoint, {
     headers: { 'Accept': 'application/vnd.github+json' },
     cache: 'no-store',
   });
@@ -4100,20 +4309,24 @@ async function loadSharedGist(id){
   doc.isPublic = true;
   doc.sharedFrom = gist.html_url || ('https://gist.github.com/' + id);
   doc.sharedGistId = id;
+  doc.sharedRev = sha;
   S.demoDoc = doc;
   SHARE_GIST_ID = id;
-  await openUserDoc(doc, { demo:true, autoRun:false });
+  await openUserDoc(doc, { demo:true, sandbox:true, autoRun:false });
   const status = $('#studyStatus');
   if(status){
-    status.textContent = `分享实验 · ${doc.title} · ${S.studyRows.length} 个代码格；只读，复制后才能改。`;
+    const versionLabel = sha ? ('历史版 ' + sha.slice(0, 7)) : '最新版';
+    status.textContent = `分享实验 · ${doc.title} · ${versionLabel} · ${S.studyRows.length} 个代码格；可以临时改代码和数据并运行，但改动不会保存；点“复制成我的关卡”才能保存。`;
   }
+  const hist = $('#docHistory');
+  if(hist){ hist.hidden = false; hist.disabled = false; }
   return doc;
 }
 async function loadSharedFromQuery(){
   const id = shareIdFromQuery();
   if(!id) return false;
   try{
-    await loadSharedGist(id);
+    await loadSharedGist(id, shareRevFromQuery());
     console.info('已载入分享 Gist：', id);
     return true;
   }catch(e){
@@ -4188,16 +4401,19 @@ async function openPublicDemo(opts = {}){
   await openUserDoc(S.demoDoc, { demo:true, autoRun:false });
   return true;
 }
-function setDemoEditorLock(locked){
+function setDemoEditorLock(locked, opts = {}){
+  const sandbox = !!opts.sandbox;
+  const editable = !locked || sandbox;
   S.rows.forEach(rec => {
-    Object.values(rec.tas || {}).forEach(ta => { if(ta) ta.readOnly = !!locked; });
-    Object.values(rec.commentTas || {}).forEach(ta => { if(ta) ta.readOnly = !!locked; });
+    Object.values(rec.tas || {}).forEach(ta => { if(ta) ta.readOnly = !editable; });
+    Object.values(rec.commentTas || {}).forEach(ta => { if(ta) ta.readOnly = !editable; });
     const tag = rec.row.querySelector('.stepTag');
-    if(tag) tag.contentEditable = locked ? 'false' : 'true';
+    if(tag) tag.contentEditable = editable ? 'true' : 'false';
+    // 代码和注释可以临时改；增删代码格仍锁住，避免把只读分享改乱。
     rec.row.querySelectorAll('.del,.plus,.commentAdd').forEach(el => { el.disabled = !!locked; });
   });
   const summary = $('#summaryText');
-  if(summary) summary.readOnly = !!locked;
+  if(summary) summary.readOnly = !editable;
   const edit = $('#problemEdit');
   if(edit) edit.disabled = !!locked || !S.problem;
   const inlineSave = $('#problemSaveInline');
@@ -4218,6 +4434,7 @@ function setDemoEditorLock(locked){
 function clearDocView(){
   S.currentDocId = null;
   S.demoActive = false;
+  S.demoSandbox = false;
   SHARE_ANIMS.clear();
   SHARE_GIST_ID = '';
   S.problem = null;
@@ -4237,20 +4454,27 @@ function clearDocView(){
 }
 async function copyDemoToUserDoc(){
   if(!S.demoActive || !S.demoDoc){
-    toast('先打开公共 DEMO，再复制。', true);
+    toast('先打开公共 DEMO 或分享实验，再复制。', true);
     return false;
   }
   const src = JSON.parse(JSON.stringify(S.demoDoc));
+  const live = !!S.demoSandbox;
   const no = nextUserDocNo();
   const title = String(src.title || '公共 DEMO').replace(/^DEMO\s*·\s*/i, '') + '（我的副本）';
+  const problem = Object.assign({}, (live && S.problem) ? S.problem : (src.problem || {}), { title, code:[] });
+  const rows = live
+    ? S.rows.filter(r => !AOC_DATA_TAGS.has(r.tag || '')).map(docRowSnapshot)
+    : (src.rows || []);
+  const summary = live ? String(S.studySummary || '') : (src.summary || '');
+  const animRefs = live ? (S.docAnimations || src.animations || []) : (src.animations || []);
   const doc = {
     v:1,
     id:newUserDocId(),
     no,
     title,
-    problem:Object.assign({}, src.problem || {}, { title }),
-    rows:src.rows || [],
-    summary:src.summary || '',
+    problem,
+    rows,
+    summary,
     animations:[],
     created:docNow(),
     updated:docNow(),
@@ -4260,7 +4484,7 @@ async function copyDemoToUserDoc(){
   delete doc.isPublic;
   delete doc.hashMismatch;
   // 公共 DEMO / 分享实验如果带动画，复制时一起换新 id，别让两篇关卡共享同一份。
-  for(const ref of animRefsOf(src)){
+  for(const ref of animRefsOf({ animations:animRefs })){
     let old = await aocAnimGet(ref.id).catch(() => null);
     if(!old) old = SHARE_ANIMS.get(ref.id) || await loadDemoAnimRecord(ref).catch(() => null);
     if(!old) continue;
@@ -9174,10 +9398,22 @@ async function boot(){
   });
   $('#docImport').addEventListener('click', () => $('#docFile').click());
   $('#docShare').addEventListener('click', openShareModal);
+  $('#docHistory').addEventListener('click', openShareHistory);
+  $('#docCopy').addEventListener('click', () => copyDemoToUserDoc());
   $('#shareClose').addEventListener('click', closeShareModal);
   $('#shareCancel').addEventListener('click', closeShareModal);
+  $('#shareNew').addEventListener('click', () => createShareGist('new'));
   $('#shareCreate').addEventListener('click', () => createShareGist());
   $('#shareCopy').addEventListener('click', () => copyShareLink());
+  $('#historyClose').addEventListener('click', closeShareHistory);
+  $('#historyCancel').addEventListener('click', closeShareHistory);
+  $('#shareHistoryList').addEventListener('click', e => {
+    const item = e.target.closest('[data-rev]');
+    if(!item) return;
+    const id = (S.demoDoc && S.demoDoc.sharedGistId) || SHARE_GIST_ID;
+    const rev = item.getAttribute('data-rev') || '';
+    if(id && rev) location.href = sharePageUrl(id, rev);
+  });
   $('#shareModal').addEventListener('click', e => { if(e.target === $('#shareModal')) closeShareModal(); });
   $('#shareToken').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); createShareGist(); } });
   $('#studyLoadCurrent').addEventListener('click', loadCurrentStudy);
