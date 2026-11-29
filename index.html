@@ -1446,8 +1446,8 @@ async function initI18n(){
   paintQuickStart();
   try{
     const [enRes, zhRes] = await Promise.all([
-      fetch('i18n/en.json?v=8', { cache:'no-store' }),
-      fetch('i18n/zh.json?v=8', { cache:'no-store' }),
+      fetch('i18n/en.json?v=9', { cache:'no-store' }),
+      fetch('i18n/zh.json?v=9', { cache:'no-store' }),
     ]);
     if(enRes.ok) I18N_EN = await enRes.json();
     if(zhRes.ok) I18N_ZH = await zhRes.json();
