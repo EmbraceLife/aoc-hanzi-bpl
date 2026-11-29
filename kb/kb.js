@@ -229,6 +229,7 @@
   let dv_kbArmed = false;   // 页面刚开时浏览器可能恢复焦点，别一进来就弹键盘
   let dv_kbState = (() => { try { const v = localStorage.getItem(dv_KB_KEY); return v === 'hz' || v === 'sym' ? v : '0'; } catch (e) { return '0'; } })();
   let dv_kbPanel = null, dv_kbTarget = null, dv_kbBuf = '', dv_kbHits = [], dv_kbCur = 0, dv_kbLast = null;
+  let dv_kbManual = null, dv_kbDrag = null;   // 手动拖过的位置；拖动中的起点
   let dv_kbCaret = 0;   // 回显框里上次光标停的位置：框不闪了也记得住
   let dv_kbCommit = null;   // 非空 = 这次面板是「改东西」用的：回车整份交出去，不插字
 
@@ -269,6 +270,7 @@
       + ' autocapitalize="off" autocomplete="off" aria-label="正在写的这一格，点一下能挪光标"></textarea>'
       + '<span class="kb-buf" id="kb-buf" aria-live="polite"></span>'
       + '<span class="kb-count" id="kb-count"></span>'
+      + '<button type="button" class="kb-drag" id="kb-drag" title="按住拖动键盘；双击归位" aria-label="拖动键盘位置"><span class="kb-grip">⠿</span>拖动</button>'
       + '<button type="button" class="kb-act" data-act="close">收起</button></div>'
       + '<div class="kb-nlbar" id="kb-nlbar"><span class="kb-nlbar-label">JEV</span>'
       + '<input id="kb-nlq" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"'
@@ -293,7 +295,7 @@
     // 只有上面那条能编辑的回显框要放行，不然点它永远不聚焦。
     dv_kbPanel.addEventListener('mousedown', e => {
       const l = dv_kbLive();
-      if (e.target.closest && (e.target.closest('#kb-live') || e.target.closest('#kb-keyinput') || e.target.closest('#kb-nlq'))) return;   // 回显框 / key / 一句话输入框：让它自己放光标
+      if (e.target.closest && (e.target.closest('#kb-live') || e.target.closest('#kb-keyinput') || e.target.closest('#kb-nlq') || e.target.closest('#kb-drag'))) return;   // 回显框 / key / 一句话输入框 / 拖动手柄：让它自己处理
       // 点面板别处：先记住光标，再把回显框放开 → 字母改去搜字
       if (l && document.activeElement === l) { dv_kbCaret = l.selectionStart ?? l.value.length; l.blur(); }
       dv_kbMode();
@@ -316,6 +318,11 @@
       if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const q = nlq.value.trim(); if (q) { dv_kbBuf = ''; dv_kbNLReq = ''; dv_kbRunNL(q); } }
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dv_kbClose(); }
     });
+    const grip = dv_kbPanel.querySelector('#kb-drag');
+    if (grip) {
+      grip.addEventListener('pointerdown', dv_kbDragStart);
+      grip.addEventListener('dblclick', e => { e.preventDefault(); e.stopPropagation(); dv_kbResetPos(); });
+    }
     live.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dv_kbClose(); return; }
       if (e.key === 'Enter') {
@@ -395,16 +402,79 @@
     dv_imMap.clear();
   }
 
+  function dv_kbClampPos(left, top) {
+    if (!dv_kbPanel) return { left, top };
+    const r = dv_kbPanel.getBoundingClientRect();
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const maxLeft = Math.max(8, vw - r.width - 8);
+    const maxTop = Math.max(8, vh - Math.min(r.height, vh - 16) - 8);
+    return { left: Math.min(maxLeft, Math.max(8, left)), top: Math.min(maxTop, Math.max(8, top)) };
+  }
+
+  function dv_kbDragStart(e) {
+    if (!dv_kbPanel || dv_kbPanel.hidden) return;
+    if (e.button != null && e.button !== 0) return;
+    if (e.isPrimary === false) return;
+    e.stopPropagation();
+    const r = dv_kbPanel.getBoundingClientRect();
+    const p = { left: r.left, top: r.top };
+    // 从“底部居中”切换成绝对 left/top，之后拖到哪儿就固定在哪儿
+    dv_kbPanel.style.left = p.left + 'px';
+    dv_kbPanel.style.top = p.top + 'px';
+    dv_kbPanel.style.bottom = 'auto';
+    dv_kbPanel.style.transform = 'none';
+    dv_kbManual = p;
+    dv_kbDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: p.left, top: p.top };
+    dv_kbPanel.classList.add('dragging');
+    if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  function dv_kbDragMove(e) {
+    if (!dv_kbDrag || e.pointerId !== dv_kbDrag.id) return;
+    e.preventDefault();
+    const p = dv_kbClampPos(dv_kbDrag.left + e.clientX - dv_kbDrag.x, dv_kbDrag.top + e.clientY - dv_kbDrag.y);
+    dv_kbManual = p;
+    dv_kbPanel.style.left = p.left + 'px';
+    dv_kbPanel.style.top = p.top + 'px';
+  }
+
+  function dv_kbDragEnd(e) {
+    if (!dv_kbDrag || e.pointerId !== dv_kbDrag.id) return;
+    dv_kbDrag = null;
+    if (dv_kbPanel) dv_kbPanel.classList.remove('dragging');
+  }
+
+  function dv_kbResetPos() {
+    dv_kbManual = null; dv_kbDrag = null;
+    if (dv_kbPanel) {
+      dv_kbPanel.classList.remove('dragging');
+      dv_kbPanel.style.transform = '';
+      dv_kbPanel.style.top = '';
+      dv_kbPanel.style.bottom = '';
+    }
+    dv_kbFit();
+  }
+
   function dv_kbFit() {
     if (!dv_kbPanel || dv_kbPanel.hidden) return;
     const vv = window.visualViewport;
     if (!vv) return;
     const vw = vv.width, vh = vv.height;
-    dv_kbPanel.style.left = (vv.offsetLeft + vw / 2) + 'px';
     dv_kbPanel.style.width = Math.min(940, vw) + 'px';
     // 上下标展开时多给点高度，符号排两排就看得全
     const tall = !!dv_kbSub;
     dv_kbPanel.style.maxHeight = Math.max(180, Math.min(vh * (tall ? 0.8 : 0.62), tall ? 560 : 520)) + 'px';
+    if (dv_kbManual) {
+      // 用户拖过：保持 left/top，只在视口变小时把它拉回可见范围
+      const p = dv_kbClampPos(dv_kbManual.left, dv_kbManual.top);
+      dv_kbManual = p;
+      dv_kbPanel.style.left = p.left + 'px';
+      dv_kbPanel.style.top = p.top + 'px';
+      dv_kbPanel.style.bottom = 'auto';
+      dv_kbPanel.style.transform = 'none';
+      return;
+    }
+    dv_kbPanel.style.left = (vv.offsetLeft + vw / 2) + 'px';
     dv_kbPanel.style.bottom = Math.max(0, document.documentElement.clientHeight - (vv.offsetTop + vh)) + 'px';
   }
 
@@ -799,6 +869,9 @@
 
   dv_kbPaint();
   if (dv_kbState !== '0') dv_kbBuild();
+  window.addEventListener('pointermove', dv_kbDragMove, { passive: false });
+  window.addEventListener('pointerup', dv_kbDragEnd);
+  window.addEventListener('pointercancel', dv_kbDragEnd);
   window.addEventListener('resize', dv_kbFit);
   window.addEventListener('orientationchange', dv_kbFit);
   if (window.visualViewport) {
