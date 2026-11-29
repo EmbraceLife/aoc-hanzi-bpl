@@ -225,7 +225,7 @@
   "恢复上次工作台失败：": "Failed to restore the workspace: ",
   "数据目录读取失败：": "Failed to read the data catalog: ",
   "题目库读取失败：": "Failed to read the problem library: ",
-  "Study 目录读取失败：": "Failed to read the Study index: ",
+  "Study 目录读取失败：": "Failed to read the Study TOC: ",
   "关卡索引写不进 localStorage：": "Could not write the level index to localStorage: ",
   "关卡序列化失败：": "Level serialization failed: ",
   "这篇关卡太大，超过浏览器文档上限；请先导出或清理一部分图片/数据。": "This level is too large for browser storage; export it or remove some images/data.",
