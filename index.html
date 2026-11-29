@@ -303,6 +303,7 @@
   .emptyChip{font-size:12.5px;color:var(--muted);padding-top:5px}
   .miniBtn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font:12px inherit;color:var(--muted);cursor:pointer}
   .miniBtn:hover{border-color:#bdb29c;color:var(--ink)}
+  .miniBtn.flash{border-color:var(--accent);background:#fff1df;color:var(--accent)}
   .dataPreviewGrid{display:flex;flex-direction:column;gap:12px}
   .dataPreviewEmpty{font-size:12px;color:var(--muted);line-height:1.7;padding:3px 1px 8px}
   .dataPreviewCard{border:1px solid #ddd3c0;border-radius:11px;background:#fbf7ed;overflow:hidden}
@@ -448,10 +449,9 @@
   .diagVal .statLine{margin-bottom:4px}
   .diagVal .scalar{font-size:19px;padding:2px 2px 0}
 
-  /* 结果面板整体放大：宽屏直接 2 倍，中等屏 1.5 倍，避免大字把行挤在一起。
-     --resTextScale 同时供结果行对齐逻辑读取。 */
-  .resCard{--resTextScale:1.5}
-  @media(min-width:1300px){.resCard{--resTextScale:2}}
+  /* 结果行与代码同号：代码 18px，结果行标签也 18px（10.5 × 1.714）。
+     字号一样，行内文字中心就在同一条线上，不再靠“大字压小行”硬对齐。 */
+  .resCard{--resTextScale:1.714}
   .resCard .resHead{font-size:calc(11.5px * var(--resTextScale));padding:calc(10px * var(--resTextScale)) calc(13px * var(--resTextScale))}
   .resCard .resHead strong{font-size:calc(12px * var(--resTextScale))}
   .resCard .resBody .placeholder{font-size:calc(12.5px * var(--resTextScale));line-height:1.7}
@@ -934,6 +934,7 @@
             <span class="keysK">O</span><span>Study</span>
             <span class="keysK">T</span><span>目录</span>
             <span class="keysK">S</span><span>保存</span>
+            <span class="keysK">⌘S</span><span>写入文件夹</span>
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">A</span><span>边敲边运行</span>
             <span class="keysK">R</span><span>全部重跑</span>
@@ -1014,7 +1015,7 @@
       <div class="problemBar docBar folderBar">
         <span class="problemPick">文件夹</span>
         <button type="button" class="miniBtn" id="docPickFolder" disabled>选择文件夹</button>
-        <button type="button" class="miniBtn" id="docFolderSave" disabled title="把当前关卡写入已授权文件夹，同名文件会询问是否覆盖">写入文件夹</button>
+        <button type="button" class="miniBtn" id="docFolderSave" disabled title="把当前关卡写入已授权文件夹（⌘S / Ctrl+S；同名文件会询问是否覆盖）" aria-keyshortcuts="Meta+S Control+S">写入文件夹</button>
         <button type="button" class="miniBtn" id="docFolderScan" disabled title="从文件夹读取 .aoc.md 到浏览器；普通 .md 不读">扫描文件夹</button>
         <button type="button" class="miniBtn" id="docExportAll" disabled title="把所有我的关卡写入文件夹；没有文件夹则逐个下载">批量导出</button>
         <span class="docFolderStatus" id="docFolderStatus">文件夹未绑定</span>
@@ -1701,6 +1702,26 @@ function shortcutAllowed(e){
   return true;
 }
 function handleShortcut(e){
+  // ⌘S / Ctrl+S 直接触发“写入文件夹”，不用先打开题目面板再找按钮。
+  // 即使焦点在代码或输入框里也拦下来，避免浏览器弹出“保存网页”。
+  if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyS'){
+    e.preventDefault();
+    e.stopPropagation();
+    if(e.repeat || e.isComposing || document.hidden) return;
+    const write = $('#docFolderSave');
+    if(!write) return;
+    if(write.disabled){
+      if(!folderSupported()) toast('当前浏览器不支持文件夹授权，请用导出 + 导入。', true);
+      else if(!S.folderHandle) toast('还没有绑定文件夹；先点“选择文件夹”。', true);
+      else toast('当前没有可写入的关卡。', true);
+      return;
+    }
+    write.classList.add('flash');
+    clearTimeout(write._flashT);
+    write._flashT = setTimeout(() => write.classList.remove('flash'), 650);
+    write.click();
+    return;
+  }
   if(!shortcutAllowed(e)) return;
   const action = SHORTCUT_CODES[e.code];
   e.preventDefault();
@@ -6614,8 +6635,8 @@ function wireHoverDetails(d){
 function resultActiveTa(rec){
   // 以当前屏幕上真正显示、且有宽度的代码格为准。
   // 同一个 codePane 里还有一块 0 宽的隐藏镜像 textarea，行高不同，不能拿来量。
-  const hits = rec && rec.row ? [...rec.row.querySelectorAll('.codePane.active textarea')] : [];
-  const visible = hits.find(t => t.clientWidth > 0);
+  const hits = rec && rec.row ? [...rec.row.querySelectorAll('.codePane.active textarea.code')] : [];
+  const visible = hits.find(t => t.clientWidth > 0 && t.getClientRects().length);
   return visible || (rec && rec.tas ? rec.tas[rec.lang] : null);
 }
 function resetResultLineLayout(rec, keepScroll){
