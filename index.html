@@ -625,6 +625,10 @@
   .codeEditor.imeOn .codePaint{opacity:0}
   .codePane[data-lang="zh"] textarea.code::selection,
   .codePane[data-lang="bpl"] textarea.code::selection{background:rgba(201,106,66,.42);color:transparent}
+  .multiCaretLayer{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+  .multiCaret{position:absolute;width:2px;border-radius:1px;background:#f0c75e;box-shadow:0 0 0 1px rgba(240,199,94,.22),0 0 7px rgba(232,179,75,.42)}
+  ::highlight(aoc-token-match){background-color:rgba(232,179,75,.24)}
+  ::highlight(aoc-multi-cursor){background-color:rgba(201,106,66,.38)}
   textarea.code::placeholder{color:#8b816f}
   .codeFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 10px 8px 13px;border-top:1px solid #352f26}
   .codeHint{font-size:10.5px;color:#9b917d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -941,6 +945,7 @@
             <span class="keysK">R</span><span>全部重跑</span>
             <span class="keysK">B</span><span>键盘</span>
             <span class="keysK">/</span><span>搜索</span>
+            <span class="keysK">⌘D</span><span>同名多光标</span>
             <span class="keysK">Esc</span><span>关闭</span>
             <span class="keysK">Option</span><span>3D 悬停</span>
             <span class="keysEnRow"><span class="keysK">Q</span><span>快速开始</span></span>
@@ -6907,6 +6912,7 @@ function addRow(opts = {}){
           <pre class="codePaint" aria-hidden="true"><code class="codePaintInner"></code></pre>
           <div class="lineNums" aria-hidden="true"><div class="lineNumsInner"></div></div>
           <textarea class="code" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="${LANG_META[l].ph}"></textarea>
+          <div class="multiCaretLayer" aria-hidden="true"></div>
           <div class="lineCommentPop" data-lang="${l}" hidden>
             <div class="lineCommentPopHead">
               <span class="lineCommentTitle"></span>
@@ -7066,10 +7072,12 @@ function addRow(opts = {}){
       paintResultLayout(rec);
       refreshBplFuncs();
       if(l === rec.lang) renderResultForLang(rec, l);
+      refreshTokenHighlight(ta);
+      refreshMultiCursorVisual(ta);
       if(rec.autoRun && !e.isComposing) scheduleAutoRun(rec);
       scheduleWorkspaceSave();
     });
-    ta.addEventListener('scroll', () => { hideLineComment(rec, l); refreshLineNums(ta); syncCodePaint(ta); }, { passive:true });
+    ta.addEventListener('scroll', () => { hideLineComment(rec, l); refreshLineNums(ta); syncCodePaint(ta); refreshMultiCursorVisual(ta); }, { passive:true });
     ta.addEventListener('compositionstart', () => {
       rec.composing = true;
       ta.classList.add('imeOn');
@@ -7085,12 +7093,83 @@ function addRow(opts = {}){
       if(rec.autoRun) scheduleAutoRun(rec);
     });
     ta.addEventListener('keydown', e => {
-      if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); ta.blur(); return; }
+      if((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'd'){
+        e.preventDefault(); e.stopPropagation(); addNextMultiCursor(ta); return;
+      }
+      if(e.key === 'Escape'){
+        e.preventDefault(); e.stopPropagation();
+        if(activeMulti(ta)) clearMultiCursor(ta); else ta.blur();
+        return;
+      }
       if((e.metaKey || e.ctrlKey) && e.key === 'Enter'){ e.preventDefault(); runCard(rec); }
     });
     ta.addEventListener('copy', e => handleCodeBlockCopy(rec, l, e));
     ta.addEventListener('cut', e => handleCodeBlockCut(rec, l, e));
     ta.addEventListener('paste', e => handleCodeBlockPaste(rec, l, e));
+    ta.addEventListener('beforeinput', e => {
+      if(!activeMulti(ta) || e.isComposing) return;
+      const type = String(e.inputType || '');
+      if(type === 'insertCompositionText') return;
+      if(type === 'insertText' && e.data != null){
+        e.preventDefault(); replaceMultiText(ta, String(e.data)); return;
+      }
+      if(type === 'insertLineBreak' || type === 'insertParagraph'){
+        e.preventDefault(); replaceMultiText(ta, '\n'); return;
+      }
+      if(type === 'deleteContentBackward' || type === 'deleteWordBackward' || type === 'deleteSoftLineBackward'){
+        e.preventDefault(); deleteMultiRange(ta, true); return;
+      }
+      if(type === 'deleteContentForward' || type === 'deleteWordForward' || type === 'deleteSoftLineForward'){
+        e.preventDefault(); deleteMultiRange(ta, false); return;
+      }
+      if(type === 'historyUndo' || type === 'historyRedo'){ clearMultiCursor(ta, true); return; }
+      if(type.startsWith('insert') || type.startsWith('delete')) clearMultiCursor(ta, true);
+    });
+    ta.addEventListener('paste', e => {
+      if(!activeMulti(ta)) return;
+      const text = e.clipboardData ? String(e.clipboardData.getData('text/plain') || '') : '';
+      if(!text) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      replaceMultiText(ta, text);
+    }, true);
+    ta.addEventListener('compositionstart', () => {
+      const m = activeMulti(ta);
+      if(!m) return;
+      m.composing = true;
+      m.beforeValue = ta.value;
+      m.beforeRanges = m.ranges.map(r => ({start:r.start, end:r.end}));
+      m.activeRange = {start:m.ranges[m.active].start, end:m.ranges[m.active].end};
+    });
+    ta.addEventListener('compositionend', () => {
+      const m = activeMulti(ta);
+      if(!m || !m.composing) return;
+      setTimeout(() => {
+        const cur = activeMulti(ta);
+        if(!cur || !m.composing) return;
+        m.composing = false;
+        const before = String(m.beforeValue || '');
+        const now = String(ta.value || '');
+        const ar = m.activeRange;
+        if(!ar) return;
+        const tail = before.length - ar.end;
+        if(tail < 0 || now.length < tail || now.slice(now.length - tail) !== before.slice(ar.end)){
+          clearMultiCursor(ta, true); return;
+        }
+        const inserted = now.slice(ar.start, now.length - tail);
+        const ranges = (m.beforeRanges || []).map(r => ({start:r.start, end:r.end}));
+        if(!ranges.length) return;
+        const edits = ranges.map(r => ({start:r.start, end:r.end, text:inserted}));
+        let delta = 0;
+        const newRanges = ranges.map(r => {
+          const ns = r.start + delta + inserted.length;
+          delta += inserted.length - (r.end - r.start);
+          return {start:ns, end:ns};
+        });
+        commitMultiEdits(ta, edits, newRanges, m.active, before);
+      }, 0);
+    });
+    ta.addEventListener('pointerdown', () => { if(activeMulti(ta)) clearMultiCursor(ta, true); });
+    ta.addEventListener('blur', () => { if(activeMulti(ta)) clearMultiCursor(ta, true); });
   });
   rec.autoBtn.addEventListener('click', () => toggleAutoRun(rec));
   rec.langSel.addEventListener('change', e => setActiveLang(rec, e.target.value));
@@ -7402,6 +7481,257 @@ function paintCode(ta){
   if(!paint) return;
   paint.innerHTML = paintZhCode(ta.value, ta.dataset.lang);
   syncCodePaint(ta);
+  if(document.activeElement === ta){
+    refreshTokenHighlight(ta);
+    refreshMultiCursorVisual(ta);
+  }
+}
+
+/* ── 同一个名字一起亮：选区里的字在代码框内逐字匹配 ───────────────── */
+const AOC_MATCH_HIGHLIGHT = 'aoc-token-match';
+const AOC_MULTI_HIGHLIGHT = 'aoc-multi-cursor';
+function cssHighlightsAvailable(){
+  return !!(window.CSS && CSS.highlights && typeof Highlight === 'function');
+}
+function clearCssHighlight(name){
+  try{ if(cssHighlightsAvailable()) CSS.highlights.delete(name); }catch(e){}
+}
+function paintTextRoot(ta){
+  const editor = ta && ta.closest && ta.closest('.codeEditor');
+  return editor && editor.querySelector('.codePaintInner');
+}
+function textNodeRange(root, start, end){
+  if(!root) return null;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let pos = 0, startPt = null, endPt = null, last = null, n = null;
+  while((n = walker.nextNode())){
+    last = n;
+    const len = n.data.length;
+    if(!startPt && start <= pos + len){
+      startPt = { node:n, offset:Math.max(0, Math.min(len, start - pos)) };
+    }
+    if(startPt && end <= pos + len){
+      endPt = { node:n, offset:Math.max(0, Math.min(len, end - pos)) };
+      break;
+    }
+    pos += len;
+  }
+  if(!startPt && last) startPt = { node:last, offset:last.data.length };
+  if(!endPt && last) endPt = { node:last, offset:last.data.length };
+  if(!startPt || !endPt) return null;
+  try{
+    const r = document.createRange();
+    r.setStart(startPt.node, startPt.offset);
+    r.setEnd(endPt.node, endPt.offset);
+    return r;
+  }catch(e){ return null; }
+}
+function selectionNeedle(ta){
+  const v = String(ta.value || '');
+  let a = ta.selectionStart, b = ta.selectionEnd;
+  if(b > a){
+    let raw = v.slice(a, b);
+    if(raw.includes('\n')) return null;
+    const text = raw.trim();
+    if(!text || text.length > 64) return null;
+    const lead = raw.indexOf(text);
+    return { start:a + Math.max(0, lead), end:a + Math.max(0, lead) + text.length, text };
+  }
+  const word = /[\u3400-\u9fffA-Za-z0-9_]/;
+  let left = a, right = b;
+  while(left > 0 && word.test(v[left - 1])) left--;
+  while(right < v.length && word.test(v[right])) right++;
+  if(right <= left) return null;
+  return { start:left, end:right, text:v.slice(left, right) };
+}
+function refreshTokenHighlight(ta){
+  if(!cssHighlightsAvailable()) return;
+  const needle = selectionNeedle(ta);
+  const root = needle && paintTextRoot(ta);
+  if(!needle || !root){ clearCssHighlight(AOC_MATCH_HIGHLIGHT); return; }
+  const text = String(root.textContent || '');
+  const ranges = [];
+  let at = 0;
+  while(ranges.length < 300){
+    const hit = text.indexOf(needle.text, at);
+    if(hit < 0) break;
+    const r = textNodeRange(root, hit, hit + needle.text.length);
+    if(r) ranges.push(r);
+    at = hit + Math.max(1, needle.text.length);
+  }
+  try{
+    if(ranges.length >= 2) CSS.highlights.set(AOC_MATCH_HIGHLIGHT, new Highlight(...ranges));
+    else CSS.highlights.delete(AOC_MATCH_HIGHLIGHT);
+  }catch(e){ clearCssHighlight(AOC_MATCH_HIGHLIGHT); }
+}
+
+/* ── 多光标：⌘D 逐个选中相同文字，输入/删除同时作用到每一处 ─────── */
+function activeMulti(ta){
+  const m = ta && ta._multi;
+  return m && m.ranges && m.ranges.length > 1 ? m : null;
+}
+function guardCodeSelection(ta){
+  ta._multiGuardUntil = Date.now() + 90;
+}
+function setMultiPrimary(ta){
+  const m = activeMulti(ta);
+  if(!m) return;
+  const r = m.ranges[Math.max(0, Math.min(m.active, m.ranges.length - 1))] || m.ranges[0];
+  if(!r) return;
+  guardCodeSelection(ta);
+  try{ ta.setSelectionRange(r.start, r.end); }catch(e){}
+}
+function clearMultiCursor(ta, quiet){
+  if(!ta) return;
+  const had = !!activeMulti(ta);
+  ta._multi = null;
+  clearCssHighlight(AOC_MULTI_HIGHLIGHT);
+  const editor = ta.closest && ta.closest('.codeEditor');
+  const layer = editor && editor.querySelector('.multiCaretLayer');
+  if(layer) layer.innerHTML = '';
+  if(had && !quiet) toast('已取消多光标。');
+}
+function refreshMultiCursorVisual(ta){
+  const m = activeMulti(ta);
+  if(!m){ clearCssHighlight(AOC_MULTI_HIGHLIGHT); return; }
+  const root = paintTextRoot(ta);
+  if(!root){ clearCssHighlight(AOC_MULTI_HIGHLIGHT); return; }
+  if(cssHighlightsAvailable()){
+    const ranges = m.ranges.map(r => textNodeRange(root, r.start, r.end)).filter(Boolean);
+    try{
+      if(ranges.length) CSS.highlights.set(AOC_MULTI_HIGHLIGHT, new Highlight(...ranges));
+      else CSS.highlights.delete(AOC_MULTI_HIGHLIGHT);
+    }catch(e){ clearCssHighlight(AOC_MULTI_HIGHLIGHT); }
+  }
+  const editor = ta.closest('.codeEditor');
+  const layer = editor && editor.querySelector('.multiCaretLayer');
+  if(!layer) return;
+  layer.innerHTML = '';
+  const edRect = editor.getBoundingClientRect();
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 31.5;
+  m.ranges.forEach((r, i) => {
+    if(i === m.active) return;
+    const pos = Math.max(0, Math.min(String(ta.value || '').length, r.end));
+    let rr = textNodeRange(root, pos, pos + 1);
+    if(!rr) rr = textNodeRange(root, Math.max(0, pos - 1), pos);
+    if(!rr) return;
+    const rects = rr.getClientRects();
+    const rect = rects && (rects[0] || null);
+    if(!rect || !rect.height) return;
+    const top = rect.top - edRect.top;
+    if(top < -lh || top > editor.clientHeight + 2) return;
+    const caret = document.createElement('div');
+    caret.className = 'multiCaret';
+    caret.style.left = Math.max(0, rect.left - edRect.left) + 'px';
+    caret.style.top = top + 'px';
+    caret.style.height = Math.max(12, rect.height || lh) + 'px';
+    layer.appendChild(caret);
+  });
+}
+function addNextMultiCursor(ta){
+  const sel = selectionNeedle(ta);
+  if(!sel){ toast('先选中一个名字或几个字，再按 ⌘D。', true); return; }
+  let m = activeMulti(ta);
+  if(m && m.text !== sel.text){ clearMultiCursor(ta, true); m = null; }
+  const value = String(ta.value || '');
+  const starts = [];
+  let at = 0;
+  while(starts.length < 500){
+    const hit = value.indexOf(sel.text, at);
+    if(hit < 0) break;
+    starts.push(hit);
+    at = hit + Math.max(1, sel.text.length);
+  }
+  let ranges = m ? m.ranges.map(r => ({start:r.start, end:r.end})) : [{start:sel.start, end:sel.end}];
+  const existing = new Set(ranges.map(r => r.start));
+  const from = m ? (ranges[m.active] || ranges[ranges.length - 1]).start : sel.start;
+  let next = starts.find(p => p > from && !existing.has(p));
+  if(next == null) next = starts.find(p => !existing.has(p));
+  if(next == null){
+    toast(m ? '没有更多相同的字了。' : '这个选区在代码里只出现一次。', true);
+    return;
+  }
+  ranges.push({start:next, end:next + sel.text.length});
+  ranges.sort((a, b) => a.start - b.start || a.end - b.end);
+  const active = ranges.findIndex(r => r.start === next);
+  ta._multi = { ranges, text:sel.text, active };
+  setMultiPrimary(ta);
+  refreshTokenHighlight(ta);
+  refreshMultiCursorVisual(ta);
+  toast(`已加第 ${ranges.length} 个光标；继续按 ⌘D 加下一个，Esc 取消。`);
+}
+function applyTextEdits(value, edits){
+  let out = String(value || '');
+  const list = edits.slice().sort((a, b) => b.start - a.start || b.end - a.end);
+  for(const ed of list){
+    const a = Math.max(0, Math.min(out.length, ed.start));
+    const b = Math.max(a, Math.min(out.length, ed.end));
+    out = out.slice(0, a) + String(ed.text || '') + out.slice(b);
+  }
+  return out;
+}
+function commitMultiEdits(ta, edits, newRanges, active, baseValue){
+  const m = activeMulti(ta);
+  if(!m || !edits.length) return;
+  const old = baseValue != null ? baseValue : ta.value;
+  const value = applyTextEdits(old, edits);
+  ta.value = value;
+  m.ranges = newRanges.map(r => ({start:r.start, end:r.end}));
+  m.active = Math.max(0, Math.min(active, m.ranges.length - 1));
+  setMultiPrimary(ta);
+  try{ ta.dispatchEvent(new Event('input', { bubbles:true })); }catch(e){}
+  requestAnimationFrame(() => { if(activeMulti(ta)){ refreshTokenHighlight(ta); refreshMultiCursorVisual(ta); } });
+}
+function replaceMultiText(ta, text){
+  const m = activeMulti(ta);
+  if(!m) return false;
+  const ranges = m.ranges.map(r => ({start:r.start, end:r.end}));
+  const edits = ranges.map(r => ({start:r.start, end:r.end, text}));
+  let delta = 0;
+  const newRanges = ranges.map(r => {
+    const ns = r.start + delta + String(text).length;
+    delta += String(text).length - (r.end - r.start);
+    return {start:ns, end:ns};
+  });
+  commitMultiEdits(ta, edits, newRanges, m.active);
+  return true;
+}
+function prevCharIndex(s, i){
+  if(i <= 0) return 0;
+  const c = s.charCodeAt(i - 1);
+  return (c >= 0xDC00 && c <= 0xDFFF && i >= 2) ? i - 2 : i - 1;
+}
+function nextCharIndex(s, i){
+  if(i >= s.length) return s.length;
+  const c = s.charCodeAt(i);
+  return (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length) ? i + 2 : i + 1;
+}
+function deleteMultiRange(ta, backward){
+  const m = activeMulti(ta);
+  if(!m) return false;
+  const value = String(ta.value || '');
+  const ranges = m.ranges.map(r => ({start:r.start, end:r.end}));
+  const items = ranges.map(r => {
+    if(r.end > r.start) return {start:r.start, end:r.end, text:''};
+    if(backward){
+      const a = prevCharIndex(value, r.start);
+      return a < r.start ? {start:a, end:r.start, text:''} : null;
+    }
+    const b = nextCharIndex(value, r.start);
+    return b > r.start ? {start:r.start, end:b, text:''} : null;
+  });
+  const edits = items.filter(Boolean);
+  if(!edits.length) return false;
+  let delta = 0;
+  const newRanges = ranges.map((r, i) => {
+    const ed = items[i];
+    if(!ed) return {start:r.start + delta, end:r.start + delta};
+    const ns = ed.start + delta;
+    delta += (ed.text || '').length - (ed.end - ed.start);
+    return {start:ns, end:ns};
+  });
+  commitMultiEdits(ta, edits, newRanges, m.active);
+  return true;
 }
 /* ── 红字 BPL → David Array Forge 3D 动画 ─────────────────────────
    David 的 content/anim_levels/*.md 里 id/title 是动画目录；
@@ -8589,6 +8919,21 @@ async function boot(){
     if(e.key === 'Escape' && $('#aocModal').classList.contains('on')) closeAoc();
     if(e.key === 'Escape' && $('#studyToc').classList.contains('open')) setStudyTocOpen(false);
     if(e.key === 'Escape' && !$('#searchWrap').hidden) closeSearchPanel();
+  });
+  document.addEventListener('selectionchange', () => {
+    const ta = document.activeElement;
+    if(!ta || !ta.matches || !ta.matches('textarea.code')){
+      clearCssHighlight(AOC_MATCH_HIGHLIGHT);
+      return;
+    }
+    if(ta._multiGuardUntil && Date.now() < ta._multiGuardUntil) return;
+    const m = activeMulti(ta);
+    if(m && m.composing){ refreshTokenHighlight(ta); return; }
+    if(m){
+      const r = m.ranges[m.active];
+      if(!r || ta.selectionStart !== r.start || ta.selectionEnd !== r.end) clearMultiCursor(ta, true);
+    }
+    refreshTokenHighlight(ta);
   });
   document.addEventListener('keydown', e => {
     if((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 's'){

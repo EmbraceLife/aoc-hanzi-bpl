@@ -497,5 +497,6 @@
   "清空全部草稿": "Clear all drafts",
   "大文档较多，可清空全部草稿": "many large documents; clear all drafts",
   "先新建或选择一篇我的关卡，才能上传动画": "Create or select a level before uploading animations",
-  "先新建或选择一篇我的关卡，再上传动画。": "Create or select a level before uploading animations."
+  "先新建或选择一篇我的关卡，再上传动画。": "Create or select a level before uploading animations.",
+  "同名多光标": "Same-name multi-cursor"
 }
