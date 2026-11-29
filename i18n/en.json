@@ -459,7 +459,7 @@
   "Open或Close Study Index（快捷键 T）": "Open or close Study TOC (shortcut T)",
   "Close：所有Code块展开；Open后只展开标记为「Show」的Code块（快捷键 F）": "Close: all code blocks are expanded; Open shows only blocks marked “Show” (shortcut F)",
   "收起目录": "Collapse TOC",
-  "点一下换一种搜法：关键词 → 模糊 → 自然语言": "Click to change search mode: Keyword → fuzzy → natural language",
+  "点一下换一种搜法：关键词 → 模糊 → 自然语言": "Click to switch: Keyword → Fuzzy → Natural language",
   "Advent of Code · 原始输入与汉字 BPL": "Advent of Code · original input and Hanzi BPL",
   "用户动画预览": "User animation preview",
   "授权一个真实文件夹，把关卡 MD 直接读写进去": "Authorize a real folder and read/write level MD files directly",
@@ -484,5 +484,14 @@
   "快速开始": "Quick start",
   "3D 悬停": "3D hover",
   "键盘": "Keyboard",
-  "隐藏快速开始（快捷键 Q）": "Hide quick start (shortcut Q)"
+  "隐藏快速开始（快捷键 Q）": "Hide quick start (shortcut Q)",
+  "搜索关卡": "Search levels",
+  "搜索关卡（快捷键 /）": "Search levels (shortcut /)",
+  "开始搜索（回车）": "Start search (Enter)",
+  "收起搜索（Esc）": "Close search (Esc)",
+  "搜索范围：正在建立总结索引…": "Search scope: building summary index…",
+  "搜": "Go",
+  "模糊": "Fuzzy",
+  "自然语言": "Natural language",
+  "搜索范围：": "Search scope: "
 }

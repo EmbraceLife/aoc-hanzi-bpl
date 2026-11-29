@@ -72,20 +72,33 @@
     box-shadow:0 0 0 2px rgba(232,179,75,.18),0 2px 8px rgba(120,85,15,.12)}
   .displayOnly .eyeSvg{width:13px;height:13px;color:#a67a24}
   .displayOnly.on .eyeSvg{color:#8a5c00}
-  .searchWrap{position:relative;display:flex;align-items:center;gap:4px;min-width:0}
+  .searchOpen{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;font-size:11px;
+    display:inline-flex;align-items:center;gap:4px;
+    padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#7d715e;cursor:pointer;white-space:nowrap}
+  .searchOpen:hover{border-color:#cd8f58;color:#6b4d25}
+  .searchOpen svg{width:13px;height:13px;color:#a67a24}
+  .searchWrap{position:fixed;top:calc(var(--chromeH, 92px) + 8px);right:24px;z-index:50;
+    width:min(560px,calc(100vw - 32px));max-height:min(70vh,620px);display:flex;flex-direction:column;
+    background:rgba(255,253,248,.99);border:1px solid #cbbfa9;border-radius:16px;
+    box-shadow:0 18px 48px rgba(52,40,22,.22);padding:8px;overflow:hidden}
+  .searchWrap[hidden]{display:none}
+  .searchHead{display:flex;align-items:center;gap:6px;padding:2px 2px 6px}
+  .searchGo,.searchClose{flex:none;border:1px solid var(--line);border-radius:999px;background:#fff;
+    color:#7d715e;padding:5px 10px;font:11px/1.35 inherit;cursor:pointer;white-space:nowrap}
+  .searchGo:hover,.searchClose:hover{border-color:#cd8f58;color:#6b4d25}
+  .searchScope{padding:0 5px 7px;border-bottom:1px solid #ece3d3;color:var(--muted);
+    font:10.5px/1.55 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .searchMode{flex:none;border:1px solid var(--line);border-radius:999px;background:#fff;color:#8c5a3e;
     padding:5px 8px;font:10.5px/1.35 inherit;cursor:pointer;white-space:nowrap}
   .searchMode.is-kw{color:#9b5b24;border-color:#cd8f58;background:#fbefdf}
   .searchMode.is-fz{color:#2d6b54;border-color:#99c3af;background:#eff8f2}
   .searchMode.is-nl{color:#2f5f8a;border-color:#9cbcd6;background:#edf5fb}
-  .searchInput{width:clamp(140px,16vw,210px);border:1px solid var(--line);border-radius:999px;
-    background:#fff;color:var(--ink);padding:5px 12px;font:11.5px/1.35 inherit;outline:none}
+  .searchInput{flex:1;min-width:0;width:auto;border:1px solid var(--line);border-radius:999px;
+    background:#fff;color:var(--ink);padding:7px 12px;font:12.5px/1.35 inherit;outline:none}
   .searchInput::placeholder{color:#9b9485}
   .searchInput:focus{border-color:#c18a68;box-shadow:0 0 0 2px rgba(180,82,42,.12)}
-  .searchResults{position:absolute;top:calc(100% + 6px);right:0;z-index:45;
-    width:min(420px,88vw);max-height:min(58vh,380px);overflow:auto;overscroll-behavior:contain;
-    background:rgba(255,253,248,.99);border:1px solid #cbbfa9;border-radius:12px;
-    box-shadow:0 18px 42px rgba(52,40,22,.18);padding:7px}
+  .searchResults{position:static;width:auto;max-height:calc(70vh - 76px);overflow:auto;overscroll-behavior:contain;
+    background:transparent;border:0;box-shadow:none;padding:4px 1px;margin-top:3px}
   .searchResultsHead{display:flex;justify-content:space-between;gap:10px;padding:5px 8px 7px;
     color:#8c5a3e;font-size:10.5px;letter-spacing:.08em;border-bottom:1px solid #ece3d3;margin-bottom:4px}
   .searchResultsHead span{color:var(--muted);letter-spacing:0}
@@ -113,6 +126,17 @@
     font:10.5px/1.6 var(--mono);text-align:right}
   .searchEx{font-style:normal;background:#f6b7c7;color:#5b1f30;border-radius:2px}
   .searchFz{font-style:normal;background:#ffe08a;color:#5d4a12;border-radius:2px}
+  @media (max-width:760px){
+    .searchOpen span{display:none}
+    .searchOpen{padding:4px 8px}
+  }
+  @media (max-width:560px){
+    .searchWrap{left:8px;right:8px;top:calc(var(--chromeH, 96px) + 6px);width:auto;max-height:72vh}
+    .searchHead{gap:4px}
+    .searchMode,.searchGo,.searchClose{padding:5px 7px}
+    .searchInput{font-size:12px;padding:6px 9px}
+    .searchResults{max-height:calc(72vh - 72px)}
+  }
   header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
   h1{margin:0;font-family:Georgia,"Songti SC",serif;font-size:22px;letter-spacing:.01em;font-weight:600;white-space:nowrap}
   [hidden]{display:none!important}
@@ -830,11 +854,7 @@
       <h1>Advent of Code · 汉字 BPL</h1>
     </div>
     <div class="headRight">
-      <div class="searchWrap" id="searchWrap">
-        <button type="button" class="searchMode is-kw" id="searchMode" title="点一下换一种搜法：关键词 → 模糊 → 自然语言">关键词</button>
-        <input type="search" class="searchInput" id="studySearch" placeholder="搜总结 / 题名…" autocomplete="off" aria-label="搜索 Study 总结" aria-controls="searchResults">
-        <div class="searchResults" id="searchResults" hidden></div>
-      </div>
+      <button type="button" class="searchOpen" id="searchOpen" aria-keyshortcuts="/" aria-label="搜索" aria-controls="searchWrap" aria-expanded="false" title="搜索关卡（快捷键 /）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.4 15.4 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>搜索</span></button>
       <button type="button" class="displayOnly" id="displayOnly" aria-pressed="false" aria-keyshortcuts="F" title="只展开标记为「展示」的代码块；其余代码和结果都会折叠（快捷键 F）"><span class="eyeGlyph"><svg class="eyeSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12c2.6-4.2 6-6.3 9.8-6.3s7.2 2.1 9.8 6.3c-2.6 4.2-6 6.3-9.8 6.3S4.8 16.2 2.2 12Z"/><circle cx="12" cy="12" r="3.15"/></svg></span><span>展示</span></button>
       <button type="button" class="autoAll" id="autoAll" aria-pressed="false" aria-keyshortcuts="A" title="一键打开或关闭所有代码块的边敲边运行（快捷键 A）"><span>边敲边运行</span></button>
       <button type="button" class="kbcycle" id="kbCycle" title="键盘：无键盘。点击循环：无键盘 → 汉字 → 符号 → 无键盘" aria-label="键盘：无键盘。点击循环切换 无键盘、汉字、符号"><span class="kb-state">无键盘</span></button>
@@ -1412,6 +1432,9 @@ function setLocale(locale, opts = {}){
   paintQuickStart();
   try{ localStorage.setItem(AOC_LOCALE_KEY, next); }catch(e){}
   applyI18n(document.body);
+  if(typeof searchPaintMode === 'function') searchPaintMode();
+  if(typeof updateSearchScope === 'function') updateSearchScope();
+  if(typeof refreshSearchLocale === 'function') refreshSearchLocale();
   if(typeof S !== 'undefined' && S.rows){
     S.rows.forEach(rec => {
       updateCodeHint(rec);
@@ -1446,8 +1469,8 @@ async function initI18n(){
   paintQuickStart();
   try{
     const [enRes, zhRes] = await Promise.all([
-      fetch('i18n/en.json?v=9', { cache:'no-store' }),
-      fetch('i18n/zh.json?v=9', { cache:'no-store' }),
+      fetch('i18n/en.json?v=10', { cache:'no-store' }),
+      fetch('i18n/zh.json?v=10', { cache:'no-store' }),
     ]);
     if(enRes.ok) I18N_EN = await enRes.json();
     if(zhRes.ok) I18N_ZH = await zhRes.json();
@@ -3685,7 +3708,6 @@ function applyStorageModeUI(){
   const libLabel = $('#problemSelect') ? $('#problemSelect').closest('.problemPick') : null;
   if(libLabel) libLabel.hidden = cloud;
   const problemNew = $('#problemNew'); if(problemNew) problemNew.hidden = cloud;
-  const searchWrap = $('#searchWrap'); if(searchWrap) searchWrap.hidden = cloud;
   const aocFetch = $('#aocFetch'); if(aocFetch) aocFetch.hidden = cloud;
   if(cloud){
     const ps = $('#problemStatus');
@@ -4703,10 +4725,13 @@ function updateSummaryIndexEntry(){
 }
 /* 搜索只读每篇 MD 的「## 总结」，不读整篇代码；三种搜法都先查这张小索引。 */
 const SEARCH_MODES = [
-  { id:'kw', label:'关键词', placeholder:'搜总结（每个词都要出现）', hint:'每个词都得在标题或总结里出现，标题命中排在前面' },
-  { id:'fz', label:'模糊', placeholder:'打一半、漏几个字也认', hint:'不用打全，按字符顺序漏字也能找' },
-  { id:'nl', label:'自然语言', placeholder:'用一句话问（回车搜）', hint:'让模型只读总结来挑，不读整篇代码；按回车才开始，免得每敲一个字都花钱' },
+  { id:'kw', label:'关键词', labelEn:'Keyword', placeholder:'搜总结（每个词都要出现）', placeholderEn:'Search summaries (all words must appear)', hint:'每个词都得在标题或总结里出现，标题命中排在前面', hintEn:'Every word must appear in the title or summary; title hits rank first' },
+  { id:'fz', label:'模糊', labelEn:'Fuzzy', placeholder:'打一半、漏几个字也认', placeholderEn:'Type part of it; missing characters are fine', hint:'不用打全，按字符顺序漏字也能找', hintEn:'No need to type it all; characters in order still match' },
+  { id:'nl', label:'自然语言', labelEn:'Natural language', placeholder:'用一句话问（回车搜）', placeholderEn:'Ask in one sentence (press Enter)', hint:'让模型只读总结来挑，不读整篇代码；按回车才开始，免得每敲一个字都花钱', hintEn:'The model reads only summaries, not the whole code; press Enter so typing costs nothing' },
 ];
+function searchS(zh, en){ return I18N_LOCALE === 'en' ? en : zh; }
+function searchModeLabel(m){ return I18N_LOCALE === 'en' ? m.labelEn : m.label; }
+function searchModeHint(m){ return I18N_LOCALE === 'en' ? m.hintEn : m.hint; }
 let searchMode = 0;
 const searchNorm = s => String(s == null ? '' : s).toLowerCase();
 const searchTerms = q => searchNorm(q).trim().split(/\s+/).filter(Boolean);
@@ -4715,9 +4740,10 @@ function searchPaintMode(){
   const btn = $('#searchMode'), input = $('#studySearch');
   if(!btn || !input) return;
   const m = searchModeInfo();
-  btn.textContent = m.label;
+  btn.textContent = searchModeLabel(m);
   btn.className = 'searchMode is-' + m.id;
-  input.placeholder = m.placeholder;
+  input.placeholder = I18N_LOCALE === 'en' ? m.placeholderEn : m.placeholder;
+  btn.title = searchS('点一下换一种搜法：关键词 → 模糊 → 自然语言', 'Click to switch: Keyword → Fuzzy → Natural language');
 }
 function searchSeqIn(text, word){
   let si = 0;
@@ -4788,7 +4814,7 @@ function searchFuzzy(list, q){
 }
 function searchSnippet(e, q){
   const summary = String(e.summary || '').trim();
-  if(!summary) return '还没有总结';
+  if(!summary) return searchS('还没有总结','No summary yet');
   const lines = summary.split('\n').filter(Boolean);
   for(const term of searchTerms(q)){
     const hit = lines.find(line => searchNorm(line).includes(term));
@@ -4825,6 +4851,45 @@ function closeSearchResults(){
   const box = $('#searchResults');
   if(box) box.hidden = true;
 }
+function updateSearchScope(){
+  const el = $('#searchScope');
+  if(!el) return;
+  const source = S.folderHandle ? searchS('我的关卡','My levels') : searchS('内置 Study','Built-in Study');
+  const total = summaryIndexReady() ? activeSummaryIndex().length : null;
+  el.textContent = searchS('搜索范围：','Search scope: ') + source
+    + (total == null
+      ? searchS(' · 正在建立总结索引…',' · building summary index…')
+      : ` · ${total} ${searchS('篇总结','summaries')}`);
+}
+function openSearchPanel(){
+  const wrap = $('#searchWrap'), input = $('#studySearch');
+  if(!wrap || !input) return;
+  wrap.hidden = false;
+  wrap.setAttribute('aria-hidden','false');
+  const btn = $('#searchOpen'); if(btn) btn.setAttribute('aria-expanded','true');
+  updateSearchScope();
+  if(!summaryIndexReady()) ensureSummaryIndex().then(updateSearchScope).catch(() => {});
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+  if(!input.value.trim()) showSearchHome();
+  else if(searchModeInfo().id !== 'nl') renderSearchResults(input.value);
+  else showSearchHome();
+}
+function closeSearchPanel(){
+  const wrap = $('#searchWrap');
+  closeSearchResults();
+  if(!wrap) return;
+  wrap.hidden = true;
+  wrap.setAttribute('aria-hidden','true');
+  const btn = $('#searchOpen'); if(btn) btn.setAttribute('aria-expanded','false');
+}
+function refreshSearchLocale(){
+  const wrap = $('#searchWrap'), input = $('#studySearch');
+  if(!wrap || wrap.hidden || !input) return;
+  const query = String(input.value || '').trim();
+  if(!query || searchModeInfo().id === 'nl'){ showSearchHome(); return; }
+  renderSearchResults(query);
+}
 function showSearchMessage(text){
   const box = $('#searchResults');
   if(!box) return;
@@ -4835,12 +4900,15 @@ function showSearchHome(){
   const box = $('#searchResults');
   if(!box) return;
   box.hidden = false;
-  box.innerHTML = '<div class="searchResultsHead">三种搜法 <span>先点左边按钮切换</span></div>'
-    + SEARCH_MODES.map(m => `<div class="searchTip"><b class="searchMode is-${m.id}">${m.label}</b><span>${escapeHtml(m.hint)}</span></div>`).join('');
+  box.innerHTML = `<div class="searchResultsHead">${searchS('三种搜法','Three ways to search')} <span>${searchS('先点左边按钮切换','click the mode button to switch')}</span></div>`
+    + SEARCH_MODES.map(m => `<div class="searchTip"><b class="searchMode is-${m.id}">${escapeHtml(searchModeLabel(m))}</b><span>${escapeHtml(searchModeHint(m))}</span></div>`).join('');
 }
 async function buildSummaryIndex(){
   if(S.summaryIndex) return S.summaryIndex;
   if(S.summaryIndexLoading) return S.summaryIndexLoading;
+  if(!S.studyItems || !S.studyItems.length){
+    try{ await loadStudyList({ searchOnly:true }); }catch(e){ console.warn('搜索用的 Study 索引读取失败：', e); }
+  }
   const items = (S.studyItems || []).filter(x => x.ready);
   if(!items.length){ S.summaryIndex = []; return []; }
   S.summaryIndexLoading = (async () => {
@@ -4956,14 +5024,14 @@ function renderSearchHits(hits, query, headText, footText, natural){
   if(!box) return;
   box.hidden = false;
   if(!hits.length){
-    box.innerHTML = `<div class="searchResultsHead">总结索引 <span>0 命中</span></div><div class="searchEmpty">没找到。换个搜法：<b>关键词 → 模糊 → 自然语言</b>。</div>`;
+    box.innerHTML = `<div class="searchResultsHead">${searchS('总结索引','Summary index')} <span>${searchS('0 命中','0 hits')}</span></div><div class="searchEmpty">${searchS('没找到。换个搜法：','No match. Try another mode: ')}<b>${searchS('关键词 → 模糊 → 自然语言','Keyword → Fuzzy → Natural language')}</b>${searchS('。','.')}</div>`;
     return;
   }
   box.innerHTML = `<div class="searchResultsHead">${headText}</div>` + hits.map(e => {
     const snippet = searchSnippet(e, query);
     return `<button type="button" class="searchItem" data-search-id="${escapeHtml(e.id)}">
       <span class="searchItemTitle">${escapeHtml(e.no || '')} · ${searchHi(e.label || '', query)}</span>
-      <span class="searchItemMeta">${escapeHtml(e.folderLabel || '')} · ${escapeHtml(e.file || '')}</span>
+      <span class="searchItemMeta">${escapeHtml(tr(e.folderLabel || ''))} · ${escapeHtml(e.file || '')}</span>
       <span class="searchItemSnippet">${searchHi(snippet, query)}</span>
     </button>`;
   }).join('') + `<div class="searchFoot">${footText}</div>`;
@@ -5057,9 +5125,9 @@ function renderSearchKeyBox(){
   if(!box) return;
   box.hidden = false;
   box.innerHTML = `<div class="searchKeyBox">
-    <div class="searchKeyHint">「自然语言」要连 OpenRouter 调 <b>${SEARCH_MODEL}</b>。填你自己的 key，只存在这台设备里，不经过任何服务器。<a href="https://openrouter.ai/keys" target="_blank" rel="noopener">去哪儿拿 key</a></div>
-    <div class="searchKeyRow"><input class="searchKeyInput" id="searchKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"><button type="button" class="searchKeySave" id="searchKeySave">保存</button></div>
-  </div><div class="searchEmpty">填好 key 后，会自动用当前这句话再搜一次。</div>`;
+    <div class="searchKeyHint">${searchS('「自然语言」要连 OpenRouter 调','“Natural language” calls OpenRouter with')} <b>${SEARCH_MODEL}</b>${searchS('。填你自己的 key，只存在这台设备里，不经过任何服务器。','. Enter your own key; it stays on this device and never touches any server.')}<a href="https://openrouter.ai/keys" target="_blank" rel="noopener">${searchS('去哪儿拿 key','Get a key')}</a></div>
+    <div class="searchKeyRow"><input class="searchKeyInput" id="searchKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"><button type="button" class="searchKeySave" id="searchKeySave">${searchS('保存','Save')}</button></div>
+  </div><div class="searchEmpty">${searchS('填好 key 后，会自动用当前这句话再搜一次。','Once the key is saved, this question is searched again automatically.')}</div>`;
   const input = box.querySelector('#searchKeyInput'), save = box.querySelector('#searchKeySave');
   const commit = () => {
     const v = (input.value || '').trim();
@@ -5075,16 +5143,16 @@ async function runNaturalSearch(query){
   const key = searchRankGetKey();
   if(!key){ renderSearchKeyBox(); return; }
   const index = activeSummaryIndex();
-  if(!index.length){ showSearchMessage('还没有可搜的总结。'); return; }
-  showSearchMessage('模型正在从总结里挑…（' + SEARCH_MODEL + '）');
+  if(!index.length){ showSearchMessage(searchS('还没有可搜的总结。','There are no summaries to search yet.')); return; }
+  showSearchMessage(searchS('模型正在从总结里挑…','The model is picking from the summaries…') + '（' + SEARCH_MODEL + '）');
   try{
     const r = await searchRankSearch(key, index, query);
-    renderSearchHits(r.results.map(x => x.e), '', `找到 ${r.results.length} 篇（自然语言 · ${SEARCH_MODEL}）`,
-      `共 ${r.total} 篇 ｜ API ${r.apiCalls} 次 ｜ 耗时 ${Math.round(r.ms)} ms ｜ 费用 $${r.cost.toFixed(5)}`, true);
+    renderSearchHits(r.results.map(x => x.e), '', searchS(`找到 ${r.results.length} 篇（自然语言 · ${SEARCH_MODEL}）`, `Found ${r.results.length} level${r.results.length === 1 ? '' : 's'} (Natural language · ${SEARCH_MODEL})`),
+      searchS(`共 ${r.total} 篇 ｜ API ${r.apiCalls} 次 ｜ 耗时 ${Math.round(r.ms)} ms ｜ 费用 $${r.cost.toFixed(5)}`, `${r.total} levels ｜ ${r.apiCalls} API calls ｜ ${Math.round(r.ms)} ms ｜ $${r.cost.toFixed(5)}`), true);
   }catch(err){
     if(err.status === 401){ searchRankDropKey(); renderSearchKeyBox(); return; }
-    if(err.status === 402 || err.status === 429){ showSearchMessage(`余额不够或问得太快（HTTP ${err.status}），过一会儿再来。`); return; }
-    showSearchMessage('调模型失败：' + (err.message || err));
+    if(err.status === 402 || err.status === 429){ showSearchMessage(searchS(`余额不够或问得太快（HTTP ${err.status}），过一会儿再来。`, `Out of credit or rate-limited (HTTP ${err.status}); try again later.`)); return; }
+    showSearchMessage(searchS('调模型失败：','Model call failed: ') + (err.message || err));
   }
 }
 function renderSearchResults(q){
@@ -5094,18 +5162,19 @@ function renderSearchResults(q){
   if(!query){ showSearchHome(); return; }
   if(!summaryIndexReady()){
     showSearchMessage(S.folderHandle
-      ? '正在读文件夹里的 summary.md，建立总结索引…'
-      : '正在读所有 Study 的「## 总结」，建立轻量索引…');
+      ? searchS('正在读文件夹里的 summary.md，建立总结索引…','Reading summary.md files in the folder and building the summary index…')
+      : searchS('正在读所有 Study 的「## 总结」，建立轻量索引…','Reading “## Summary” in every Study and building a light index…'));
     ensureSummaryIndex().then(() => {
       if($('#studySearch').value.trim() === query) renderSearchResults(query);
-    }).catch(() => showSearchMessage('总结索引建立失败；可以直接打开 Study 再搜。'));
+      updateSearchScope();
+    }).catch(() => showSearchMessage(searchS('总结索引建立失败；可以直接打开 Study 再搜。','Could not build the summary index; open a Study and search there.')));
     return;
   }
   const index = activeSummaryIndex();
   if(!index.length){
     showSearchMessage(S.folderHandle
-      ? '这个文件夹里还没有 summary.md。导出关卡时会自动生成；也可以先放一个同名的 .summary.md。'
-      : '还没有可搜的 Study。');
+      ? searchS('这个文件夹里还没有 summary.md。导出关卡时会自动生成；也可以先放一个同名的 .summary.md。','This folder has no summary.md yet. Exporting a level creates one automatically; you can also drop in a matching .summary.md.')
+      : searchS('还没有可搜的 Study。','There is no Study to search yet.'));
     return;
   }
   const mode = searchModeInfo().id;
@@ -5113,8 +5182,10 @@ function renderSearchResults(q){
   const t0 = performance.now();
   const hits = (mode === 'kw' ? searchKeyword(index, query) : searchFuzzy(index, query)).slice(0, 15).map(x => x.e);
   const ms = (performance.now() - t0).toFixed(1);
-  renderSearchHits(hits, query, `找到 ${hits.length} 篇（${mode === 'kw' ? '关键词' : '模糊'}）`,
-    `共 ${index.length} 篇 ｜ 耗时 ${ms} ms ｜ 本地搜（不联网、不花钱）`, false);
+  renderSearchHits(hits, query, searchS(`找到 ${hits.length} 篇（${mode === 'kw' ? '关键词' : '模糊'}）`,
+    `Found ${hits.length} level${hits.length === 1 ? '' : 's'} (${mode === 'kw' ? 'Keyword' : 'Fuzzy'})`),
+    searchS(`共 ${index.length} 篇 ｜ 耗时 ${ms} ms ｜ 本地搜（不联网、不花钱）`,
+      `${index.length} levels ｜ ${ms} ms ｜ local search (no network, no cost)`), false);
 }
 async function readFolderDocForSummary(entry){
   if(!entry) return null;
@@ -5146,7 +5217,7 @@ async function openSearchResult(id){
       return;
     }
     if(S.studySummaryDirty && !confirm('当前总结还没保存，仍要跳到另一篇 Study 吗？')) return;
-    closeSearchResults();
+    closeSearchPanel();
     try{
       await openUserDoc(doc, { autoRun:false });
       setPanelOpen('summary', true, true);
@@ -5156,7 +5227,7 @@ async function openSearchResult(id){
   const item = (S.studyItems || []).find(x => x.id === id);
   if(!item || !item.ready){ toast('这篇 Study 还没准备好。', true); return; }
   if(S.studySummaryDirty && !confirm('当前总结还没保存，仍要跳到另一篇 Study 吗？')) return;
-  closeSearchResults();
+  closeSearchPanel();
   try{
     await loadStudy(item);
     setPanelOpen('summary', true, true);
@@ -5930,7 +6001,7 @@ async function startNewStudy(){
   setTimeout(scrollToStudyStart, 80);
 }
 async function loadStudyList(opts = {}){
-  if(S.storageMode === 'cloud') return;
+  if(S.storageMode === 'cloud' && !opts.searchOnly) return;
   const res = await fetch('content/study/index.json', { cache:'no-store' });
   if(!res.ok) throw new Error('取不到 content/study/index.json');
   S.studyList = await res.json();
@@ -5952,7 +6023,7 @@ async function loadStudyList(opts = {}){
     folderHint: f.hint,
   })));
   S.studyItems = items;
-  renderStudyPanel();
+  if(!opts.searchOnly) renderStudyPanel();
 }
 function renderStudyPanel(){
   const status = $('#studyStatus');
@@ -8149,7 +8220,7 @@ async function boot(){
     if(e.key === 'Escape' && $('#dataModal').classList.contains('on')) closeAssign();
     if(e.key === 'Escape' && $('#aocModal').classList.contains('on')) closeAoc();
     if(e.key === 'Escape' && $('#studyToc').classList.contains('open')) setStudyTocOpen(false);
-    if(e.key === 'Escape' && !$('#searchResults').hidden) closeSearchResults();
+    if(e.key === 'Escape' && !$('#searchWrap').hidden) closeSearchPanel();
   });
   document.addEventListener('keydown', e => {
     if((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 's'){
@@ -8196,6 +8267,10 @@ async function boot(){
   const searchInput = $('#studySearch');
   const searchModeBtn = $('#searchMode');
   searchPaintMode();
+  $('#searchOpen')?.addEventListener('click', () => {
+    if($('#searchWrap').hidden) openSearchPanel(); else closeSearchPanel();
+  });
+  $('#searchClose')?.addEventListener('click', closeSearchPanel);
   searchModeBtn.addEventListener('click', () => {
     searchMode = (searchMode + 1) % SEARCH_MODES.length;
     searchPaintMode();
@@ -8206,18 +8281,19 @@ async function boot(){
   const runSearch = () => {
     const mode = searchModeInfo().id;
     if(mode === 'nl' && searchInput.value.trim() && searchRankGetKey()){
-      showSearchMessage('自然语言模式：写好问题后按回车。只有按回车才调模型，免得每敲一个字都花钱。');
+      showSearchMessage(searchS('自然语言模式：写好问题后按回车。只有按回车才调模型，免得每敲一个字都花钱。','Natural language: write the question, then press Enter. The model is called only on Enter, so typing costs nothing.'));
       return;
     }
     renderSearchResults(searchInput.value);
   };
   searchInput.addEventListener('focus', () => { if(!searchInput.value.trim()) showSearchHome(); });
+  $('#searchGo')?.addEventListener('click', runSearch);
   searchInput.addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(runSearch, 220);
   });
   searchInput.addEventListener('keydown', e => {
-    if(e.key === 'Escape'){ closeSearchResults(); return; }
+    if(e.key === 'Escape'){ e.preventDefault(); closeSearchPanel(); return; }
     if(e.key === 'Enter'){
       e.preventDefault();
       if(searchModeInfo().id === 'nl'){ renderSearchResults(searchInput.value); return; }
@@ -8226,8 +8302,10 @@ async function boot(){
     }
   });
   document.addEventListener('pointerdown', e => {
-    const wrap = $('#searchWrap');
-    if(wrap && !wrap.contains(e.target)) closeSearchResults();
+    const wrap = $('#searchWrap'), btn = $('#searchOpen');
+    if(!wrap || wrap.hidden) return;
+    if(wrap.contains(e.target) || (btn && btn.contains(e.target))) return;
+    closeSearchPanel();
   }, true);
   window.addEventListener('beforeunload', e => {
     if(!currentDocNeedsExport()) return;
@@ -8235,13 +8313,13 @@ async function boot(){
     e.returnValue = '';
   });
   document.addEventListener('keydown', e => {
-    if(S.storageMode === 'cloud') return;
-    if(e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
     const a = document.activeElement;
     if(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
+    const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey;
+    const ctrlK = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k';
+    if(!slash && !ctrlK) return;
     e.preventDefault();
-    showSearchHome();
-    setTimeout(() => searchInput.focus(), 0);
+    openSearchPanel();
   });
   $('#aocOpen')?.addEventListener('click', openAoc);
   $('#aocClose').addEventListener('click', closeAoc);
@@ -8350,5 +8428,15 @@ document.addEventListener('visibilitychange', () => {
 });
 boot();
 </script>
+<div class="searchWrap" id="searchWrap" role="dialog" aria-label="搜索关卡" aria-hidden="true" hidden>
+  <div class="searchHead">
+    <button type="button" class="searchMode is-kw" id="searchMode" title="点一下换一种搜法：关键词 → 模糊 → 自然语言">关键词</button>
+    <input type="search" class="searchInput" id="studySearch" placeholder="搜总结 / 题名…" autocomplete="off" aria-label="搜索 Study 总结" aria-controls="searchResults">
+    <button type="button" class="searchGo" id="searchGo" title="开始搜索（回车）">搜</button>
+    <button type="button" class="searchClose" id="searchClose" title="收起搜索（Esc）">×</button>
+  </div>
+  <div class="searchScope" id="searchScope">搜索范围：正在建立总结索引…</div>
+  <div class="searchResults" id="searchResults" hidden></div>
+</div>
 </body>
 </html>
