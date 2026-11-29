@@ -394,6 +394,7 @@
   .lineItem{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start}
   .lineNo{font:10.5px/1.8 var(--mono);color:#a69d8d;text-align:right}
   .lineItem pre{margin:0;white-space:pre-wrap;font:12.5px/1.65 var(--mono);color:#3b352b;background:#fbf8ef;border:1px solid #ece4d4;border-radius:8px;padding:8px 10px;overflow:auto}
+  .linesWrap.aligned .lineItem pre{white-space:pre;overflow-x:auto;font-variant-numeric:tabular-nums}
   .errBox{white-space:pre-wrap;font:12px/1.6 var(--mono);color:#7f2f24;background:#fbefeb;border:1px solid #eccdc3;border-radius:8px;padding:9px 11px}
   .diagWrap{display:flex;flex-direction:column;gap:9px}
   .diagItem{border:1px solid #ece4d4;border-radius:9px;background:#fffdf8;overflow:hidden}
@@ -6361,6 +6362,21 @@ function renderDefinitionItem(it){
     + `<code class="diagCode" title="${escapeHtml(snippet)}">${escapeHtml(snippet)}</code></span>`
     + `<span class="diagNoOut">${isDef ? '定义 · 无输出' : '无输出'}</span></div></div>`;
 }
+/* 多行结果里如果每行都是同样数量的纯数字，就按列计算最宽的数字，
+   在左边补空格再用等宽字体显示，让上下两行的第 1、2、3…个数字对齐。
+   不是纯数字矩阵（字符串、嵌套数组、列数不同）时保持原样。 */
+function alignNumericLines(lines){
+  const rows=(lines||[]).map(t=>String(t==null?'':t).trim());
+  if(rows.length<2 || rows.some(t=>!t)) return null;
+  const cells=rows.map(t=>t.split(/\s+/));
+  const n=cells[0].length;
+  if(n<2 || cells.some(row=>row.length!==n)) return null;
+  const num=/^(?:¯|-)?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE](?:¯|-)?\d+)?$/;
+  if(!cells.every(row=>row.every(t=>num.test(t)))) return null;
+  const widths=Array(n).fill(1);
+  cells.forEach(row=>row.forEach((t,i)=>{ widths[i]=Math.max(widths[i],Array.from(t).length); }));
+  return cells.map(row=>row.map((t,i)=>' '.repeat(widths[i]-Array.from(t).length)+t).join(' '));
+}
 function renderPayload(p){
   if(!p) return '<div class="placeholder">没有结果。</div>';
   if(p.error) return `<div class="errBox">${escapeHtml(p.error)}</div>`;
@@ -6396,8 +6412,10 @@ function renderPayload(p){
     return h + '</div>';
   }
   if(p.kind === 'lines'){
-    let h = '<div class="linesWrap">';
-    (p.lines || []).forEach((t, i) => { h += `<div class="lineItem"><span class="lineNo">${i+1}</span><pre>${escapeHtml(t)}</pre></div>`; });
+    const lines = p.lines || [];
+    const aligned = alignNumericLines(lines);
+    let h = `<div class="linesWrap${aligned ? ' aligned' : ''}">`;
+    lines.forEach((t, i) => { h += `<div class="lineItem"><span class="lineNo">${i+1}</span><pre>${escapeHtml(aligned ? aligned[i] : t)}</pre></div>`; });
     return h + '</div>';
   }
   if(p.kind === 'scalar'){
@@ -7039,6 +7057,7 @@ function addRow(opts = {}){
       if(oldLineValue != null && oldLineValue !== ta.value){
         shiftLineComments(rec, l, oldLineValue, ta.value);
       }
+      applyPendingLineBlock(rec, l, ta);
       ta._lineSyncValue = ta.value;
       rec.codes[l] = fullCode(rec, l);
       rec.results[l] = null;
@@ -7069,6 +7088,9 @@ function addRow(opts = {}){
       if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); ta.blur(); return; }
       if((e.metaKey || e.ctrlKey) && e.key === 'Enter'){ e.preventDefault(); runCard(rec); }
     });
+    ta.addEventListener('copy', e => handleCodeBlockCopy(rec, l, e));
+    ta.addEventListener('cut', e => handleCodeBlockCut(rec, l, e));
+    ta.addEventListener('paste', e => handleCodeBlockPaste(rec, l, e));
   });
   rec.autoBtn.addEventListener('click', () => toggleAutoRun(rec));
   rec.langSel.addEventListener('change', e => setActiveLang(rec, e.target.value));
@@ -7569,9 +7591,173 @@ function shiftLineComments(rec, lang, oldText, newText){
   Object.keys(oldMap).forEach(k => {
     const text = String(oldMap[k] == null ? '' : oldMap[k]);
     const to = map.get(Number(k));
-    if(text.trim() && to && !out[String(to)]) out[String(to)] = text;
+    const nextLine = to ? String(newText == null ? '' : newText).split('\n')[to - 1] : '';
+    if(text.trim() && to && String(nextLine || '').trim() && !out[String(to)]) out[String(to)] = text;
   });
   if(rec && rec.lineComments) rec.lineComments[lang] = out;
+}
+/* 逐行注释默认只活在这份页面里，textarea 原生的复制只会带走代码。
+   这里给整行选区加一份私有剪贴板格式：同一个页面里粘贴时恢复注释；
+   复制到外部时，text/plain 仍然只给代码，不会把注释变成真正的代码行。 */
+const AOC_LINE_BLOCK_MIME = 'application/x-aoc-line-block';
+const AOC_LINE_BLOCK_STORE = 'aoc:lineBlockClipboard';
+function rememberLineBlockClipboard(block){
+  try{ localStorage.setItem(AOC_LINE_BLOCK_STORE, JSON.stringify({ block, at: Date.now() })); }catch(_){}
+}
+function forgetLineBlockClipboard(){
+  try{ localStorage.removeItem(AOC_LINE_BLOCK_STORE); }catch(_){}
+}
+function cachedLineBlockForText(plain){
+  try{
+    const raw = localStorage.getItem(AOC_LINE_BLOCK_STORE);
+    if(!raw) return null;
+    const saved = JSON.parse(raw);
+    const block = saved && saved.block;
+    if(!block || !block.v || !Array.isArray(block.lines) || !block.lines.length) return null;
+    if(Date.now() - Number(saved.at || 0) > 6 * 60 * 60 * 1000) return null;
+    if(String(block.text == null ? '' : block.text) !== String(plain == null ? '' : plain)) return null;
+    return block;
+  }catch(_){ return null; }
+}
+/* 在 macOS 上，浏览器原生剪贴板通常只保留 text/plain，会把自定义 MIME 丢掉。
+   所以页面里再记一份“最近一次代码行块”，粘贴时用纯文本做一次严格比对；
+   只要内容一致，就把注释恢复回来。 */
+document.addEventListener('copy', e => {
+  const t = e.target;
+  if(!(t && t.matches && t.matches('textarea.code'))) forgetLineBlockClipboard();
+}, true);
+document.addEventListener('cut', e => {
+  const t = e.target;
+  if(!(t && t.matches && t.matches('textarea.code'))) forgetLineBlockClipboard();
+}, true);
+function countLinesBefore(text, pos){
+  return String(text || '').slice(0, Math.max(0, pos)).split('\n').length;
+}
+function lineBlockForSelection(rec, lang, ta){
+  const value = String(ta && ta.value || '');
+  const start = Number(ta && ta.selectionStart || 0);
+  const end = Number(ta && ta.selectionEnd || 0);
+  if(end <= start) return null;
+  const startLineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const startAtLineStart = start === startLineStart || !value.slice(startLineStart, start).trim();
+  const lineBreak = value.indexOf('\n', end);
+  const endOfLine = lineBreak === -1 ? value.length : lineBreak;
+  const endAtLineEnd = end === value.length || value[end] === '\n' || value[end - 1] === '\n'
+    || !value.slice(end, endOfLine).trim();
+  if(!startAtLineStart || !endAtLineEnd) return null;
+  // 选区没从行首第一格开始（只是没选到缩进）或没选到行尾空格，也按整行算。
+  const startSnap = startAtLineStart ? startLineStart : start;
+  let endSnap = end;
+  if(!(end === value.length || value[end - 1] === '\n')){
+    if(value[end] === '\n') endSnap = end + 1;
+    else endSnap = lineBreak === -1 ? value.length : lineBreak + 1;
+  }
+  const firstLine = countLinesBefore(value, startSnap);
+  let lastLine = countLinesBefore(value, endSnap);
+  if(endSnap > 0 && value[endSnap - 1] === '\n') lastLine--;
+  const codeLines = value.split('\n');
+  const comments = lineCommentMap(rec, lang);
+  const lines = [];
+  for(let n = firstLine; n <= lastLine; n++){
+    lines.push({ code: codeLines[n - 1] == null ? '' : codeLines[n - 1], comment: String(comments[String(n)] || '') });
+  }
+  if(!lines.length) return null;
+  let text = value.slice(startSnap, endSnap);
+  if(!text.endsWith('\n')) text += '\n';
+  return { v:1, lang, text, firstLine, lastLine, lines };
+}
+function setLineBlockClipboard(e, block){
+  if(!e || !e.clipboardData) return false;
+  e.clipboardData.setData('text/plain', block.text);
+  e.clipboardData.setData(AOC_LINE_BLOCK_MIME, JSON.stringify(block));
+  return true;
+}
+function handleCodeBlockCopy(rec, lang, e){
+  const ta = e && e.currentTarget;
+  forgetLineBlockClipboard();
+  const block = lineBlockForSelection(rec, lang, ta);
+  if(!block || !block.lines.some(x => String(x.comment || '').trim())) return;
+  if(!setLineBlockClipboard(e, block)) return;
+  rememberLineBlockClipboard(block);
+  e.preventDefault();
+}
+function handleCodeBlockCut(rec, lang, e){
+  const ta = e && e.currentTarget;
+  forgetLineBlockClipboard();
+  const block = lineBlockForSelection(rec, lang, ta);
+  if(!block || !block.lines.some(x => String(x.comment || '').trim())) return;
+  if(!setLineBlockClipboard(e, block)) return;
+  rememberLineBlockClipboard(block);
+  e.preventDefault();
+  const value = String(ta.value || '');
+  const start = ta.selectionStart, end = ta.selectionEnd;
+  const comments = lineCommentMap(rec, lang);
+  for(let n = block.firstLine; n <= block.lastLine; n++) delete comments[String(n)];
+  const cutEnd = (value[end - 1] === '\n') ? end : (value[end] === '\n' ? end + 1 : end);
+  ta.setRangeText('', start, cutEnd, 'end');
+  ta.selectionStart = ta.selectionEnd = start;
+  ta.dispatchEvent(new InputEvent('input', { bubbles:true, inputType:'deleteByCut' }));
+}
+function handleCodeBlockPaste(rec, lang, e){
+  const ta = e && e.currentTarget;
+  const plain = e && e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+  const raw = e && e.clipboardData && e.clipboardData.getData(AOC_LINE_BLOCK_MIME);
+  let block = null;
+  if(raw){ try{ block = JSON.parse(raw); }catch(_){ return; } }
+  else block = cachedLineBlockForText(plain);
+  if(!block || block.lang !== lang || !Array.isArray(block.lines) || !block.lines.length) return;
+  const value = String(ta.value || '');
+  const start = Number(ta.selectionStart || 0), end = Number(ta.selectionEnd || 0);
+  const startLineStart = value.lastIndexOf('\n', start - 1) + 1;
+  const startAtLineStart = start === startLineStart || !value.slice(startLineStart, start).trim();
+  const lineBreak = value.indexOf('\n', end);
+  const endOfLine = lineBreak === -1 ? value.length : lineBreak;
+  const endAtLineEnd = end === value.length || value[end] === '\n' || value[end - 1] === '\n'
+    || !value.slice(end, endOfLine).trim();
+  const fullLines = end > start && startAtLineStart && endAtLineEnd;
+  let text = String(block.text == null ? block.lines.map(x => String(x.code || '')).join('\n') : block.text);
+  let insertStart = start, insertEnd = end, firstLine = countLinesBefore(value, start);
+  if(fullLines){
+    insertStart = startAtLineStart ? startLineStart : start;
+    if(end === value.length || value[end - 1] === '\n') insertEnd = end;
+    else if(value[end] === '\n') insertEnd = end + 1;
+    else insertEnd = lineBreak === -1 ? value.length : lineBreak + 1;
+    firstLine = countLinesBefore(value, insertStart);
+  }else{
+    // 没选中整行时，把这块代码落到目标行的行首（行首/行中间都适用），
+    // 这样注释一定能挂到一条真正的代码行上。
+    const atLineEnd = start === end && (start === value.length || value[start] === '\n');
+    const hasCodeBefore = String(value.slice(startLineStart, start)).trim().length > 0;
+    if(atLineEnd && hasCodeBefore){
+      if(start === value.length){
+        text = '\n' + text;
+        insertStart = insertEnd = start;
+        firstLine = countLinesBefore(value, start) + 1;
+      }else{
+        insertStart = insertEnd = start + 1;
+        firstLine = countLinesBefore(value, insertStart);
+      }
+    }else{
+      insertStart = insertEnd = startLineStart;
+      firstLine = countLinesBefore(value, startLineStart);
+    }
+  }
+  ta._pendingLineBlock = { firstLine, lines: block.lines };
+  e.preventDefault();
+  ta.setRangeText(text, insertStart, insertEnd, 'end');
+  ta.dispatchEvent(new InputEvent('input', { bubbles:true, inputType:'insertFromPaste', data:text }));
+}
+function applyPendingLineBlock(rec, lang, ta){
+  const p = ta && ta._pendingLineBlock;
+  if(!p) return;
+  ta._pendingLineBlock = null;
+  const comments = lineCommentMap(rec, lang);
+  (p.lines || []).forEach((ln, i) => {
+    const key = String(p.firstLine + i);
+    const text = String(ln && ln.comment || '');
+    if(text.trim()) comments[key] = text;
+    else delete comments[key];
+  });
 }
 /* 一行代码会被 textarea 自动折成几条“视觉行”。行号 gutter 仍然按逻辑行编号，
    但每一行要按它实际占的高度撑开，否则下面所有行号都会错位。
