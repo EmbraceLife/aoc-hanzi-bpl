@@ -50,6 +50,10 @@
   .quickStartEn{background:#fffdf8;border:1px solid var(--line);border-left:4px solid var(--accent);
     border-radius:12px;padding:14px 18px;margin:0 0 16px;font-size:13.5px;line-height:1.65;color:#4f4a43}
   .quickStartEn h2{font-size:16px;margin:0 0 6px;color:var(--ink)}
+  .quickStartEn .qsHead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .quickStartEn .qsClose{border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);
+    width:24px;height:24px;padding:0;line-height:1;cursor:pointer;font:14px/1 inherit;flex:0 0 auto}
+  .quickStartEn .qsClose:hover{border-color:var(--accent);color:var(--ink);background:#fff8ec}
   .quickStartEn ol{margin:6px 0 0;padding-left:20px}
   .quickStartEn li{margin:0 0 4px}
   .kbcycle{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;font-size:11px;
@@ -140,6 +144,18 @@
   .navLine .viewswitch{flex:1 1 auto;min-width:0}
   .panelToggles{display:flex;gap:5px;flex:0 0 auto;align-items:center}
   .keyHint{font-size:10.5px;color:var(--muted);white-space:nowrap;letter-spacing:.02em;margin-left:3px}
+  .keysWrap{position:relative;display:inline-flex;align-items:center;margin-left:3px}
+  .keysBtn{padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);
+    font:10.5px/1.3 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;cursor:help;white-space:nowrap}
+  .keysBtn:hover,.keysWrap:focus-within .keysBtn{border-color:var(--accent);color:var(--ink);background:#fff8ec}
+  .keysTip{display:none;position:absolute;right:0;top:calc(100% + 7px);z-index:55;min-width:238px;padding:9px 11px;
+    border:1px solid var(--line);border-radius:10px;background:rgba(255,253,248,.99);
+    box-shadow:0 12px 30px rgba(55,45,28,.18);font-size:10.5px;line-height:1.55;color:#5c5549;white-space:normal}
+  .keysWrap:hover .keysTip,.keysWrap:focus-within .keysTip{display:block}
+  .keysGrid{display:grid;grid-template-columns:46px minmax(0,1fr);gap:3px 8px;align-items:baseline}
+  .keysK{font-family:var(--mono);font-size:9.5px;font-weight:600;color:var(--bpl-zh);letter-spacing:.02em}
+  .keysEnRow{display:none}
+  html[data-locale="en"] .keysEnRow{display:contents}
   .ptool{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--line);border-radius:7px;
     background:#fff;color:#5c5549;font:11.5px/1.3 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
     cursor:pointer;white-space:nowrap}
@@ -775,7 +791,7 @@
     .navLine{flex-wrap:wrap;min-width:0}
     .panelToggles{flex:1 1 100%;width:100%;min-width:0;flex-wrap:wrap}
     .panelToggles .ptool{flex:0 1 auto}
-    .panelToggles .keyHint{display:none}
+    .panelToggles .keysWrap{display:none}
     .labhead,.labrow,.addRow{grid-template-columns:minmax(0,1fr)}
     .typeGrid{grid-template-columns:minmax(0,1fr)}
     .panel{overflow-x:auto}
@@ -844,13 +860,34 @@
       <button type="button" class="ptool on" id="toggleStudy" aria-expanded="true" aria-controls="studyPanel" title="展开或收起 Study 对话面板（快捷键 O）"><span>Study 对话</span><span class="pt-chev">▾</span></button>
       <button type="button" class="ptool save" id="saveProblem" title="把题目、sample、input 和全部代码格保存为本地 MD（快捷键 S）" aria-keyshortcuts="S">保存题目</button>
       <button type="button" class="ptool save" id="saveStudy" title="保存当前 Study 的代码修改到文件；按 S 会连同题目、数据和全部代码一起保存" aria-keyshortcuts="S" disabled>保存 Study</button>
-      <span class="keyHint">M 总结 · P 题目 · D 数据 · V 动画 · O Study · T 目录 · S 保存 · F 展示 · A 边敲边运行 · Option 3D 悬停</span>
+      <span class="keysWrap">
+        <button type="button" class="keysBtn" id="keysBtn" aria-describedby="keysTip" aria-label="快捷键" title="快捷键">快捷键</button>
+        <span class="keysTip" id="keysTip" role="tooltip">
+          <span class="keysGrid">
+            <span class="keysK">M</span><span>总结</span>
+            <span class="keysK">P</span><span>题目</span>
+            <span class="keysK">D</span><span>数据</span>
+            <span class="keysK">V</span><span>动画</span>
+            <span class="keysK">O</span><span>Study</span>
+            <span class="keysK">T</span><span>目录</span>
+            <span class="keysK">S</span><span>保存</span>
+            <span class="keysK">F</span><span>展示</span>
+            <span class="keysK">A</span><span>边敲边运行</span>
+            <span class="keysK">R</span><span>全部重跑</span>
+            <span class="keysK">B</span><span>键盘</span>
+            <span class="keysK">/</span><span>搜索</span>
+            <span class="keysK">Esc</span><span>关闭</span>
+            <span class="keysK">Option</span><span>3D 悬停</span>
+            <span class="keysEnRow"><span class="keysK">Q</span><span>快速开始</span></span>
+          </span>
+        </span>
+      </span>
     </div>
   </div>
   </div>
 
   <section class="quickStartEn" id="quickStartEn" hidden>
-    <h2>English quick start</h2>
+    <div class="qsHead"><h2>English quick start</h2><button type="button" class="qsClose" id="quickStartClose" title="隐藏快速开始（快捷键 Q）" aria-label="隐藏快速开始">×</button></div>
     <p>This is a personal Advent of Code notebook. The buttons and hints are English; problem text, samples, code and your notes stay exactly as you wrote them.</p>
     <ol>
       <li>Open the public DEMO, then click <b>Copy to my levels</b> to make an editable copy.</li>
@@ -1154,7 +1191,7 @@ const I18N_SKIP_SELECTOR = [
   '.labrow','.codePane','#studyRows','#labRows',
   '#summaryText','#docSelect','#problemSelect',
   '#studyToc .tocBody','.searchResults','.myAnimCardTitle','#myAnimPreviewTitle',
-  '[data-i18n-ignore]',
+  '.lineCommentPop','[data-i18n-ignore]',
 ].join(',');
 function readLocaleStart(){
   let q = '';
@@ -1396,7 +1433,11 @@ function setLocale(locale, opts = {}){
 }
 function paintQuickStart(){
   const el = document.getElementById('quickStartEn');
-  if(el) el.hidden = I18N_LOCALE !== 'en';
+  if(el) el.hidden = I18N_LOCALE !== 'en' || !!S.quickStartHidden;
+}
+function hideQuickStart(){
+  S.quickStartHidden = true;
+  paintQuickStart();
 }
 async function initI18n(){
   I18N_LOCALE = readLocaleStart();
@@ -1445,7 +1486,7 @@ function bindLanguageToggle(){
 const EYE_SVG = '<svg class="eyeSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12c2.6-4.2 6-6.3 9.8-6.3s7.2 2.1 9.8 6.3c-2.6 4.2-6 6.3-9.8 6.3S4.8 16.2 2.2 12Z"/><circle cx="12" cy="12" r="3.15"/></svg>';
 const S = {
   catalog:null, studyList:null, studyItems:[], vars:new Map(), rows:[], studyRows:[], nextNo:1,
-  bpl:null, bplReady:false, autoAll:true, displayOnly:false,
+  bpl:null, bplReady:false, autoAll:true, displayOnly:false, quickStartHidden:false,
   modalItem:null, modalGroup:null, studyLoaded:null, tocActive:null,
   studySummary:'', studySummaryDirty:false, summaryIndex:null, summaryIndexLoading:null,
   folderSummaryIndex:null, folderSummaryIndexLoading:null,
@@ -1576,7 +1617,7 @@ function togglePanel(name){
 }
 
 /* ── 键盘快捷键：只在非输入状态生效 ───────────────────────── */
-const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyF:'display', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
+const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyF:'display', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
 function isTextEntry(el){
   if(!el) return false;
   const tag = el.tagName;
@@ -1599,7 +1640,11 @@ function handleShortcut(e){
   const action = SHORTCUT_CODES[e.code];
   e.preventDefault();
   e.stopPropagation();
-  if(action === 'keyboard'){
+  if(action === 'quickstart'){
+    if(I18N_LOCALE !== 'en') return;
+    S.quickStartHidden = !S.quickStartHidden;
+    paintQuickStart();
+  }else if(action === 'keyboard'){
     if(window.DVKB && window.DVKB.cycle) window.DVKB.cycle();
     else $('#kbCycle')?.click();
   }else if(action === 'runAll'){
@@ -8132,6 +8177,7 @@ async function boot(){
   setPanelOpen('anim', panels.anim, false);
   setPanelOpen('study', panels.study, false);
   $('#toggleSummary').addEventListener('click', () => togglePanel('summary'));
+  $('#quickStartClose')?.addEventListener('click', hideQuickStart);
   $('#toggleAnim').addEventListener('click', () => togglePanel('anim'));
   $('#summaryText').addEventListener('input', e => {
     S.studySummary = e.target.value;
