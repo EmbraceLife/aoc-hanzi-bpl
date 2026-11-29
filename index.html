@@ -191,6 +191,9 @@
   .ptool.save{border-color:#c96a42;background:#b4522a;color:#fff7ed;font-weight:600}
   .ptool.save:hover{background:#9d4522;border-color:#9d4522;color:#fff}
   .ptool.save:disabled{opacity:.45;cursor:not-allowed;background:#b4522a;border-color:#c96a42;color:#fff7ed}
+  .ptool.share{border-color:#7fa7c0;background:#eaf4fb;color:#285876;font-weight:600}
+  .ptool.share:hover{background:#dcecf7;border-color:#5e8fae;color:#1d4864}
+  .ptool.share:disabled{opacity:.45;cursor:not-allowed;background:#eaf4fb;border-color:#7fa7c0;color:#285876}
 
   .panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;
     box-shadow:0 10px 30px rgba(66,53,32,.06);overflow:hidden;
@@ -957,8 +960,8 @@
       <button type="button" class="ptool on" id="toggleData" aria-expanded="true" aria-controls="dataPanel" title="展开或收起数据面板（快捷键 D）"><span>数据</span><span class="pt-chev">▾</span></button>
       <button type="button" class="ptool" id="toggleAnim" aria-expanded="false" aria-controls="animPanel" title="展开或收起当前关卡的动画（快捷键 V）" aria-keyshortcuts="V"><span>动画</span><span class="pt-chev">▸</span></button>
       <button type="button" class="ptool on" id="toggleStudy" aria-expanded="true" aria-controls="studyPanel" title="展开或收起 Study 对话面板（快捷键 O）"><span>Study 对话</span><span class="pt-chev">▾</span></button>
-      <button type="button" class="ptool save" id="saveProblem" title="把题目、sample、input 和全部代码格保存为本地 MD（快捷键 S）" aria-keyshortcuts="S">保存题目</button>
-      <button type="button" class="ptool save" id="saveStudy" title="保存当前 Study 的代码修改到文件；按 S 会连同题目、数据和全部代码一起保存" aria-keyshortcuts="S" disabled>保存 Study</button>
+      <button type="button" class="ptool save" id="saveStudy" title="保存到当前浏览器的我的关卡草稿，不会写本地文件；按 S 保存浏览器草稿，⌘S / Ctrl+S 才写入已绑定文件夹" aria-keyshortcuts="S" disabled>保存 Study</button>
+      <button type="button" class="ptool share" id="shareTop" title="分享当前我的关卡到公开 GitHub Gist（快捷键 G）" aria-keyshortcuts="G" disabled>分享</button>
       <span class="keysWrap">
         <button type="button" class="keysBtn" id="keysBtn" aria-describedby="keysTip" aria-label="快捷键" title="快捷键">快捷键</button>
         <span class="keysTip" id="keysTip" role="tooltip">
@@ -969,8 +972,9 @@
             <span class="keysK">V</span><span>动画</span>
             <span class="keysK">O</span><span>Study</span>
             <span class="keysK">T</span><span>目录</span>
-            <span class="keysK">S</span><span>保存</span>
+            <span class="keysK">S</span><span>保存到浏览器</span>
             <span class="keysK">⌘S</span><span>写入文件夹</span>
+            <span class="keysK">G</span><span>分享到 Gist</span>
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">A</span><span>边敲边运行</span>
             <span class="keysK">R</span><span>全部重跑</span>
@@ -1035,10 +1039,10 @@
           <select id="docSelect"><option value="">还没有关卡</option></select>
         </label>
         <button type="button" class="miniBtn primary" id="docNew">＋ 新建关卡</button>
-        <button type="button" class="miniBtn" id="docSave" disabled>保存草稿</button>
+        <button type="button" class="miniBtn" id="docSave" disabled title="保存到浏览器草稿；不会写本地文件。写入本地文件夹按 ⌘S / Ctrl+S">保存草稿</button>
         <button type="button" class="miniBtn" id="docRename" disabled>重命名</button>
         <button type="button" class="miniBtn" id="docExport" disabled title="下载当前关卡到浏览器下载目录；不覆盖文件夹里的同名文件">导出 MD</button>
-        <button type="button" class="miniBtn" id="docShare" disabled title="把当前关卡、总结和动画发布到公开 GitHub Gist，并生成只读分享链接">分享</button>
+        <button type="button" class="miniBtn" id="docShare" disabled title="分享当前关卡、总结和动画到公开 GitHub Gist（快捷键 G）" aria-keyshortcuts="G">分享</button>
         <button type="button" class="miniBtn" id="docHistory" hidden disabled title="查看这个分享 Gist 的历史版本">历史</button>
         <button type="button" class="miniBtn primary" id="docCopy" hidden disabled title="把当前看到的版本复制成自己的关卡；复制后可以编辑和保存">复制成我的关卡</button>
         <button type="button" class="miniBtn" id="docDelete" disabled>删除</button>
@@ -1772,7 +1776,7 @@ function togglePanel(name){
 }
 
 /* ── 键盘快捷键：只在非输入状态生效 ───────────────────────── */
-const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyF:'display', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
+const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyF:'display', KeyG:'share', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
 function isTextEntry(el){
   if(!el) return false;
   const tag = el.tagName;
@@ -1830,6 +1834,8 @@ function handleShortcut(e){
     toggleAutoAll();
   }else if(action === 'save'){
     saveAllLocal();
+  }else if(action === 'share'){
+    openShareModal();
   }else if(action === 'toc'){
     toggleStudyToc();
   }else{
@@ -2587,6 +2593,11 @@ function renderDocList(){
   $('#docRename').disabled = !cur;
   $('#docExport').disabled = !cur;
   $('#docShare').disabled = !cur;
+  const shareTop = $('#shareTop');
+  if(shareTop) shareTop.disabled = !cur;
+  // “我的关卡”里保存 Study / 保存草稿已经覆盖题目数据；题目库模式才显示行内保存题目。
+  const problemSaveInline = $('#problemSaveInline');
+  if(problemSaveInline) problemSaveInline.hidden = !!S.currentDocId || S.demoActive;
   $('#docDelete').disabled = !cur;
   const histBtn = $('#docHistory');
   if(histBtn){
@@ -2665,7 +2676,7 @@ function saveCurrentDoc(opts = {}){
     localStorage.setItem(USER_DOC_CURRENT_KEY, doc.id);
     S.docDirty = false;
     renderDocList();
-    if(!opts.quiet) toast(`已保存草稿：${doc.title}`, false);
+    if(!opts.quiet) toast(`已保存浏览器草稿：${doc.title}`, false);
     return true;
   }catch(e){
     toast('保存草稿失败：' + (e.message || e), true);
@@ -5016,7 +5027,7 @@ async function saveProblem(opts = {}){
   }
   if(S.currentDocId){
     const ok = saveCurrentDoc({ quiet:!!opts.quiet });
-    if(ok && !opts.quiet) toast('题目已保存到我的关卡草稿', false);
+    if(ok && !opts.quiet) toast('题目已保存到浏览器草稿（未写本地文件）；写入本地按 ⌘S / Ctrl+S。', false);
     return ok;
   }
   if(!S.serverWrites){ if(!opts.quiet) toast('云端模式不写服务器题目库。', true); return false; }
@@ -5040,7 +5051,7 @@ async function saveAllLocal(){
     return;
   }
   if(S.currentDocId){
-    if(saveCurrentDoc({ quiet:false })) toast('我的关卡草稿已保存。', false);
+    if(saveCurrentDoc({ quiet:false })) toast('已保存到浏览器草稿（未写本地文件）；写入本地按 ⌘S / Ctrl+S。', false);
     return;
   }
   if(!S.serverWrites){ toast('云端模式不写服务器；请先新建或导入我的关卡。', true); return; }
@@ -6554,7 +6565,7 @@ async function saveStudy(opts = {}){
   }
   if(item.docId || S.currentDocId){
     const ok = saveCurrentDoc({ quiet:!!opts.quiet });
-    if(ok && !opts.quiet) toast('已保存到我的关卡草稿', false);
+    if(ok && !opts.quiet) toast('已保存到浏览器草稿（未写本地文件）；写入本地按 ⌘S / Ctrl+S。', false);
     return ok;
   }
   if(!S.serverWrites){ if(!opts.quiet) toast('云端模式不写服务器 Study；请先新建或导入我的关卡。', true); return false; }
@@ -9329,8 +9340,10 @@ async function boot(){
     if(e.target.closest('#studyToc') || e.target.closest('#tocToggle')) return;
     setStudyTocOpen(false);
   }, true);
-  $('#saveProblem').addEventListener('click', saveProblem);
+  const saveProblemBtn = $('#saveProblem');
+  if(saveProblemBtn) saveProblemBtn.addEventListener('click', saveProblem);
   $('#saveStudy').addEventListener('click', saveStudy);
+  $('#shareTop').addEventListener('click', openShareModal);
   $('#problemNew').addEventListener('click', () => openProblemModal('new'));
   $('#problemEdit').addEventListener('click', () => openProblemModal('edit'));
   $('#problemSaveInline').addEventListener('click', saveProblem);
