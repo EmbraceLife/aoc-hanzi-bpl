@@ -21,6 +21,8 @@
     --bpl-zh:#CF364C;
     --bpl-fn:#E8B34B;
     --mono:"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+    /* 页面左右只留一条“目录按钮”宽的呼吸缝；其余横向空间都给结果面板。 */
+    --pagePad:34px;
   }
   *{box-sizing:border-box}
   body{
@@ -28,8 +30,8 @@
     font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
   }
   a{color:var(--accent2);text-decoration:none}
-  .wrap{max-width:1480px;margin:0 auto;padding:26px 30px 80px}
-  .chrome{position:sticky;top:0;z-index:12;margin:-26px -30px 0;padding:6px 30px 6px;
+  .wrap{max-width:2200px;margin:0 auto;padding:26px var(--pagePad) 80px}
+  .chrome{position:sticky;top:0;z-index:12;margin:-26px calc(-1 * var(--pagePad)) 0;padding:6px var(--pagePad) 6px;
     background:rgba(243,239,229,.96);-webkit-backdrop-filter:blur(14px) saturate(1.08);backdrop-filter:blur(14px) saturate(1.08);
     border-bottom:1px solid rgba(216,208,191,.85);box-shadow:0 8px 22px rgba(55,45,28,.055)}
   .chrome header.top{margin:0 0 4px;padding-bottom:4px;align-items:center}
@@ -325,6 +327,10 @@
   .labhead div:last-child{color:#6f6657}
   .rows{display:flex;flex-direction:column;gap:14px}
   .labrow{display:grid;grid-template-columns:minmax(340px,.92fr) minmax(420px,1.08fr);gap:14px;align-items:start}
+  /* 宽屏：代码列不再跟着变宽，省出的横向空间全部让给结果列。 */
+  @media(min-width:1500px){
+    .labhead,.labrow{grid-template-columns:minmax(0,1fr) minmax(420px,760px)}
+  }
   .labrow.displayFolded{grid-template-columns:1fr}
   .labrow.displayFolded .resCard{display:none}
   .labrow.displayFolded .codeTrio,
@@ -433,6 +439,33 @@
   .diagVal{padding:8px 10px}
   .diagVal .statLine{margin-bottom:4px}
   .diagVal .scalar{font-size:19px;padding:2px 2px 0}
+
+  /* 结果面板整体放大：宽屏直接 2 倍，中等屏 1.5 倍，避免大字把行挤在一起。
+     --resTextScale 同时供结果行对齐逻辑读取。 */
+  .resCard{--resTextScale:1.5}
+  @media(min-width:1600px){.resCard{--resTextScale:2}}
+  .resCard .resHead{font-size:calc(11.5px * var(--resTextScale));padding:calc(10px * var(--resTextScale)) calc(13px * var(--resTextScale))}
+  .resCard .resHead strong{font-size:calc(12px * var(--resTextScale))}
+  .resCard .resBody .placeholder{font-size:calc(12.5px * var(--resTextScale));line-height:1.7}
+  .resCard .statLine{font-size:calc(11.5px * var(--resTextScale))}
+  .resCard table.result{font-size:calc(12px * var(--resTextScale))}
+  .resCard .colType{font-size:calc(10px * var(--resTextScale))}
+  .resCard .vecList{font-size:calc(12px * var(--resTextScale));line-height:1.55}
+  .resCard .vecFoot{font-size:calc(11px * var(--resTextScale))}
+  .resCard .bplRowText{font-size:calc(13px * var(--resTextScale));line-height:1.75}
+  .resCard .chartToggle,.resCard .chartNote{font-size:calc(11px * var(--resTextScale))}
+  .resCard .scalar{font-size:calc(28px * var(--resTextScale))}
+  .resCard .diagVal .scalar{font-size:calc(19px * var(--resTextScale))}
+  .resCard .plain{font-size:calc(12.5px * var(--resTextScale));line-height:1.65}
+  .resCard .lineItem{grid-template-columns:calc(22px * var(--resTextScale)) minmax(0,1fr);gap:calc(8px * var(--resTextScale))}
+  .resCard .lineNo{font-size:calc(10.5px * var(--resTextScale));line-height:1.8}
+  .resCard .lineItem pre{font-size:calc(12.5px * var(--resTextScale));line-height:1.65}
+  .resCard .errBox{font-size:calc(12px * var(--resTextScale));line-height:1.6}
+  .resCard .diagHead{font-size:calc(10.5px * var(--resTextScale))}
+  .resCard .diagItem.def .diagCode{font-size:calc(11px * var(--resTextScale));line-height:1.5}
+  .resCard .diagNoOut{font-size:calc(10px * var(--resTextScale))}
+  .resCard .diagWrap.lineAligned .diagItem.def .diagCode{font-size:calc(10px * var(--resTextScale));line-height:1.45}
+  .resCard summary.diagHead .diagCode{font-size:calc(11px * var(--resTextScale));line-height:1.5}
 
   .codeCard{border-radius:14px;background:var(--code);color:var(--codeink);overflow:hidden;
     box-shadow:0 8px 24px rgba(42,39,33,.18);border:1px solid #211e19}
@@ -769,7 +802,8 @@
     .studyToc.open + .tocToggle{left:min(86vw,330px)}
   }
   @media(max-width:980px){
-    .wrap{padding:18px 16px 60px}
+    :root{--pagePad:16px}
+    .wrap{padding:18px var(--pagePad) 60px}
     .panelDock{position:relative;top:auto;max-height:none;overflow:visible}
     .labhead,.labrow,.addRow{grid-template-columns:1fr}
     .labhead div:last-child{display:none}
@@ -778,7 +812,7 @@
     .codeCard{align-self:start}
     .resBody{min-height:64px;max-height:none;overflow:visible}
     header.top{align-items:flex-start;flex-direction:column;gap:10px}
-    .chrome{margin:-18px -16px 0;padding:5px 16px}
+    .chrome{margin:-18px calc(-1 * var(--pagePad)) 0;padding:5px var(--pagePad)}
     .chrome header.top{flex-direction:row;align-items:center;gap:8px;padding-bottom:4px}
     .chrome h1{font-size:17px}
     .headRight{gap:5px;margin-left:auto}
@@ -806,8 +840,9 @@
   }
   /* 窄屏兜底：360px 不把整页撑宽；宽屏布局不动。 */
   @media (max-width:760px){
-    .wrap{padding:16px 12px 60px}
-    .chrome{margin:-16px -12px 0;padding:6px 12px}
+    :root{--pagePad:12px}
+    .wrap{padding:16px var(--pagePad) 60px}
+    .chrome{margin:-16px calc(-1 * var(--pagePad)) 0;padding:6px var(--pagePad)}
     header.top{flex-wrap:wrap;align-items:flex-start}
     h1{white-space:normal;font-size:19px}
     .headRight{justify-content:flex-start}
@@ -6570,7 +6605,7 @@ function wireHoverDetails(d){
 function resultActiveTa(rec){
   return rec && rec.tas ? rec.tas[rec.lang] : null;
 }
-function resetResultLineLayout(rec){
+function resetResultLineLayout(rec, keepScroll){
   if(!rec || !rec.resBody) return;
   const wrap = rec.resBody.querySelector('.diagWrap');
   if(wrap){
@@ -6587,7 +6622,7 @@ function resetResultLineLayout(rec){
       it.style.top = '';
     });
   }
-  rec.resBody.scrollTop = 0;
+  if(!keepScroll) rec.resBody.scrollTop = 0;
 }
 function syncResultCardHeight(rec){
   if(!rec || !rec.resCard) return;
@@ -6623,6 +6658,12 @@ function layoutResultLines(rec){
   const cs = getComputedStyle(ta);
   const bs = getComputedStyle(rec.resBody);
   const lineH = parseFloat(cs.lineHeight) || 31.5;
+  // 结果字号放大后，一条结果可能比一行代码更高；这时硬钉在代码行上会互相压住，
+  // 直接退回自然流，保住可读性。字号正常时仍然逐行对齐。
+  if(items.some(it => it.offsetHeight > lineH + 1)){
+    resetResultLineLayout(rec, true);
+    return;
+  }
   const taPadTop = parseFloat(cs.paddingTop) || 0;
   const bodyPadTop = parseFloat(bs.paddingTop) || 0;
   const bodyPadBottom = parseFloat(bs.paddingBottom) || 0;
