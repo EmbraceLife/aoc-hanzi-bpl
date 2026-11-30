@@ -1599,7 +1599,7 @@ function tr(text){
   return out;
 }
 function applyI18nAttrs(el){
-  if(el && el.closest && el.closest('code,pre,.resBody,.codePane')) return;
+  if(el && el.closest && el.closest('code,pre,.resBody,.codePane,.stepHost,.stepPanel')) return;
   ['title','placeholder','aria-label','aria-description'].forEach(name => {
     if(!el || !el.getAttribute) return;
     if(!el.__aocI18nZhAttrs) el.__aocI18nZhAttrs = {};
@@ -1617,6 +1617,8 @@ function applyI18nAttrs(el){
   });
 }
 function translateTextNode(node){
+  const pe = node.parentElement;
+  if(pe && pe.closest && pe.closest('.stepHost,.stepPanel')) return;
   const raw = String(node.nodeValue || '');
   const core = raw.trim();
   if(I18N_LOCALE === 'zh'){
