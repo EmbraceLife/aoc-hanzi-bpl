@@ -243,16 +243,9 @@ window.AOC_STEP = (() => {
   async function planSteps(symCode, seedItems, names) {
     const B = BPL();
     if (!B) return null;
-    const plan = B.planProgram(symCode, Array.from(names || []));
-    if (plan.error) return null;
-    const nodes = plan.nodes || [];
-    if (!nodes.length) return null;
-    const cps = Array.from(symCode);
-    const calls = B.planCalls(plan);
     const mod = await cfg.getModule();
     if (!mod) return null;
     const prefix = cfg.prefix || '';
-
     const clean = new mod.Session(), draft = new mod.Session();
     const replay = sess => {
       for (const s of seedItems || []) {
@@ -262,6 +255,21 @@ window.AOC_STEP = (() => {
       }
     };
     replay(clean); replay(draft);
+    const cps = Array.from(symCode);
+    const encoded = Bi() && Bi().planCode ? Bi().planCode(symCode, Array.from(names || [])) : { code:symCode, names:Array.from(names || []) };
+    const plan = B.planProgram(encoded.code, encoded.names);
+    if (plan.error) {
+      // 解析器只覆盖常见调用；遇到 ⎕、控制结构等先退回“整行一步”，
+      // 至少显示整行代码和这一行算出的值，不把结果卡变成“暂不可用”。
+      replay(draft);
+      let value, err;
+      try { value = draft.eval(prefix + symCode); }
+      catch (e) { err = String(e && e.message || e); }
+      return { groups:[{ span:[0, cps.length], text:symCode, steps:[], value, err, rest:0, fallback:true }], verified:true, total:1 };
+    }
+    const nodes = plan.nodes || [];
+    if (!nodes.length) return null;
+    const calls = B.planCalls(plan);
 
     const bare = s => s.replace(/[ \t\n]/g, '');
     const groups = [];
@@ -402,7 +410,7 @@ window.AOC_STEP = (() => {
           const row = h('li', { class: 'stepRow' }, cv, h('div', { class: 'stepRight' },
             h('div', { class: 'stepSrc', html: codeCells(hzText, sameLen ? [0, Array.from(hzText).length] : null) }),
             h('div', { class: 'stepSym', html: codeCells(symText, [0, Array.from(symText).length]) }),
-            h('div', { class: 'stepGl' }, '这一句没有函数调用，直接算出一个值'), meta));
+            h('div', { class: 'stepGl' }, g.fallback ? '这一句暂时拆不开，先显示整行算出的值' : '这一句没有函数调用，直接算出一个值'), meta));
           row.querySelectorAll('.stepSrc, .stepSym').forEach(el => { el.dataset.len = String(Array.from(el.textContent).length); });
           list.append(row);
         }

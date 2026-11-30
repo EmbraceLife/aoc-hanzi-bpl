@@ -54,13 +54,52 @@ window.AOC_BILINGUAL = (() => {
       if (!rec) { out += glyph; i += used - 1; continue; }
       const dy = leftIsValue(chars, i);
       const nm = (dy && (rec.d || rec.m)) || rec.m || rec.d;
-      out += (nm && nm.z) || g;
+      out += (nm && nm.z) || glyph;
       i += used - 1;
     }
     return out;
   }
 
   const ALIAS = { '−': '-', '⍳': 'ι', '⍴': 'ρ', '⍺': 'α', '⍵': 'ω', '⍟': '⊛', '⋄': '◇' };
+
+  /* BPL_LITE 的解释器只认 ASCII 名字；AoC 的汉字变量（步长、每步距离…）
+     先换成等长 ASCII 占位名，span 才不会错位。 */
+  function planCode(text, names) {
+    const src = String(text || '');
+    const map = new Map(), used = new Set();
+    for (const m of src.matchAll(/[A-Za-z][A-Za-z0-9]*/g)) used.add(m[0]);
+    const ALPHA = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const encode = run => {
+      if (map.has(run)) return map.get(run);
+      const n = Array.from(run).length;
+      let idx = 0, cand = '';
+      do {
+        let x = idx, a = '';
+        for (let i = 0; i < n; i++) { a = ALPHA[x % 52] + a; x = Math.floor(x / 52); }
+        cand = a.padStart(n, 'a');
+        idx++;
+      } while (used.has(cand));
+      used.add(cand); map.set(run, cand);
+      return cand;
+    };
+    let out = '', q = null;
+    const chars = Array.from(src);
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      if (q) { out += ch; if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") { q = ch; out += ch; continue; }
+      if (/\p{Script=Han}/u.test(ch)) {
+        let j = i, run = '';
+        while (j < chars.length && /\p{Script=Han}/u.test(chars[j])) { run += chars[j]; j++; }
+        out += encode(run); i = j - 1; continue;
+      }
+      out += ch;
+    }
+    return { code: out, names: (names || []).map(n => {
+      const t = String(n || '');
+      return /^[A-Za-z][A-Za-z0-9]*$/.test(t) ? t : encode(t);
+    }) };
+  }
   function nameOf(glyph, dyadic) {
     const g = ALIAS[glyph] || glyph;
     const rec = HZB[g];
@@ -69,5 +108,5 @@ window.AOC_BILINGUAL = (() => {
     return (nm && nm.z) || glyph;
   }
 
-  return { toBpl, toHanzi, nameOf };
+  return { toBpl, toHanzi, nameOf, planCode };
 })();
