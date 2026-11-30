@@ -2234,7 +2234,7 @@ const AOC_DATA_INLINE_LIMIT = 500_000;
 // Phase 8：用公开 GitHub Gist 做只读分享。GitHub REST API 的单文件 inline content 上限是 1MB。
 const SHARE_GIST_API = 'https://api.github.com/gists';
 const SHARE_GITEE_API = 'https://gitee.com/api/v5';
-const SHARE_PAGE_BASE = 'https://embracelife.github.io/aoc-hanzi-bpl/';
+
 const SHARE_TOKEN_KEY = 'aoc:v1:gistToken';
 const SHARE_TOKEN_KEYS = { github:'aoc:v1:gistToken', gitee:'aoc:v1:giteeToken' };
 const SHARE_PROVIDER_KEY = 'aoc:v1:shareProvider';
@@ -4069,11 +4069,21 @@ async function restoreCurrentUserDoc(){
    2. 生成 ?share=<gist-id> 的只读链接；
    3. 打开链接时从 Gist 读回三样东西，挂到 demo 模式里。
    不经过任何后端；Token 只进 sessionStorage，只发给 api.github.com。 */
+function sharePageBase(){
+  const href = String(location.href || '').split(/[?#]/)[0];
+  if(!/^https?:/i.test(href)){
+    return href.replace(/[^/]*$/, '');
+  }
+  let dir = String(location.pathname || '/');
+  if(/\/[^/]*\.[^/]*$/.test(dir)) dir = dir.replace(/[^/]*$/, '');
+  if(!dir.endsWith('/')) dir += '/';
+  return location.origin + dir;
+}
 function sharePageUrl(gistId, rev, provider){
   const id = encodeURIComponent(String(gistId || ''));
   const sha = String(rev || '').trim();
   const p = provider || 'github';
-  return SHARE_PAGE_BASE + '?share=' + id + (p !== 'github' ? '&provider=' + encodeURIComponent(p) : '') + (sha ? '&rev=' + encodeURIComponent(sha) : '');
+  return sharePageBase() + '?share=' + id + (p !== 'github' ? '&provider=' + encodeURIComponent(p) : '') + (sha ? '&rev=' + encodeURIComponent(sha) : '');
 }
 function shareProviderFromQuery(){
   try{
@@ -4131,7 +4141,10 @@ function shareLibraryRead(){
       list = Array.isArray(arr) ? arr.filter(x => x && x.id) : [];
     }
   }catch(e){ list = null; }
-  if(hadLibrary && Array.isArray(list)) return list;
+  if(hadLibrary && Array.isArray(list)){
+    for(const x of list) x.url = sharePageUrl(x.id, '', x.provider || 'github');
+    return list;
+  }
   // 旧版每篇关卡只记一个 gist；第一次打开分享库时迁移成数组。
   const idx = shareIndexRead();
   const migrated = Object.keys(idx).map(docId => {
@@ -4151,6 +4164,7 @@ function shareLibraryRead(){
       provider:e.provider === 'gitee' ? 'gitee' : 'github',
     };
   }).filter(x => x.id);
+  for(const x of migrated) x.url = sharePageUrl(x.id, '', x.provider || 'github');
   if(migrated.length) shareLibraryWrite(migrated);
   return migrated;
 }
@@ -4183,7 +4197,7 @@ function shareLibraryExportPayload(){
       created: String(x.created || ''),
       updated: String(x.updated || ''),
       files: Array.isArray(x.files) ? x.files.map(String) : [],
-      url: String(x.url || ''),
+      url: sharePageUrl(x.id, '', x.provider || 'github'),
       gistUrl: String(x.gistUrl || ''),
       provider: String(x.provider || 'github'),
     })),
@@ -4507,7 +4521,7 @@ function openShareModal(opts){
   const create = $('#shareCreate');
   if(existing){
     SHARE_GIST_ID = existing.id;
-    if(input) input.value = existing.url || sharePageUrl(existing.id, '', provider);
+    if(input) input.value = sharePageUrl(existing.id, '', provider);
     if(result) result.hidden = false;
     showShareGistLink(existing.id, existing.gistUrl);
     if(create){ create.disabled = false; create.textContent = '更新这个分享'; }
@@ -4629,7 +4643,7 @@ async function createShareGitee(mode){
     }
     const entry = shareRememberEntry(S.currentDocId, { id:repo, html_url:htmlUrl }, fileNames, { title:doc.title, provider:'gitee' });
     SHARE_GIST_ID = repo;
-    const url = entry ? entry.url : sharePageUrl(repo, '', 'gitee');
+    const url = sharePageUrl(repo, '', 'gitee');
     const input = $('#shareUrl');
     if(input) input.value = url;
     const result = $('#shareResult');
@@ -4866,7 +4880,7 @@ async function createShareGist(mode){
     SHARE_GIST_ID = String(data.id);
     shareRememberToken(token, 'github');
     const entry = shareRememberEntry(S.currentDocId, data, fileNames, { title: doc.title, provider:'github' });
-    const url = entry ? entry.url : sharePageUrl(SHARE_GIST_ID);
+    const url = sharePageUrl(SHARE_GIST_ID);
     const input = $('#shareUrl');
     if(input) input.value = url;
     const result = $('#shareResult');
@@ -5017,13 +5031,13 @@ function closeShareLibrary(){
 function shareLibraryOpenSelected(){
   const entry = shareLibrarySelectedEntry();
   if(!entry) return;
-  const url = entry.url || sharePageUrl(entry.id, '', entry.provider || 'github');
+  const url = sharePageUrl(entry.id, '', entry.provider || 'github');
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 function shareLibraryCopySelected(){
   const entry = shareLibrarySelectedEntry();
   if(!entry) return;
-  const url = entry.url || sharePageUrl(entry.id, '', entry.provider || 'github');
+  const url = sharePageUrl(entry.id, '', entry.provider || 'github');
   shareCopyText(url, `已复制「${entry.name || '分享'}」的链接。`);
 }
 function shareLibraryStartRename(){

@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 23 条">独立站日志 <b>23</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 24 条">独立站日志 <b>24</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,19 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-30">2026-11-30</time><span>分享链接跟着当前站点走：阿里云开阿里云，GitHub Pages 开 GitHub Pages</span></h2>
+    <p>分享页原来把底座写死在 <code>https://embracelife.github.io/aoc-hanzi-bpl/</code>。结果从阿里云站点打开分享库、点进某个分享时，浏览器还是被送回 GitHub Pages；国内访问慢的时候，链接几乎等于打不开。现在分享链接不再写死域名，而是按“当前打开的是哪个站”现场生成。</p>
+    <ul>
+      <li>删掉常量 <code>SHARE_PAGE_BASE</code>，改成 <code>sharePageBase()</code>：取当前页面的 <code>location.origin</code> 加所在目录。支持根路径 <code>/</code>、子目录 <code>/aoc/</code>、以及带 <code>index.html</code> 的地址；GitHub Pages 仍会生成 <code>https://embracelife.github.io/aoc-hanzi-bpl/?share=...</code>。</li>
+      <li><code>sharePageUrl()</code> 全部基于当前站点生成；分享结果框、分享库“打开 / 复制”、版本历史切换、分享库导出里的 <code>url</code> 都不再读旧的硬编码地址。</li>
+      <li><code>shareLibraryRead()</code> 每次读取都会把 <code>entry.url</code> 归一到当前站点的 <code>?share=...</code>。所以从 GitHub Pages 导出的分享库，上传到阿里云后，点进去打开的是阿里云页面，不会再跳 GitHub Pages；Gist / Gitee 的存储 id 和 <code>provider</code> 不变。</li>
+      <li>分工不变：页面壳、脚本、分享阅读器由当前站点提供；关卡正文、总结、动画仍从 GitHub Gist 或 Gitee 公开仓库读取。阿里云站点只换“从哪里打开”，不复制内容。</li>
+      <li>验收：根路径 <code>http://127.0.0.1:8792/</code> 生成 <code>http://127.0.0.1:8792/?share=...</code>；子路径 <code>/aoc/</code> 生成 <code>http://127.0.0.1:8794/aoc/?share=...</code>；分享库中预置一条 GitHub Pages 旧链接，打开和复制都变成当前站点；<code>/aoc/?share=...</code> 能载入 8/8 个代码格，顶部“版本历史 / 切换”可见，页面无脚本报错。</li>
+      <li>发布：GitHub Pages 已更新，云端包已重打；分享链接仍由打开它的站点现场生成。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-11-30">2026-11-30</time><span>分享库能备份，分享线路分成 GitHub Gist 与 Gitee 公开仓</span></h2>
