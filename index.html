@@ -754,6 +754,18 @@
   .shareField input{width:100%;border:1px solid var(--line);border-radius:8px;background:#fffdf8;color:var(--ink);font:12px var(--mono);padding:8px 9px;outline:none;box-sizing:border-box}
   .shareField input:focus{border-color:var(--accent)}
   .shareTokenHint{font-size:11.5px;line-height:1.6;color:var(--muted);margin:-2px 0 10px}
+  .shareTokenGuide{margin:0 0 11px;padding:10px 12px;border:1px solid #ead8c7;border-radius:12px;background:#fdf8f2}
+  .shareTokenGuide summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#7a431f;line-height:1.5}
+  .shareTokenGuide summary:hover{color:#a24f23}
+  .shareTokenGuide ol{margin:8px 0 0;padding-left:20px;font-size:12px;line-height:1.65;color:#5c4b3e}
+  .shareTokenGuide li{margin:3px 0}
+  .shareTokenGuide p{margin:8px 0 0;font-size:12px;line-height:1.6;color:#5c4b3e}
+  .shareTokenGuide a{color:#9a4a1d;text-decoration:underline;text-underline-offset:2px}
+  .shareTokenActions{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+  .shareTokenCta{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border:1px solid #d9b28d;border-radius:9px;background:#f7e8d9;color:#7a431f!important;font-size:12px;font-weight:700;text-decoration:none!important}
+  .shareTokenCta:hover{background:#f1dcc8;border-color:#c98d5e}
+  .shareTokenManage{font-size:11.5px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+  .shareTokenGuide code{font:inherit;padding:1px 4px;border-radius:4px;background:#f1e4d6;color:#6d3a19}
   .shareStatus{min-height:20px;border-top:1px dashed var(--line);padding-top:10px;font-size:11.5px;line-height:1.6;color:var(--muted);word-break:break-all}
   .shareStatus.bad{color:#a84422}
   .shareResult{margin-top:12px;border:1px solid #d9cdb6;border-radius:11px;background:#fbf7ed;padding:11px 12px}
@@ -1284,6 +1296,21 @@
       <label class="shareField">GitHub Token（只需要 gist 权限）
         <input id="shareToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_… 或 github_pat_…">
       </label>
+      <div class="shareTokenActions">
+        <a class="shareTokenCta" href="https://github.com/settings/tokens/new?scopes=gist&amp;description=AoC%20Experiment%20Share" target="_blank" rel="noopener">去 GitHub 创建 Token ↗</a>
+        <a class="shareTokenManage" href="https://github.com/settings/tokens" target="_blank" rel="noopener">管理已有 Token</a>
+      </div>
+      <div class="shareTokenGuide">
+        <details>
+          <summary>第一次弄？3 步拿到 Token</summary>
+          <ol>
+            <li>点上面的“去 GitHub 创建 Token”，登录后确认 Note 是 <code>AoC Experiment Share</code>。</li>
+            <li>Expiration 选 7 天或 30 天；Scopes 只勾 <code>gist</code>，其他都不用勾。</li>
+            <li>点 <code>Generate token</code>，复制 <code>ghp_...</code>（只显示一次），粘贴到上方输入框。</li>
+          </ol>
+          <p>已经有 fine-grained token 也行：在 Account permissions 里把 <b>Gists</b> 设为 <b>Read and write</b>。Classic token + <code>gist</code> scope 最省事。官方说明：<a href="https://docs.github.com/zh/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens" target="_blank" rel="noopener">GitHub Docs · Personal access tokens</a>。</p>
+        </details>
+      </div>
       <div class="shareTokenHint">Token 只在当前标签页的 sessionStorage 里记住，不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。</div>
       <div class="shareStatus" id="shareStatus">还没有创建分享。</div>
       <div class="shareResult" id="shareResult" hidden>
