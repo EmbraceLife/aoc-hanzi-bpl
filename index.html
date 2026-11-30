@@ -755,8 +755,9 @@
   .shareLead{font-size:12.5px;line-height:1.7;color:#6b6356;margin:0 0 12px}
   .shareLead b{color:var(--ink)}
   .shareField{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--muted);margin-bottom:10px}
-  .shareField input{width:100%;border:1px solid var(--line);border-radius:8px;background:#fffdf8;color:var(--ink);font:12px var(--mono);padding:8px 9px;outline:none;box-sizing:border-box}
-  .shareField input:focus{border-color:var(--accent)}
+  .shareField input,.shareField select{width:100%;border:1px solid var(--line);border-radius:8px;background:#fffdf8;color:var(--ink);font:12px var(--mono);padding:8px 9px;outline:none;box-sizing:border-box}
+  .shareField input:focus,.shareField select:focus{border-color:var(--accent)}
+  .shareProviderNote{font-size:11px;line-height:1.55;color:#8a7e6b;margin:-3px 0 10px;padding:8px 10px;border-left:3px solid #d9b28d;background:#fbf7ed;border-radius:0 8px 8px 0}
   .shareTokenHint{font-size:11.5px;line-height:1.6;color:var(--muted);margin:-2px 0 10px}
   .shareTokenGuide{margin:0 0 11px;padding:10px 12px;border:1px solid #ead8c7;border-radius:12px;background:#fdf8f2}
   .shareTokenGuide summary{cursor:pointer;font-size:12.5px;font-weight:700;color:#7a431f;line-height:1.5}
@@ -795,6 +796,9 @@
   .shareLibSearch{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;background:#fffdf8;color:var(--ink);font:12px inherit;padding:8px 10px;outline:none}
   .shareLibSearch:focus{border-color:var(--accent)}
   .shareLibCount{font:10.5px/1.4 var(--mono);color:#8c8271;white-space:nowrap}
+  .shareLibBackup{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+  .shareLibBackup .miniBtn{padding:5px 9px;font-size:11px;white-space:nowrap}
+  .shareLibBackupHint{font-size:10.5px;line-height:1.45;color:var(--muted)}
   .shareLibList{display:flex;flex-direction:column;gap:7px;max-height:min(52vh,430px);overflow:auto;padding:1px}
   .shareLibItem{width:100%;text-align:left;border:1px solid #ddd2bf;border-radius:10px;background:#fffdf8;padding:10px 11px;cursor:pointer;font:12px inherit;color:var(--ink);box-sizing:border-box}
   .shareLibItem:hover{border-color:#b9a98b;background:#fff9ec}
@@ -995,8 +999,8 @@
       <button type="button" class="ptool" id="toggleAnim" aria-expanded="false" aria-controls="animPanel" title="展开或收起当前关卡的动画（快捷键 V）" aria-keyshortcuts="V"><span>动画</span><span class="pt-chev">▸</span></button>
       <button type="button" class="ptool on" id="toggleStudy" aria-expanded="true" aria-controls="studyPanel" title="展开或收起 Study 对话面板（快捷键 O）"><span>Study 对话</span><span class="pt-chev">▾</span></button>
       <button type="button" class="ptool save" id="saveStudy" title="保存到当前浏览器的我的关卡草稿，不会写本地文件；按 S 保存浏览器草稿，⌘S / Ctrl+S 才写入已绑定文件夹" aria-keyshortcuts="S" disabled>保存 Study</button>
-      <button type="button" class="ptool share" id="shareTop" title="分享当前我的关卡到公开 GitHub Gist（快捷键 G）" aria-keyshortcuts="G" disabled>分享</button>
-      <button type="button" class="ptool library" id="shareLibraryTop" title="查看分享库：所有分享过的 Gist、复制链接、改名">分享库<span class="shareLibBadge" id="shareLibraryBadge" hidden></span></button>
+      <button type="button" class="ptool share" id="shareTop" title="分享当前我的关卡到公开 Gist 或 Gitee 仓库（快捷键 G）" aria-keyshortcuts="G" disabled>分享</button>
+      <button type="button" class="ptool library" id="shareLibraryTop" title="查看分享库：所有分享过的 Gist / Gitee 仓库、复制链接、改名">分享库<span class="shareLibBadge" id="shareLibraryBadge" hidden></span></button>
       <span class="keysWrap">
         <button type="button" class="keysBtn" id="keysBtn" aria-describedby="keysTip" aria-label="快捷键" title="快捷键">快捷键</button>
         <span class="keysTip" id="keysTip" role="tooltip">
@@ -1315,17 +1319,24 @@
       <button type="button" id="shareClose" aria-label="关闭">×</button>
     </div>
     <div class="modalBody">
-      <p class="shareLead">把当前关卡的三样东西一起发布到一个<b>公开 GitHub Gist</b>：<b>.aoc.md</b> 关卡正文、<b>.summary.md</b> 总结、以及挂在这篇关卡上的 <b>.aoc-anim.html</b> 动画。别人打开分享链接时，页面会从 Gist 读回这三样东西，在自己的浏览器里运行；代码可以临时改着玩，但不会保存到你的版本里。</p>
-      <label class="shareField">GitHub Token（只需要 gist 权限）
+      <p class="shareLead">把当前关卡的三样东西一起发布到一个<b>公开分享空间</b>：<b>.aoc.md</b> 关卡正文、<b>.summary.md</b> 总结、以及挂在这篇关卡上的 <b>.aoc-anim.html</b> 动画。别人打开分享链接时，页面会读回这三样东西，在自己的浏览器里运行；代码可以临时改着玩，但不会保存到你的版本里。</p>
+      <label class="shareField">分享到
+        <select id="shareProvider">
+          <option value="github">国际 Gist（GitHub）</option>
+          <option value="gitee">国内 Gitee 公开代码仓</option>
+        </select>
+      </label>
+      <div class="shareProviderNote" id="shareProviderNote">GitHub Gist：国外访问最稳；需要 GitHub 账号和 <b>gist</b> 权限的 Token。</div>
+      <label class="shareField"><span id="shareTokenLabel">GitHub Token（只需要 gist 权限）</span>
         <input id="shareToken" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_… 或 github_pat_…">
       </label>
       <div class="shareTokenActions">
-        <a class="shareTokenCta" href="https://github.com/settings/tokens/new?scopes=gist&amp;description=AoC%20Experiment%20Share" target="_blank" rel="noopener">去 GitHub 创建 Token ↗</a>
-        <a class="shareTokenManage" href="https://github.com/settings/tokens" target="_blank" rel="noopener">管理已有 Token</a>
+        <a class="shareTokenCta" id="shareTokenCreate" href="https://github.com/settings/tokens/new?scopes=gist&amp;description=AoC%20Experiment%20Share" target="_blank" rel="noopener">去 GitHub 创建 Token ↗</a>
+        <a class="shareTokenManage" id="shareTokenManage" href="https://github.com/settings/tokens" target="_blank" rel="noopener">管理已有 Token</a>
       </div>
-      <div class="shareTokenGuide">
+      <div class="shareTokenGuide" id="githubTokenGuide">
         <details>
-          <summary>第一次弄？3 步拿到 Token</summary>
+          <summary>第一次弄？3 步拿到 GitHub Token</summary>
           <ol>
             <li>点上面的“去 GitHub 创建 Token”，登录后确认 Note 是 <code>AoC Experiment Share</code>。</li>
             <li>Expiration 选 7 天或 30 天；Scopes 只勾 <code>gist</code>，其他都不用勾。</li>
@@ -1334,7 +1345,18 @@
           <p>已经有 fine-grained token 也行：在 Account permissions 里把 <b>Gists</b> 设为 <b>Read and write</b>。Classic token + <code>gist</code> scope 最省事。官方说明：<a href="https://docs.github.com/zh/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens" target="_blank" rel="noopener">GitHub Docs · Personal access tokens</a>。</p>
         </details>
       </div>
-      <div class="shareTokenHint">Token 只在当前标签页的 sessionStorage 里记住，不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。</div>
+      <div class="shareTokenGuide" id="giteeTokenGuide" hidden>
+        <details>
+          <summary>第一次弄？3 步拿到 Gitee 令牌</summary>
+          <ol>
+            <li>点上面的“去 Gitee 创建令牌”，登录后把描述写成 <code>AoC Experiment Share</code>。</li>
+            <li>过期时间选 7 天或 30 天；权限至少勾 <code>projects</code>（创建仓库、读写文件都要它）。</li>
+            <li>提交后复制令牌（只显示一次），粘贴到上方输入框。</li>
+          </ol>
+          <p>Gitee 的令牌入口在“个人设置 → 安全设置 → 私人令牌”。官方帮助：<a href="https://help.gitee.com/repository/base/%E6%96%B0%E5%BB%BA%E4%BB%93%E5%BA%93/" target="_blank" rel="noopener">Gitee 帮助 · 新建仓库</a>；API 文档：<a href="https://gitee.com/api/v5/doc_json" target="_blank" rel="noopener">Gitee OpenAPI</a>。</p>
+        </details>
+      </div>
+      <div class="shareTokenHint" id="shareTokenHint">Token 只在当前标签页的 sessionStorage 里记住，不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。</div>
       <div class="shareStatus" id="shareStatus">还没有创建分享。</div>
       <div class="shareResult" id="shareResult" hidden>
         <label class="shareField">分享链接
@@ -1344,7 +1366,7 @@
           </div>
         </label>
         <div class="shareGistLink" id="shareGistLink"></div>
-        <div class="shareFootNote">同一个关卡再次分享时，默认更新同一个 Gist，<b>链接不变</b>，旧版本会留在 Gist 的 revision 历史里。想另起一份快照，可以点“新建一个分享链接”。</div>
+        <div class="shareFootNote" id="shareFootNote">同一个关卡再次分享时，默认更新同一个 Gist，<b>链接不变</b>，旧版本会留在 Gist 的 revision 历史里。想另起一份快照，可以点“新建一个分享链接”。</div>
       </div>
     </div>
     <div class="modalFoot">
@@ -1379,10 +1401,16 @@
       <button type="button" id="shareLibraryClose" aria-label="关闭">×</button>
     </div>
     <div class="modalBody">
-      <p class="shareLead">这里收录你在当前浏览器分享过的所有公开 Gist。名字默认按“关卡标题 · 分享时间”自动生成，也可以改成你记得住的名字；复制链接后可以直接发给别人。</p>
+      <p class="shareLead">这里收录你在当前浏览器分享过的所有公开实验：国际 Gist 和国内 Gitee 仓库都会列在一起。名字默认按“关卡标题 · 分享时间”自动生成，也可以改成你记得住的名字；复制链接后可以直接发给别人。</p>
       <div class="shareLibTools">
-        <input id="shareLibSearch" class="shareLibSearch" type="search" autocomplete="off" spellcheck="false" placeholder="搜索名字、关卡标题或 Gist id…">
+        <input id="shareLibSearch" class="shareLibSearch" type="search" autocomplete="off" spellcheck="false" placeholder="搜索名字、关卡标题或分享 id…">
         <span class="shareLibCount" id="shareLibCount"></span>
+      </div>
+      <div class="shareLibBackup">
+        <button type="button" class="miniBtn" id="shareLibDownload" title="把分享库导出为 JSON 文件，换浏览器时可以再导入">下载分享库</button>
+        <button type="button" class="miniBtn" id="shareLibUpload" title="从之前导出的 JSON 文件恢复或合并分享库">上传分享库</button>
+        <input type="file" id="shareLibFile" accept=".json,application/json" hidden>
+        <span class="shareLibBackupHint">备份文件只含分享记录，不含 Token、关卡正文或动画。</span>
       </div>
       <div class="shareLibList" id="shareLibList"></div>
       <div class="shareLibRenameRow" id="shareLibRenameRow" hidden>
@@ -1391,7 +1419,7 @@
         <button type="button" class="miniBtn" id="shareLibNameCancel">取消</button>
       </div>
       <div class="shareStatus" id="shareLibStatus"></div>
-      <div class="shareLibFootHint">分享库只存在当前浏览器；换浏览器或清空站点数据后，这里不会自动出现旧记录。Gist 本身还在 GitHub 上，链接仍可打开。</div>
+      <div class="shareLibFootHint">分享库只存在当前浏览器；换浏览器或清空站点数据后，这里不会自动出现旧记录。可以用上面的“下载 / 上传”保存和恢复这份记录；Gist 或 Gitee 仓库本身还在网上，链接仍可打开。</div>
     </div>
     <div class="modalFoot">
       <button type="button" class="cancel" id="shareLibOpen" disabled>打开分享</button>
@@ -2192,8 +2220,11 @@ const USER_DOC_CLOUD_TIP = 20 * 1024 * 1024;
 const AOC_DATA_INLINE_LIMIT = 500_000;
 // Phase 8：用公开 GitHub Gist 做只读分享。GitHub REST API 的单文件 inline content 上限是 1MB。
 const SHARE_GIST_API = 'https://api.github.com/gists';
+const SHARE_GITEE_API = 'https://gitee.com/api/v5';
 const SHARE_PAGE_BASE = 'https://embracelife.github.io/aoc-hanzi-bpl/';
 const SHARE_TOKEN_KEY = 'aoc:v1:gistToken';
+const SHARE_TOKEN_KEYS = { github:'aoc:v1:gistToken', gitee:'aoc:v1:giteeToken' };
+const SHARE_PROVIDER_KEY = 'aoc:v1:shareProvider';
 const SHARE_INDEX_KEY = 'aoc:v1:shareIndex';
 const SHARE_LIBRARY_KEY = 'aoc:v1:shareLibrary';
 const SHARE_FILE_LIMIT = 1_000_000;
@@ -4016,10 +4047,28 @@ async function restoreCurrentUserDoc(){
    2. 生成 ?share=<gist-id> 的只读链接；
    3. 打开链接时从 Gist 读回三样东西，挂到 demo 模式里。
    不经过任何后端；Token 只进 sessionStorage，只发给 api.github.com。 */
-function sharePageUrl(gistId, rev){
+function sharePageUrl(gistId, rev, provider){
   const id = encodeURIComponent(String(gistId || ''));
   const sha = String(rev || '').trim();
-  return SHARE_PAGE_BASE + '?share=' + id + (sha ? '&rev=' + encodeURIComponent(sha) : '');
+  const p = provider || 'github';
+  return SHARE_PAGE_BASE + '?share=' + id + (p !== 'github' ? '&provider=' + encodeURIComponent(p) : '') + (sha ? '&rev=' + encodeURIComponent(sha) : '');
+}
+function shareProviderFromQuery(){
+  try{
+    const p = String(new URLSearchParams(location.search).get('provider') || '').trim().toLowerCase();
+    return (p === 'gitee' || p === 'github') ? p : 'github';
+  }catch(e){ return 'github'; }
+}
+function activeShareProvider(){
+  const el = $('#shareProvider');
+  const p = String((el && el.value) || '').trim().toLowerCase();
+  return (p === 'gitee' || p === 'github') ? p : 'github';
+}
+function shareTokenKey(provider){
+  return SHARE_TOKEN_KEYS[provider] || SHARE_TOKEN_KEY;
+}
+function shareProviderLabel(provider){
+  return provider === 'gitee' ? 'Gitee 公开代码仓' : 'GitHub Gist';
 }
 function shareIndexRead(){
   try{
@@ -4075,8 +4124,9 @@ function shareLibraryRead(){
       created:when,
       updated:when,
       files:Array.isArray(e.files) ? e.files.slice() : [],
-      url:e.url || sharePageUrl(e.id),
-      gistUrl:'https://gist.github.com/' + String(e.id),
+      url:e.url || sharePageUrl(e.id, '', e.provider || 'github'),
+      gistUrl:e.provider === 'gitee' ? ('https://gitee.com/' + String(e.id)) : ('https://gist.github.com/' + String(e.id)),
+      provider:e.provider === 'gitee' ? 'gitee' : 'github',
     };
   }).filter(x => x.id);
   if(migrated.length) shareLibraryWrite(migrated);
@@ -4086,10 +4136,171 @@ function shareLibraryEntry(id){
   const sid = String(id || '');
   return shareLibraryRead().find(x => String(x.id) === sid) || null;
 }
-function shareEntryFor(docId){
+const SHARE_LIBRARY_SCHEMA = 'aoc.shareLibrary.v1';
+const SHARE_LIBRARY_MAX_BYTES = 2 * 1024 * 1024;
+function shareLibraryTime(value){
+  const d = new Date(value || '');
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+}
+function shareLibraryStamp(){
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+}
+function shareLibraryExportPayload(){
+  return {
+    schema: SHARE_LIBRARY_SCHEMA,
+    exportedAt: new Date().toISOString(),
+    app: 'aoc-hanzi-bpl',
+    entries: shareLibrarySorted().map(x => ({
+      id: String(x.id || ''),
+      docId: String(x.docId || ''),
+      title: String(x.title || ''),
+      name: String(x.name || ''),
+      nameEdited: !!x.nameEdited,
+      created: String(x.created || ''),
+      updated: String(x.updated || ''),
+      files: Array.isArray(x.files) ? x.files.map(String) : [],
+      url: String(x.url || ''),
+      gistUrl: String(x.gistUrl || ''),
+      provider: String(x.provider || 'github'),
+    })),
+  };
+}
+function shareLibraryDownload(){
+  try{
+    const payload = shareLibraryExportPayload();
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aoc-share-library-${shareLibraryStamp()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => { try{ URL.revokeObjectURL(url); }catch(e){} }, 1000);
+    setShareLibraryStatus(`已导出 ${payload.entries.length} 条分享记录。`, false);
+    toast(`分享库已下载（${payload.entries.length} 条）。`, false);
+    return true;
+  }catch(e){
+    console.error('分享库导出失败：', e);
+    setShareLibraryStatus('导出失败：' + (e && (e.message || e) || '未知错误'), true);
+    return false;
+  }
+}
+function shareLibraryNormalizeEntry(raw, index){
+  const where = `第 ${index} 条`;
+  if(!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${where}不是分享记录对象。`);
+  const id = String(raw.id || '').trim();
+  if(!id) throw new Error(`${where}缺少 id。`);
+  if(id.length > 200 || /[\u0000-\u001f]/.test(id)) throw new Error(`${where}的 id 不合法。`);
+  const title = String(raw.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const when = shareLibraryTime(raw.updated) || shareLibraryTime(raw.created) || '';
+  const rawName = String(raw.name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const name = rawName || shareAutoName(title || `AoC 实验 · ${shareShortId(id)}`, when || Date.now());
+  const rawProvider = String(raw.provider || 'github').toLowerCase();
+  const provider = (rawProvider === 'gitee' || rawProvider === 'github') ? rawProvider : 'github';
+  return {
+    id,
+    docId: String(raw.docId || ''),
+    title,
+    name,
+    nameEdited: !!raw.nameEdited,
+    created: shareLibraryTime(raw.created) || when,
+    updated: when,
+    files: Array.isArray(raw.files) ? raw.files.filter(n => typeof n === 'string').map(n => n.trim()).filter(Boolean).slice(0, 50) : [],
+    url: sharePageUrl(id, '', provider),
+    gistUrl: String(raw.gistUrl || ''),
+    provider,
+  };
+}
+function shareLibraryMergeEntries(entries){
+  const lib = shareLibraryRead();
+  const keyOf = x => String(x.provider || 'github') + ':' + String(x.id);
+  const byId = new Map(lib.map((x, i) => [keyOf(x), i]));
+  let added = 0, updated = 0, skipped = 0;
+  for(let i = 0; i < entries.length; i++){
+    let entry;
+    try{ entry = shareLibraryNormalizeEntry(entries[i], i + 1); }
+    catch(e){ skipped++; console.warn('分享库导入跳过：', e.message); continue; }
+    const at = byId.get(keyOf(entry));
+    if(at === undefined){
+      entry.name = shareUniqueName(entry.name, lib, entry.id);
+      lib.push(entry);
+      byId.set(keyOf(entry), lib.length - 1);
+      added++;
+      continue;
+    }
+    const cur = lib[at];
+    const namesDiffer = String(cur.name || '') !== String(entry.name || '');
+    if(!cur.nameEdited && namesDiffer && entry.name){
+      cur.name = entry.name;
+      cur.nameEdited = !!entry.nameEdited;
+    }
+    if(cur.nameEdited && namesDiffer) entry.name = cur.name;
+    const currentUpdated = shareLibraryTime(cur.updated);
+    const incomingUpdated = shareLibraryTime(entry.updated);
+    const newer = !!incomingUpdated && (!currentUpdated || incomingUpdated > currentUpdated);
+    if(newer){
+      cur.docId = entry.docId || cur.docId || '';
+      cur.title = entry.title || cur.title || '';
+      cur.files = entry.files.length ? entry.files : (cur.files || []);
+      cur.url = entry.url || cur.url || '';
+      cur.gistUrl = entry.gistUrl || cur.gistUrl || '';
+      cur.provider = entry.provider || cur.provider || 'github';
+      cur.updated = incomingUpdated;
+    }else{
+      if(!cur.docId) cur.docId = entry.docId || '';
+      if(!cur.title) cur.title = entry.title || '';
+      if(!(cur.files || []).length) cur.files = entry.files;
+      if(!cur.url) cur.url = entry.url || '';
+      if(!cur.gistUrl) cur.gistUrl = entry.gistUrl || '';
+      if(!cur.provider) cur.provider = entry.provider || 'github';
+      if(!currentUpdated && incomingUpdated) cur.updated = incomingUpdated;
+    }
+    if(!cur.created || (entry.created && entry.created < cur.created)) cur.created = entry.created || cur.created;
+    updated++;
+  }
+  shareLibraryWrite(lib);
+  return { total: lib.length, added, updated, skipped };
+}
+async function shareLibraryImportFile(file){
+  if(!file) return false;
+  if(file.size > SHARE_LIBRARY_MAX_BYTES){
+    setShareLibraryStatus(`文件太大（${Math.round(file.size / 1024)}KB）；分享库备份应小于 2MB。`, true);
+    return false;
+  }
+  try{
+    let raw;
+    try{ raw = JSON.parse(await file.text()); }
+    catch(e){ throw new Error('不是合法的 JSON 文件。'); }
+    const entries = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.entries) ? raw.entries : null);
+    if(!entries) throw new Error('不是分享库备份：缺少 entries 数组。');
+    if(raw && raw.schema && raw.schema !== SHARE_LIBRARY_SCHEMA){
+      throw new Error(`分享库版本不认识：${raw.schema}`);
+    }
+    if(!entries.length) throw new Error('这个备份里没有分享记录。');
+    const result = shareLibraryMergeEntries(entries);
+    if(!result.added && !result.updated){
+      throw new Error(`没有可导入的记录${result.skipped ? `（跳过 ${result.skipped} 条）` : ''}。`);
+    }
+    SHARE_LIBRARY_SELECTED = (shareLibrarySorted()[0] || {}).id || '';
+    renderShareLibrary();
+    const skipped = result.skipped ? `，跳过 ${result.skipped} 条` : '';
+    setShareLibraryStatus(`导入完成：新增 ${result.added} 条，更新 ${result.updated} 条${skipped}；现在共 ${result.total} 条。`, false);
+    toast(`分享库已导入：新增 ${result.added} 条，更新 ${result.updated} 条。`, false);
+    return true;
+  }catch(e){
+    console.error('分享库导入失败：', e);
+    setShareLibraryStatus('导入失败：' + (e && (e.message || e) || '未知错误'), true);
+    return false;
+  }
+}
+function shareEntryFor(docId, provider){
   if(!docId) return null;
+  const p = provider || activeShareProvider();
   const entries = shareLibraryRead()
-    .filter(x => String(x.docId) === String(docId))
+    .filter(x => String(x.docId) === String(docId) && String(x.provider || 'github') === p)
     .sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
   return entries[0] || null;
 }
@@ -4097,16 +4308,18 @@ function shareRememberEntry(docId, data, fileNames, meta){
   if(!docId || !data || !data.id) return null;
   const when = docNow();
   const id = String(data.id);
+  const provider = String((meta && meta.provider) || 'github');
   const lib = shareLibraryRead();
-  let entry = lib.find(x => String(x.id) === id);
+  let entry = lib.find(x => String(x.id) === id && String(x.provider || 'github') === provider);
   const docTitle = String((meta && meta.title) || '').replace(/\s+/g, ' ').trim();
   if(entry){
     entry.docId = String(docId);
     if(docTitle) entry.title = docTitle;
     entry.updated = when;
     entry.files = Array.isArray(fileNames) ? fileNames.slice() : [];
-    entry.url = sharePageUrl(id);
-    entry.gistUrl = data.html_url || ('https://gist.github.com/' + id);
+    entry.url = sharePageUrl(id, '', provider);
+    entry.gistUrl = data.html_url || entry.gistUrl || '';
+    entry.provider = provider;
     if(!entry.name) entry.name = shareUniqueName(shareAutoName(entry.title, when), lib, id);
   }else{
     const name = shareUniqueName(shareAutoName(docTitle, when), lib, id);
@@ -4119,15 +4332,16 @@ function shareRememberEntry(docId, data, fileNames, meta){
       created:when,
       updated:when,
       files:Array.isArray(fileNames) ? fileNames.slice() : [],
-      url:sharePageUrl(id),
-      gistUrl:data.html_url || ('https://gist.github.com/' + id),
+      url:sharePageUrl(id, '', provider),
+      gistUrl:data.html_url || '',
+      provider,
     };
     lib.unshift(entry);
   }
   shareLibraryWrite(lib);
   // 保留旧索引：其它代码和旧浏览器仍可用“这篇关卡 -> 最近一次分享”。
   const idx = shareIndexRead();
-  idx[String(docId)] = { id, url:entry.url, updated:when, files:entry.files.slice() };
+  idx[String(docId)] = { id, url:entry.url, updated:when, files:entry.files.slice(), provider };
   try{ localStorage.setItem(SHARE_INDEX_KEY, JSON.stringify(idx)); }catch(e){}
   refreshShareLibraryBadge();
   return entry;
@@ -4152,11 +4366,12 @@ function refreshShareLibraryBadge(){
   badge.textContent = n ? String(n) : '';
   badge.hidden = !n;
 }
-function showShareGistLink(gistId, htmlUrl){
+function showShareGistLink(gistId, htmlUrl, provider){
   const gistLink = $('#shareGistLink');
   if(!gistLink) return;
-  const href = htmlUrl || ('https://gist.github.com/' + String(gistId || ''));
-  gistLink.textContent = 'Gist：';
+  const p = provider || activeShareProvider();
+  const href = htmlUrl || (p === 'gitee' ? ('https://gitee.com/' + String(gistId || '')) : ('https://gist.github.com/' + String(gistId || '')));
+  gistLink.textContent = p === 'gitee' ? 'Gitee 仓库：' : 'Gist：';
   const a = document.createElement('a');
   a.href = href;
   a.target = '_blank';
@@ -4164,13 +4379,14 @@ function showShareGistLink(gistId, htmlUrl){
   a.textContent = href;
   gistLink.appendChild(a);
 }
-function shareTokenFromSession(){
-  try{ return sessionStorage.getItem(SHARE_TOKEN_KEY) || ''; }catch(e){ return ''; }
+function shareTokenFromSession(provider){
+  try{ return sessionStorage.getItem(shareTokenKey(provider || activeShareProvider())) || ''; }catch(e){ return ''; }
 }
-function shareRememberToken(token){
+function shareRememberToken(token, provider){
   try{
-    if(token) sessionStorage.setItem(SHARE_TOKEN_KEY, token);
-    else sessionStorage.removeItem(SHARE_TOKEN_KEY);
+    const key = shareTokenKey(provider || activeShareProvider());
+    if(token) sessionStorage.setItem(key, token);
+    else sessionStorage.removeItem(key);
   }catch(e){}
 }
 function shareByteSize(text){
@@ -4189,41 +4405,90 @@ function setShareHistoryStatus(text, bad){
   el.textContent = String(text || '');
   el.classList.toggle('bad', !!bad);
 }
-function openShareModal(){
+function renderShareProviderUI(){
+  const provider = activeShareProvider();
+  const note = $('#shareProviderNote');
+  const label = $('#shareTokenLabel');
+  const token = $('#shareToken');
+  const create = $('#shareCreate');
+  const guideGithub = $('#githubTokenGuide');
+  const guideGitee = $('#giteeTokenGuide');
+  const hint = $('#shareTokenHint');
+  const cta = $('#shareTokenCreate');
+  const manage = $('#shareTokenManage');
+  if(provider === 'gitee'){
+    if(note) note.innerHTML = 'Gitee 公开代码仓：国内访问更稳；每次分享会创建一个公开仓库，里面放同样的三份文件。需要 Gitee 账号和 <b>projects</b> 权限的私人令牌。';
+    if(label) label.textContent = 'Gitee 私人令牌（至少 projects 权限）';
+    if(token) token.placeholder = '粘贴 Gitee 私人令牌';
+    if(guideGithub) guideGithub.hidden = true;
+    if(guideGitee) guideGitee.hidden = false;
+    if(hint) hint.textContent = 'Token 只在当前标签页的 sessionStorage 里记住，只发给 gitee.com。公开仓库会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。';
+    if(cta){ cta.textContent = '去 Gitee 创建令牌 ↗'; cta.href = 'https://gitee.com/profile/personal_access_tokens'; }
+    if(manage){ manage.textContent = '管理已有令牌'; manage.href = 'https://gitee.com/profile/personal_access_tokens'; }
+    if(create && !create.disabled) create.textContent = shareEntryFor(S.currentDocId, 'gitee') ? '更新这个分享' : '创建 Gitee 分享';
+    const foot = $('#shareFootNote');
+    if(foot) foot.innerHTML = '同一个关卡再次分享时，默认更新同一个 Gitee 仓库，<b>链接不变</b>，旧版本会留在仓库的 commit 历史里。想另起一份快照，可以点“新建一个分享链接”。';
+  }else{
+    if(note) note.innerHTML = 'GitHub Gist：国外访问最稳；需要 GitHub 账号和 <b>gist</b> 权限的 Token。';
+    if(label) label.textContent = 'GitHub Token（只需要 gist 权限）';
+    if(token) token.placeholder = 'ghp_… 或 github_pat_…';
+    if(guideGithub) guideGithub.hidden = false;
+    if(guideGitee) guideGitee.hidden = true;
+    if(hint) hint.textContent = 'Token 只在当前标签页的 sessionStorage 里记住，不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。';
+    if(cta){ cta.textContent = '去 GitHub 创建 Token ↗'; cta.href = 'https://github.com/settings/tokens/new?scopes=gist&description=AoC%20Experiment%20Share'; }
+    if(manage){ manage.textContent = '管理已有 Token'; manage.href = 'https://github.com/settings/tokens'; }
+    if(create && !create.disabled) create.textContent = shareEntryFor(S.currentDocId, 'github') ? '更新这个分享' : '创建公开 Gist';
+    const foot = $('#shareFootNote');
+    if(foot) foot.innerHTML = '同一个关卡再次分享时，默认更新同一个 Gist，<b>链接不变</b>，旧版本会留在 Gist 的 revision 历史里。想另起一份快照，可以点“新建一个分享链接”。';
+  }
+  try{ localStorage.setItem(SHARE_PROVIDER_KEY, provider); }catch(e){}
+}
+function openShareModal(opts){
   if(S.demoActive || !S.currentDocId){
     toast('先打开一篇“我的关卡”，再分享。', true);
     return;
   }
   const modal = $('#shareModal');
   if(!modal) return;
+  const providerSel = $('#shareProvider');
+  if(providerSel && !(opts && opts.keepProvider)){
+    let saved = 'github';
+    try{ saved = localStorage.getItem(SHARE_PROVIDER_KEY) || 'github'; }catch(e){}
+    providerSel.value = (saved === 'gitee') ? 'gitee' : 'github';
+  }
   modal.classList.add('on');
   modal.setAttribute('aria-hidden', 'false');
+  renderShareProviderUI();
   const token = $('#shareToken');
   if(token){
-    token.value = shareTokenFromSession();
+    token.value = shareTokenFromSession(activeShareProvider());
     setTimeout(() => { try{ token.focus(); }catch(e){} }, 60);
   }
-  const existing = shareEntryFor(S.currentDocId);
+  const provider = activeShareProvider();
+  const existing = shareEntryFor(S.currentDocId, provider);
   const result = $('#shareResult');
   const input = $('#shareUrl');
   const newBtn = $('#shareNew');
   const create = $('#shareCreate');
   if(existing){
     SHARE_GIST_ID = existing.id;
-    if(input) input.value = existing.url || sharePageUrl(existing.id);
+    if(input) input.value = existing.url || sharePageUrl(existing.id, '', provider);
     if(result) result.hidden = false;
-    showShareGistLink(existing.id);
+    showShareGistLink(existing.id, existing.gistUrl);
     if(create){ create.disabled = false; create.textContent = '更新这个分享'; }
     if(newBtn) newBtn.hidden = false;
-    setShareStatus(`这篇关卡已经有一个分享${existing.name ? `「${existing.name}」` : ''}；点“更新这个分享”会在同一个 Gist 上新增一版，链接不会变。`);
+    setShareStatus(`这篇关卡已经有一个 ${shareProviderLabel(provider)} 分享${existing.name ? `「${existing.name}」` : ''}；点“更新这个分享”会在同一个地方新增一版，链接不会变。`);
   }else{
     SHARE_GIST_ID = '';
     if(result) result.hidden = true;
     const gistLink = $('#shareGistLink');
     if(gistLink) gistLink.textContent = '';
-    if(create){ create.disabled = false; create.textContent = '创建公开 Gist'; }
+    if(create){
+      create.disabled = false;
+      create.textContent = provider === 'gitee' ? '创建 Gitee 分享' : '创建公开 Gist';
+    }
     if(newBtn) newBtn.hidden = true;
-    setShareStatus('准备发布：.aoc.md + .summary.md + 动画。');
+    setShareStatus(`准备发布：.aoc.md + .summary.md + 动画 → ${shareProviderLabel(provider)}。`);
   }
   scheduleI18n();
 }
@@ -4237,7 +4502,9 @@ function shareIdFromQuery(){
   let raw = '';
   try{ raw = new URLSearchParams(location.search).get('share') || ''; }catch(e){}
   raw = String(raw || '').trim();
-  return /^[A-Za-z0-9]{16,40}$/.test(raw) ? raw : '';
+  if(/^[A-Za-z0-9]{16,40}$/.test(raw)) return raw;
+  if(/^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(raw)) return raw;
+  return '';
 }
 function shareRevFromQuery(){
   let raw = '';
@@ -4259,7 +4526,201 @@ async function gistFileText(file){
 function shareOldFileName(name){
   return /\.aoc\.md$/i.test(name) || /\.summary\.md$/i.test(name) || /\.aoc-anim\.html$/i.test(name);
 }
+async function createShareGitee(mode){
+  if(S.demoActive || !S.currentDocId){
+    toast('先打开一篇“我的关卡”，再分享。', true);
+    return false;
+  }
+  const token = String(($('#shareToken') && $('#shareToken').value) || '').trim();
+  if(!token){
+    setShareStatus('请先粘贴 Gitee 私人令牌；令牌至少要有 projects 权限。', true);
+    try{ $('#shareToken').focus(); }catch(e){}
+    return false;
+  }
+  const existing = shareEntryFor(S.currentDocId, 'gitee');
+  const action = mode === 'new' ? 'new' : (existing ? 'update' : 'new');
+  const btn = $('#shareCreate');
+  if(btn){ btn.disabled = true; btn.textContent = action === 'update' ? '正在更新…' : '正在发布…'; }
+  setShareStatus(action === 'update' ? '正在整理当前版本，准备更新同一个 Gitee 仓库…' : '正在整理关卡、总结和动画…');
+  try{
+    const doc = snapshotCurrentDoc();
+    if(!doc) throw new Error('当前关卡还没有可分享的内容。');
+    const animPkg = await ensureDocAnimRecords(doc, true);
+    for(const rec of animPkg.recs){
+      rec.file = rec.file || animFileName(doc, rec);
+      if(shareByteSize(rec.html) > SHARE_FILE_LIMIT){
+        throw new Error(`动画“${rec.title || rec.id}”超过 1MB；请先压缩动画，或暂时移除它再分享。`);
+      }
+    }
+    doc.animations = animPkg.recs.map(animRefOf);
+    const mdName = docFileName(doc);
+    const summaryName = docSummaryFileName(mdName);
+    const files = {};
+    files[mdName] = { content: buildUserDoc(doc) };
+    files[summaryName] = { content: buildDocSummary(doc, mdName) };
+    for(const rec of animPkg.recs) files[rec.file] = { content: String(rec.html || '') };
+    const fileNames = Object.keys(files);
+    for(const name of fileNames){
+      if(shareByteSize(files[name].content) > SHARE_FILE_LIMIT){
+        throw new Error(`文件“${name}”超过 1MB，先压缩或移除后再分享。`);
+      }
+    }
+    let repo = '';
+    let branch = 'master';
+    let htmlUrl = '';
+    if(action === 'update' && existing && existing.id){
+      repo = String(existing.id);
+      setShareStatus(`正在读取 Gitee 仓库 ${repo} 的文件列表…`);
+      const root = await giteeContents(repo, '');
+      branch = String((root && root[0] && root[0].branch) || 'master');
+    }else{
+      setShareStatus('正在 Gitee 创建公开代码仓…');
+      const created = await giteeCreateRepo(token, doc);
+      repo = String(created.full_name || '');
+      branch = String(created.default_branch || 'master');
+      htmlUrl = String(created.html_url || ('https://gitee.com/' + repo));
+      if(!repo) throw new Error('Gitee 没有返回仓库 full_name。');
+    }
+    if(!htmlUrl) htmlUrl = 'https://gitee.com/' + repo;
+    setShareStatus(`正在把 ${fileNames.length} 个文件写入 Gitee（${action === 'update' ? '更新' : '首次发布'}）…`);
+    await giteeSyncFiles(token, repo, branch, files, `AoC share · ${doc.title || '未命名'} · ${docNow()}`);
+    if(action !== 'update'){
+      setShareStatus('文件已写入，正在把 Gitee 仓库设为公开…');
+      await giteeSetRepoPublic(token, repo);
+    }
+    const entry = shareRememberEntry(S.currentDocId, { id:repo, html_url:htmlUrl }, fileNames, { title:doc.title, provider:'gitee' });
+    SHARE_GIST_ID = repo;
+    const url = entry ? entry.url : sharePageUrl(repo, '', 'gitee');
+    const input = $('#shareUrl');
+    if(input) input.value = url;
+    const result = $('#shareResult');
+    if(result) result.hidden = false;
+    showShareGistLink(repo, htmlUrl, 'gitee');
+    const newBtn = $('#shareNew');
+    if(newBtn) newBtn.hidden = false;
+    shareRememberToken(token, 'gitee');
+    setShareStatus(action === 'update'
+      ? `已更新同一个 Gitee 仓库（${fileNames.length} 个文件）。链接不变，旧版本可在“历史”里查看。`
+      : `已在 Gitee 发布 ${fileNames.length} 个文件（${fileNames.join('、')}）。把下面的链接发给别人即可。`);
+    if(btn){ btn.disabled = false; btn.textContent = '更新这个分享'; }
+    toast(action === 'update' ? 'Gitee 分享已更新，链接不变。' : 'Gitee 分享链接已生成。', false);
+    return true;
+  }catch(e){
+    console.error('Gitee 分享失败：', e);
+    setShareStatus('Gitee 分享失败：' + (e && (e.message || e) || '未知错误'), true);
+    if(btn){ btn.disabled = false; btn.textContent = '重试 Gitee 分享'; }
+    const newBtn = $('#shareNew');
+    if(newBtn && shareEntryFor(S.currentDocId, 'gitee')) newBtn.hidden = false;
+    return false;
+  }
+}
+function shareTextToBase64(text){
+  const bytes = new TextEncoder().encode(String(text || ''));
+  let binary = '';
+  const chunk = 0x8000;
+  for(let i = 0; i < bytes.length; i += chunk){
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function shareBase64ToText(value){
+  const clean = String(value || '').replace(/\s+/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for(let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function giteeRepoParts(id){
+  const full = String(id || '').trim();
+  const m = /^([^/]+)\/([^/]+)$/.exec(full);
+  if(!m) throw new Error(`Gitee 仓库 id 不合法：${full}`);
+  return { owner:m[1], repo:m[2] };
+}
+function giteeReq(url, options){
+  return fetch(url, Object.assign({ cache:'no-store' }, options || {}));
+}
+async function giteeJson(url, options){
+  const res = await giteeReq(url, options);
+  let data = null;
+  try{ data = await res.json(); }catch(e){}
+  if(!res.ok){
+    const msg = data && (data.message || data.error_message) ? (data.message || data.error_message) : ('HTTP ' + res.status);
+    throw new Error(msg);
+  }
+  return data;
+}
+function giteeApiRepo(id){
+  const { owner, repo } = giteeRepoParts(id);
+  return SHARE_GITEE_API + '/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo);
+}
+function giteeContentsPath(path){
+  return String(path || '').split('/').map(encodeURIComponent).join('/');
+}
+async function giteeContents(id, path, ref){
+  const base = giteeApiRepo(id) + '/contents' + (path ? '/' + giteeContentsPath(path) : '');
+  const q = ref ? '?ref=' + encodeURIComponent(ref) : '';
+  return giteeJson(base + q);
+}
+async function giteeCreateRepo(token, doc){
+  const stamp = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const name = 'aoc-share-' + stamp.getFullYear() + pad(stamp.getMonth() + 1) + pad(stamp.getDate()) + '-' + pad(stamp.getHours()) + pad(stamp.getMinutes()) + '-' + Math.random().toString(36).slice(2, 6);
+  const fd = new FormData();
+  fd.append('access_token', token);
+  fd.append('name', name);
+  fd.append('description', `AoC 汉字 BPL 实验 · ${String(doc.title || '未命名').slice(0, 80)} · ${docNow()}`);
+  // Gitee 对空仓库不允许直接公开；先用 auto_init 建一个有初始提交的仓库，写完文件后再 PATCH 成公开。
+  fd.append('private', 'true');
+  fd.append('auto_init', 'true');
+  fd.append('has_issues', 'false');
+  fd.append('has_wiki', 'false');
+  const data = await giteeJson(SHARE_GITEE_API + '/user/repos', { method:'POST', body:fd });
+  if(!data || !data.full_name) throw new Error('Gitee 创建仓库成功，但没有返回 full_name。');
+  return data;
+}
+async function giteeSetRepoPublic(token, id){
+  const fd = new FormData();
+  fd.append('access_token', token);
+  fd.append('private', 'false');
+  const data = await giteeJson(giteeApiRepo(id), { method:'PATCH', body:fd });
+  if(data && data.private === true) throw new Error('Gitee 仓库仍是私有，匿名访客会打不开。请确认账号允许公开仓库。');
+  return data;
+}
+async function giteeWriteFile(token, id, branch, path, content, message){
+  const base = giteeApiRepo(id) + '/contents/' + giteeContentsPath(path);
+  let old = null;
+  try{ old = await giteeJson(base + (branch ? '?ref=' + encodeURIComponent(branch) : '')); }
+  catch(e){ old = null; }
+  const fd = new FormData();
+  fd.append('access_token', token);
+  fd.append('content', shareTextToBase64(content));
+  fd.append('message', message);
+  if(branch) fd.append('branch', branch);
+  if(old && old.sha) fd.append('sha', old.sha);
+  return giteeJson(base, { method: old && old.sha ? 'PUT' : 'POST', body:fd });
+}
+async function giteeDeleteFile(token, id, branch, path, sha, message){
+  const base = giteeApiRepo(id) + '/contents/' + giteeContentsPath(path);
+  const q = new URLSearchParams({ access_token:token, sha:String(sha || ''), message, branch:branch || 'master' });
+  return fetch(base + '?' + q.toString(), { method:'DELETE', cache:'no-store' });
+}
+async function giteeSyncFiles(token, id, branch, files, message){
+  let root = [];
+  try{ root = await giteeContents(id, '', branch); }catch(e){ root = []; }
+  const existing = new Map((Array.isArray(root) ? root : []).filter(x => x && x.type === 'file').map(x => [x.name, x]));
+  const wanted = new Set(Object.keys(files));
+  for(const [name, item] of existing){
+    if(shareOldFileName(name) && !wanted.has(name)){
+      const res = await giteeDeleteFile(token, id, branch, name, item.sha, message + ' · remove ' + name);
+      if(!res.ok) console.warn('Gitee 删除旧文件失败：', name, res.status);
+    }
+  }
+  for(const name of Object.keys(files)){
+    await giteeWriteFile(token, id, branch, name, String(files[name].content || ''), message + ' · ' + name);
+  }
+}
 async function createShareGist(mode){
+  if(activeShareProvider() === 'gitee') return createShareGitee(mode);
   if(S.demoActive || !S.currentDocId){
     toast('先打开一篇“我的关卡”，再分享。', true);
     return false;
@@ -4270,7 +4731,7 @@ async function createShareGist(mode){
     try{ $('#shareToken').focus(); }catch(e){}
     return false;
   }
-  const existing = shareEntryFor(S.currentDocId);
+  const existing = shareEntryFor(S.currentDocId, 'github');
   const action = mode === 'new' ? 'new' : (existing ? 'update' : 'new');
   const btn = $('#shareCreate');
   const newBtn = $('#shareNew');
@@ -4345,14 +4806,14 @@ async function createShareGist(mode){
     }
     if(!data || !data.id) throw new Error('GitHub 没有返回 Gist id。');
     SHARE_GIST_ID = String(data.id);
-    shareRememberToken(token);
-    const entry = shareRememberEntry(S.currentDocId, data, fileNames, { title: doc.title });
+    shareRememberToken(token, 'github');
+    const entry = shareRememberEntry(S.currentDocId, data, fileNames, { title: doc.title, provider:'github' });
     const url = entry ? entry.url : sharePageUrl(SHARE_GIST_ID);
     const input = $('#shareUrl');
     if(input) input.value = url;
     const result = $('#shareResult');
     if(result) result.hidden = false;
-    showShareGistLink(SHARE_GIST_ID, data.html_url);
+    showShareGistLink(SHARE_GIST_ID, data.html_url, 'github');
     if(newBtn) newBtn.hidden = false;
     setShareStatus(action === 'update'
       ? `已更新同一个 Gist（${fileNames.length} 个文件）。链接不变，旧版本保留在“历史”里。`
@@ -4457,7 +4918,8 @@ function renderShareLibrary(){
   }else{
     list.innerHTML = filtered.map(x => {
       const selected = String(x.id) === String(SHARE_LIBRARY_SELECTED);
-      const meta = [x.title || '未记录关卡标题', shareTimeText(x.updated || x.created), 'Gist ' + shareShortId(x.id)]
+      const p = String(x.provider || 'github');
+      const meta = [x.title || '未记录关卡标题', shareTimeText(x.updated || x.created), (p === 'gitee' ? 'Gitee ' : 'Gist ') + (p === 'gitee' ? String(x.id) : shareShortId(x.id))]
         .filter(Boolean).join(' · ');
       return `<button type="button" class="shareLibItem${selected ? ' sel' : ''}" data-id="${escapeHtml(String(x.id))}">`
         + `<div class="shareLibItemName">${escapeHtml(x.name || '未命名分享')}</div>`
@@ -4497,12 +4959,14 @@ function closeShareLibrary(){
 function shareLibraryOpenSelected(){
   const entry = shareLibrarySelectedEntry();
   if(!entry) return;
-  window.open(entry.url, '_blank', 'noopener,noreferrer');
+  const url = entry.url || sharePageUrl(entry.id, '', entry.provider || 'github');
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 function shareLibraryCopySelected(){
   const entry = shareLibrarySelectedEntry();
   if(!entry) return;
-  shareCopyText(entry.url, `已复制「${entry.name || '分享'}」的链接。`);
+  const url = entry.url || sharePageUrl(entry.id, '', entry.provider || 'github');
+  shareCopyText(url, `已复制「${entry.name || '分享'}」的链接。`);
 }
 function shareLibraryStartRename(){
   const entry = shareLibrarySelectedEntry();
@@ -4545,9 +5009,10 @@ function closeShareHistory(){
   modal.classList.remove('on');
   modal.setAttribute('aria-hidden', 'true');
 }
-async function loadShareHistory(gistId){
+async function loadShareHistory(gistId, provider){
   const id = String(gistId || '').trim();
   if(!id) return false;
+  if((provider || shareProviderFromQuery()) === 'gitee') return loadShareGiteeHistory(id);
   const list = $('#shareHistoryList');
   if(list) list.innerHTML = '';
   setShareHistoryStatus('正在读取历史版本…');
@@ -4588,8 +5053,45 @@ async function loadShareHistory(gistId){
     return false;
   }
 }
+async function loadShareGiteeHistory(repoId){
+  const id = String(repoId || '').trim();
+  const list = $('#shareHistoryList');
+  if(list) list.innerHTML = '';
+  setShareHistoryStatus('正在读取 Gitee 历史版本…');
+  try{
+    const root = await giteeContents(id, '');
+    const md = (Array.isArray(root) ? root : []).find(x => x && /\.aoc\.md$/i.test(x.name)) || (Array.isArray(root) ? root : []).find(x => x && /\.md$/i.test(x.name));
+    if(!md) throw new Error('仓库里没有 .aoc.md 或 .md 文件。');
+    const commitsUrl = giteeApiRepo(id) + '/commits?path=' + encodeURIComponent(md.name) + '&per_page=20';
+    const commits = await giteeJson(commitsUrl);
+    const rows = Array.isArray(commits) ? commits : [];
+    if(!rows.length){
+      setShareHistoryStatus('这个 Gitee 仓库还没有历史版本。', true);
+      return false;
+    }
+    const currentRev = String((S.demoDoc && S.demoDoc.sharedRev) || '');
+    const html = rows.map((c, index) => {
+      const version = String(c.sha || '');
+      const selected = currentRev ? version === currentRev : index === 0;
+      const label = index === 0 ? '最新版' : `第 ${rows.length - index} 版`;
+      const date = (c.commit && (c.commit.committer && c.commit.committer.date || c.commit.author && c.commit.author.date)) || '';
+      return `<button type="button" class="shareHistItem${selected ? ' sel' : ''}" data-rev="${escapeHtml(version)}">`
+        + `<span class="histMain"><span class="histTitle">${label}${selected ? ' · 正在看' : ''}</span>`
+        + `<span class="histMeta">${escapeHtml(shareTimeText(date))} · ${escapeHtml(version.slice(0, 8))}</span></span>`
+        + `<span class="histBadge">查看这一版</span></button>`;
+    }).join('');
+    if(list) list.innerHTML = html;
+    setShareHistoryStatus(`共 ${rows.length} 个版本；点任意一版，会把当时的 .aoc.md、.summary.md 和动画一起打开。`);
+    return true;
+  }catch(e){
+    console.error('Gitee 历史读取失败：', e);
+    setShareHistoryStatus('Gitee 历史读取失败：' + (e && (e.message || e) || '未知错误'), true);
+    return false;
+  }
+}
 function openShareHistory(){
   const id = (S.demoDoc && S.demoDoc.sharedGistId) || SHARE_GIST_ID;
+  const provider = (S.demoDoc && S.demoDoc.sharedProvider) || shareProviderFromQuery() || 'github';
   if(!id){
     toast('先打开一个分享实验，再查看历史。', true);
     return false;
@@ -4598,10 +5100,69 @@ function openShareHistory(){
   if(!modal) return false;
   modal.classList.add('on');
   modal.setAttribute('aria-hidden', 'false');
-  loadShareHistory(id);
+  loadShareHistory(id, provider);
   return true;
 }
-async function loadSharedGist(id, rev){
+async function giteeFileText(id, path, ref){
+  const data = await giteeContents(id, path, ref);
+  if(!data || Array.isArray(data) || !data.content) throw new Error(`Gitee 文件读取失败：${path}`);
+  return shareBase64ToText(data.content);
+}
+async function loadSharedGitee(id, rev){
+  const root = await giteeContents(id, '', rev);
+  if(!Array.isArray(root)) throw new Error('Gitee 仓库根目录读取失败。');
+  const names = root.filter(x => x && x.type === 'file').map(x => x.name);
+  const mdName = names.find(n => /\.aoc\.md$/i.test(n)) || names.find(n => /\.md$/i.test(n));
+  if(!mdName) throw new Error('这个 Gitee 仓库里没有 .aoc.md 或 .md 文件。');
+  const doc = parseUserDoc(await giteeFileText(id, mdName, rev));
+  if(!doc || !doc.problem) throw new Error('Gitee 仓库里的关卡文件缺少题目。');
+  const base = mdName.replace(/\.aoc\.md$/i, '').replace(/\.md$/i, '');
+  const summaryName = names.find(n => n === base + '.summary.md') || names.find(n => /\.summary\.md$/i.test(n));
+  if(summaryName){
+    try{
+      const summary = parseDocSummary(await giteeFileText(id, summaryName, rev), summaryName);
+      if(summary && summary.summary) doc.summary = summary.summary;
+    }catch(e){ console.warn('Gitee 分享里的 summary 读取失败：', e); }
+  }
+  SHARE_ANIMS.clear();
+  const refs = animRefsOf(doc);
+  const animations = [];
+  for(const ref of refs){
+    let fileName = String(ref.file || '').trim();
+    if(!fileName || !names.includes(fileName)){
+      const hit = names.find(n => n.endsWith('--' + ref.id + '.aoc-anim.html'));
+      if(hit) fileName = hit;
+    }
+    if(!fileName || !names.includes(fileName)) throw new Error(`分享里缺少动画文件：${ref.title || ref.id}`);
+    const rec = animMetaParse(await giteeFileText(id, fileName, rev), fileName);
+    if(rec.declaredId && rec.declaredId !== ref.id) throw new Error(`动画 ${fileName} 的 id 和关卡引用不一致。`);
+    if(!rec.declaredId) rec.id = ref.id;
+    rec.docId = doc.id;
+    rec.file = fileName;
+    SHARE_ANIMS.set(rec.id, rec);
+    animations.push(animRefOf(rec));
+  }
+  if(animations.length) doc.animations = animations;
+  doc.isPublic = true;
+  doc.sharedProvider = 'gitee';
+  doc.sharedFrom = 'https://gitee.com/' + id;
+  doc.sharedGistId = id;
+  doc.sharedRev = String(rev || '');
+  S.demoDoc = doc;
+  SHARE_GIST_ID = id;
+  await openUserDoc(doc, { demo:true, sandbox:true, autoRun:false });
+  const status = $('#studyStatus');
+  if(status){
+    const versionLabel = rev ? ('历史版 ' + String(rev).slice(0, 7)) : '最新版';
+    status.textContent = `分享实验 · ${doc.title} · ${versionLabel} · ${S.studyRows.length} 个代码格；可以临时改代码和数据并运行，但改动不会保存；点“复制成我的关卡”才能保存。`;
+  }
+  const hist = $('#docHistory');
+  if(hist){ hist.hidden = false; hist.disabled = false; }
+  return doc;
+}
+async function loadSharedGist(id, rev, provider){
+  const p = provider || 'github';
+  if(p === 'gitee') return loadSharedGitee(id, rev);
   const sha = String(rev || '').trim();
   const endpoint = SHARE_GIST_API + '/' + encodeURIComponent(id) + (sha ? '/' + encodeURIComponent(sha) : '');
   const res = await fetch(endpoint, {
@@ -4650,6 +5211,7 @@ async function loadSharedGist(id, rev){
   }
   if(animations.length) doc.animations = animations;
   doc.isPublic = true;
+  doc.sharedProvider = 'github';
   doc.sharedFrom = gist.html_url || ('https://gist.github.com/' + id);
   doc.sharedGistId = id;
   doc.sharedRev = sha;
@@ -4669,8 +5231,8 @@ async function loadSharedFromQuery(){
   const id = shareIdFromQuery();
   if(!id) return false;
   try{
-    await loadSharedGist(id, shareRevFromQuery());
-    console.info('已载入分享 Gist：', id);
+    await loadSharedGist(id, shareRevFromQuery(), shareProviderFromQuery());
+    console.info('已载入分享实验：', id, shareProviderFromQuery());
     return true;
   }catch(e){
     console.error('分享链接载入失败：', e);
@@ -9749,6 +10311,13 @@ async function boot(){
   $('#shareLibraryClose').addEventListener('click', closeShareLibrary);
   $('#shareLibraryCancel').addEventListener('click', closeShareLibrary);
   $('#shareLibSearch').addEventListener('input', renderShareLibrary);
+  $('#shareLibDownload').addEventListener('click', shareLibraryDownload);
+  $('#shareLibUpload').addEventListener('click', () => $('#shareLibFile').click());
+  $('#shareLibFile').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(file) await shareLibraryImportFile(file);
+  });
   $('#shareLibList').addEventListener('click', e => {
     const item = e.target.closest('[data-id]');
     if(!item) return;
@@ -9775,6 +10344,11 @@ async function boot(){
   $('#shareCancel').addEventListener('click', closeShareModal);
   $('#shareNew').addEventListener('click', () => createShareGist('new'));
   $('#shareCreate').addEventListener('click', () => createShareGist());
+  $('#shareProvider').addEventListener('change', () => {
+    const p = activeShareProvider();
+    try{ localStorage.setItem(SHARE_PROVIDER_KEY, p); }catch(e){}
+    openShareModal({ keepProvider:true });
+  });
   $('#shareCopy').addEventListener('click', () => copyShareLink());
   $('#historyClose').addEventListener('click', closeShareHistory);
   $('#historyCancel').addEventListener('click', closeShareHistory);
@@ -9782,8 +10356,9 @@ async function boot(){
     const item = e.target.closest('[data-rev]');
     if(!item) return;
     const id = (S.demoDoc && S.demoDoc.sharedGistId) || SHARE_GIST_ID;
+    const provider = (S.demoDoc && S.demoDoc.sharedProvider) || shareProviderFromQuery() || 'github';
     const rev = item.getAttribute('data-rev') || '';
-    if(id && rev) location.href = sharePageUrl(id, rev);
+    if(id && rev) location.href = sharePageUrl(id, rev, provider);
   });
   $('#shareModal').addEventListener('click', e => { if(e.target === $('#shareModal')) closeShareModal(); });
   $('#shareToken').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); createShareGist(); } });
