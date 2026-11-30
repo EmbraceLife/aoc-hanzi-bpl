@@ -1379,6 +1379,7 @@
           </div>
         </label>
         <div class="shareGistLink" id="shareGistLink"></div>
+        <button type="button" class="miniBtn" id="shareHistoryBtn" style="margin:4px 0 2px">查看这个分享的版本历史</button>
         <div class="shareFootNote" id="shareFootNote">同一个关卡再次分享时，默认更新同一个 Gist，<b>链接不变</b>，旧版本会留在 Gist 的 revision 历史里。想另起一份快照，可以点“新建一个分享链接”。</div>
       </div>
     </div>
@@ -2724,17 +2725,18 @@ function renderDocList(){
   const problemSaveInline = $('#problemSaveInline');
   if(problemSaveInline) problemSaveInline.hidden = !!S.currentDocId || S.demoActive;
   $('#docDelete').disabled = !cur;
+  const shareRef = currentShareRef();
   const histBtn = $('#docHistory');
   if(histBtn){
-    const sharedOpen = S.demoActive && !!(S.demoDoc && S.demoDoc.sharedGistId);
-    histBtn.hidden = !sharedOpen;
-    histBtn.disabled = !sharedOpen;
+    histBtn.hidden = !shareRef;
+    histBtn.disabled = !shareRef;
+    histBtn.title = shareRef ? ('查看这个分享的所有版本（' + shareProviderLabel(shareRef.provider) + '）') : '';
   }
   const versionTop = $('#shareVersionTop');
   if(versionTop){
-    const sharedOpen = S.demoActive && !!(S.demoDoc && S.demoDoc.sharedGistId);
-    versionTop.hidden = !sharedOpen;
-    versionTop.disabled = !sharedOpen;
+    versionTop.hidden = !shareRef;
+    versionTop.disabled = !shareRef;
+    versionTop.title = shareRef ? ('这个分享有多个版本；点这里打开版本列表，切换旧版（' + shareProviderLabel(shareRef.provider) + '）') : '';
   }
   syncStudyActionButtons();
   const copyBtn = $('#docCopy');
@@ -4324,6 +4326,19 @@ function shareEntryFor(docId, provider){
     .sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
   return entries[0] || null;
 }
+function currentShareRef(){
+  if(S.demoActive && S.demoDoc && S.demoDoc.sharedGistId){
+    return { id:String(S.demoDoc.sharedGistId), provider:String(S.demoDoc.sharedProvider || shareProviderFromQuery() || 'github') };
+  }
+  if(!S.currentDocId) return null;
+  const entries = shareLibraryRead()
+    .filter(x => String(x.docId) === String(S.currentDocId))
+    .sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')));
+  if(!entries.length) return null;
+  const preferred = activeShareProvider();
+  const hit = entries.find(x => String(x.provider || 'github') === preferred) || entries[0];
+  return { id:String(hit.id), provider:String(hit.provider || 'github') };
+}
 function shareRememberEntry(docId, data, fileNames, meta){
   if(!docId || !data || !data.id) return null;
   const when = docNow();
@@ -5133,8 +5148,9 @@ async function loadShareGiteeHistory(repoId){
   }
 }
 function openShareHistory(){
-  const id = (S.demoDoc && S.demoDoc.sharedGistId) || SHARE_GIST_ID;
-  const provider = (S.demoDoc && S.demoDoc.sharedProvider) || shareProviderFromQuery() || 'github';
+  const ref = currentShareRef();
+  const id = (ref && ref.id) || SHARE_GIST_ID;
+  const provider = (ref && ref.provider) || 'github';
   if(!id){
     toast('先打开一个分享实验，再查看历史。', true);
     return false;
@@ -10353,6 +10369,7 @@ async function boot(){
   $('#docHistory').addEventListener('click', openShareHistory);
   $('#shareHistoryInline').addEventListener('click', openShareHistory);
   $('#shareVersionTop').addEventListener('click', openShareHistory);
+  $('#shareHistoryBtn').addEventListener('click', () => { closeShareModal(); openShareHistory(); });
   $('#docCopy').addEventListener('click', () => copyDemoToUserDoc());
   $('#shareLibraryTop').addEventListener('click', openShareLibrary);
   $('#shareLibraryClose').addEventListener('click', closeShareLibrary);
