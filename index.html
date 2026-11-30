@@ -4630,7 +4630,8 @@ async function createShareGitee(mode){
     return true;
   }catch(e){
     console.error('Gitee 分享失败：', e);
-    setShareStatus('Gitee 分享失败（' + stage + '）：' + (e && (e.message || e) || '未知错误'), true);
+    const reason = giteeExplainError(e && (e.message || e) || '未知错误');
+    setShareStatus('Gitee 分享失败（' + stage + '）：' + reason, true);
     if(btn){ btn.disabled = false; btn.textContent = '重试 Gitee 分享'; }
     const newBtn = $('#shareNew');
     if(newBtn && shareEntryFor(S.currentDocId, 'gitee')) newBtn.hidden = false;
@@ -4676,6 +4677,16 @@ async function giteeJson(url, options){
     throw err;
   }
   return data;
+}
+function giteeExplainError(message){
+  const raw = String(message || '');
+  if(/low security rating|complete 2FA|verified third-party/i.test(raw)){
+    return 'Gitee 判定这个账号安全等级不足，要求先开启 2FA，或绑定已验证的微信 / QQ / 钉钉账号，然后才能发布公开内容。原来的仓库仍是私有，没有公开。';
+  }
+  if(/only support private|仅支持私有/i.test(raw)){
+    return 'Gitee 不允许个人账号通过 API 创建公开仓库；需要改成手动创建公开仓库，或换用组织 / 其他托管。';
+  }
+  return raw;
 }
 function giteeApiRepo(id){
   const { owner, repo } = giteeRepoParts(id);
