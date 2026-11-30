@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 24 条">独立站日志 <b>24</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 25 条">独立站日志 <b>25</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,22 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-30">2026-11-30</time><span>逐步执行从 dotfield 原样搬进结果卡：红块逐字长大，点阵图 + 前 5 后 5</span></h2>
+    <p>一个表达式里有两三个运算时，只给最终结果很难看出哪一步先算、哪一步用了谁。现在把 <code>dotfield_zh</code> 的逐步执行整段搬进 AoC：每张结果卡里都能展开同一行代码的求值顺序，红色方块按当前算过的片段一点点长大，左边同时画这张图。</p>
+    <ul>
+      <li>新增 <code>kb/bpl_lite.js</code>（从 dotfield 复制，负责把一行 BPL 拆成调用树和逐步调用），<code>kb/step_lang.js</code>（汉字 ⇄ 符号逐字互译、算子汉字名与单目/双目），<code>kb/step_panel.js</code>（面板、点阵、结果排版、变量重放）。</li>
+      <li>代码固定两行：上面汉字 BPL，下面符号 BPL；同一个字位上下对齐，当前片段用半透明红块加红边标出，红块随步骤只增不减。</li>
+      <li>红块下面一行给出算子名和语义，例如 <code>- 减 · 双目</code>、<code>⊂ 包 · 单目</code>、<code>ρ 形 · 双目</code>；符号和汉字名都取自站点现有的 <code>HZMAP</code> / <code>HZBOOK</code>，不另造词表。</li>
+      <li>每步左侧 64×64 深色点阵画当前值：正数白点、负数红点、零暗点；矩阵按行列铺，嵌套数组画分块框。</li>
+      <li>点阵下面是结果元信息：数列写 <code>32 个：</code>，只显示前 5 项 + <code>…</code> + 后 5 项；矩阵写 <code>32×32：</code>，只显示前 5 行 + <code>[ … ]</code> + 后 5 行，每行再按前 5 列 + <code>…</code> + 后 5 列截断；数字固定 6 格宽、右对齐，负号统一写 <code>¯</code>。</li>
+      <li>变量环境跟真实运行一致：展开前先重放所有 AoC 数据格，再重放当前行之前的代码格，最后重放当前行前面的 chunk；同一行里多个语句按“第 1 句、第 2 句”分组，变量留给下一句用。</li>
+      <li>入口：单值结果在结果下方挂一个“逐步执行”折叠面板，点开后结果卡自动长高；逐行结果的每一行改成内联面板，父结果行打开就直接展开，不用再点第二层。</li>
+      <li>验收：<code>1 2 3 + 4 × 5</code> 显示两步，第一步红块只框 <code>4 × 5</code>、结果 20，第二步红块覆盖全句、结果 <code>3 个：[21,22,23]</code>；<code>2 3 ρ 1 2 3 4 5 6</code> 显示 <code>2×3</code> 两行三列且数字对齐；<code>ι32</code> 显示 <code>32 个</code> 与前 5 后 5；<code>32 32 ρ ι 1024</code> 显示 <code>32×32</code>、前 5 行/后 5 行、前 5 列/后 5 列；<code>⊂ 2 2 ρ 1 2 3 4</code> 先出内层 <code>2×2</code> 再出“包着 2×2”；<code>s ← 1 2 3</code> 后 <code>s + 4</code> 能重放变量得到 <code>3 个：[5,6,7]</code>；纯汉字输入、嵌套数组、多行逐行结果、无函数调用的 <code>3 4 5</code> 都通过。</li>
+      <li>发布：GitHub Pages 功能提交 <code>c245a38</code>，逐步执行脚本随页面一起加载；云端包已重打。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-11-30">2026-11-30</time><span>分享链接跟着当前站点走：阿里云开阿里云，GitHub Pages 开 GitHub Pages</span></h2>
