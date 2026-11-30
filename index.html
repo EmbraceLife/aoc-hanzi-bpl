@@ -8170,7 +8170,7 @@ function stepAllowed(p){
 }
 function renderPayload(p, meta){
   const out = renderPayloadCore(p, meta);
-  return out + (stepAllowed(p) ? stepHostHTML(meta, !!(meta && meta.inlineStep)) : '');
+  return (stepAllowed(p) ? stepHostHTML(meta, !!(meta && meta.inlineStep)) : '') + out;
 }
 function attachChart(rec, payload){
   const host = rec.resBody.querySelector('.chartHost');
@@ -10256,7 +10256,12 @@ function storeResult(rec, lang){
 }
 function hydrateRestoredStep(rec, lang){
   const body = rec && rec.resBody;
-  if(!body || body.querySelector('.stepHost')) return;
+  if(!body) return;
+  const existing = body.querySelector('.stepHost');
+  if(existing){
+    if(!body.querySelector('.diagWrap') && existing !== body.firstElementChild) body.prepend(existing);
+    return;
+  }
   const code = String((rec.tas && rec.tas[lang] && rec.tas[lang].value) || rec.code || '').trim();
   if(!code) return;
   const row = S.rows.indexOf(rec);
@@ -10280,7 +10285,7 @@ function hydrateRestoredStep(rec, lang){
   }
   if(body.querySelector('.errBox,.placeholder')) return;
   const html = stepHostHTML({ row, code, lang, start:0 }, false);
-  if(html) body.insertAdjacentHTML('beforeend', html);
+  if(html) body.insertAdjacentHTML('afterbegin', html);
 }
 function applyResult(rec, r, lang){
   rec.resHead.className = r.headClass || 'resHead';
