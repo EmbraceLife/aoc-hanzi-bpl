@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 20 条">独立站日志 <b>20</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 23 条">独立站日志 <b>23</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,49 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-30">2026-11-30</time><span>分享库能备份，分享线路分成 GitHub Gist 与 Gitee 公开仓</span></h2>
+    <p>分享原来更像一次性动作：链接只记在 localStorage 的一个索引里，换浏览器、清缓存就散。现在分享库是一条一条的实验记录，可以整库下载成 JSON，再在另一台机器上传回来；分享时也能选线路：国际走 GitHub Gist，国内走 Gitee 公开代码仓。</p>
+    <ul>
+      <li>分享库搜索框下新增“下载分享库 / 上传分享库”和隐藏的文件输入 <code>#shareLibFile</code>。导出 schema 为 <code>aoc.shareLibrary.v1</code>，文件名 <code>aoc-share-library-YYYYMMDD-HHMM.json</code>，单文件上限 2MB。</li>
+      <li>备份只存分享记录：<code>id</code>、<code>docId</code>、标题、显示名、<code>nameEdited</code>、创建/更新时间、文件名清单、分享链接、Gist/仓库地址、<code>provider</code>；不存 Token、不存关卡正文、不存动画。换机器后仍要重新粘贴 Token。</li>
+      <li>导入按 <code>provider + id</code> 合并，不删除现有记录；本地手动改过的名字优先保留；导入后刷新列表、搜索和数量 badge。</li>
+      <li>分享弹窗新增 <code>#shareProvider</code> 下拉，可选 GitHub Gist / 国内 Gitee 公开代码仓。两条线路的 Token 分键保存：<code>aoc:v1:gistToken</code> 与 <code>aoc:v1:giteeToken</code>；线路偏好记在 <code>aoc:v1:shareProvider</code>。</li>
+      <li>Gitee 没有可匿名读取的原生 Gist（<code>/api/v5/gists</code> 401、公开 Gist 列表 404），所以改成“每次分享建一个公开仓库”，根目录放 <code>.aoc.md</code>、<code>.summary.md</code>、<code>.aoc-anim.html</code>；同一链接再次分享就是给同一个仓库加一次 commit，旧版本留在提交历史里。</li>
+      <li>验收：分享库导出 3 条记录，清空 localStorage 后从 JSON 恢复 3 条；本地改名不被备份里的旧名字覆盖；GitHub 原有创建、更新、历史、沙箱读取回归通过；Gitee mock 走通创建 → 同链接更新 → 分享页读取 → 历史列表。</li>
+      <li>发布：GitHub Pages 功能提交 <code>f5c0bed</code>，线上已能下载/上传分享库并选择两条线路；云端包已重打。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-30">2026-11-30</time><span>版本历史从“藏在题目栏的小按钮”变成三个常驻入口</span></h2>
+    <p>版本历史其实早就存在，但入口太隐蔽：只有分享页 Problem 工具栏里一个灰色“历史”按钮，和“分享 / 复制成我的关卡”挤在一行；云端模式下 Study 面板还被一行 <code>if(name === 'study' &amp;&amp; S.storageMode === 'cloud') return;</code> 拦住，怎么也打不开，所以下面那条“版本历史 / 切换”也永远露不出来。</p>
+    <ul>
+      <li>删掉 Study 面板的云端拦截。GitHub Pages 上没有 <code>/aoc/mode</code> 时会自动进入云端只读模式；现在 Study 面板仍可展开，只是写入仍按云端规则关闭。</li>
+      <li>分享页顶部工具栏新增常驻按钮 <code>#shareVersionTop</code>，文案“版本历史 / 切换”，不再依赖 Study 面板或题目面板。</li>
+      <li>自己的关卡编辑页也能看历史：只要这篇关卡在分享库里有记录，顶部就显示同一个按钮；Problem → 我的关卡 行里的 <code>#docHistory</code> 也从“历史”改名为“版本历史”，同样按分享记录显隐。</li>
+      <li>分享弹窗的分享链接下面新增“查看这个分享的版本历史”，点它先关分享弹窗，再打开历史列表。</li>
+      <li><code>currentShareRef()</code> 统一决定当前看哪条分享：分享页用 <code>S.demoDoc.sharedGistId</code>；编辑页从分享库按 <code>docId</code> 找记录，并优先使用当前下拉选中的 <code>provider</code>。同一篇关卡如果 GitHub 和 Gitee 都分享过，切线路后再点历史，就能看到对应那一份的版本。</li>
+      <li>历史列表仍然按 <code>provider</code> 分流：GitHub 读 <code>/gists/{id}/commits</code>，Gitee 读 <code>/repos/{owner}/{repo}/commits?path=...</code>；点任意一版跳到 <code>?share=...&amp;rev=...</code>，Gitee 再加 <code>&amp;provider=gitee</code>。</li>
+      <li>验收：线上旧分享链接顶部按钮可见，点开显示 4 个版本；cloud 模式下 Study 面板可开关；编辑页注入一条分享记录后，顶部和题目栏两个“版本历史”都出现并成功打开列表。</li>
+      <li>发布：<code>acf79e3</code> 让版本历史可发现，<code>b65946b</code> 把切换按钮提到顶部工具栏，<code>eb1b471</code> 让编辑页和分享弹窗也能进历史；云端包已重打。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-11-30">2026-11-30</time><span>Gitee 真实发布链路：400 缺 name，422 账号安全等级，最后走通公开仓库</span></h2>
+    <p>Gitee 线路选的不是 Gist，而是“公开仓库 + contents API”。真实账号第一次分享，仓库建好了、文件也写进去了，卡在最后“把仓库设为公开”：先是 HTTP 400，修完又撞上 HTTP 422。两个都不是前端 token 写错，而是 Gitee 接口和账号规则。</p>
+    <ul>
+      <li>400 的原因：<code>PATCH /repos/{owner}/{repo}</code> 的 <code>name</code> 是必填参数，原代码只传了 <code>access_token</code> 和 <code>private=false</code>。补上 <code>fd.append('name', repo)</code> 后，公开请求才合法。</li>
+      <li>422 的原因：Gitee 判定新账号安全等级不足，发布公开内容前必须开启 2FA，或绑定已验证的第三方账号（QQ / Windows Live / 微信 / 钉钉 / Trust）。报错原文是 <code>Your account has a low security rating...</code>。这时仓库仍是私有，文件没有公开。</li>
+      <li>错误提示改成中文可操作版本：“Gitee 判定这个账号安全等级不足，要求先开启 2FA，或绑定已验证的微信 / QQ / 钉钉账号，然后才能发布公开内容。原来的仓库仍是私有，没有公开。” 同时保留阶段名（创建仓库 / 写入文件 / 把仓库设为公开），能直接看出卡在哪一步。</li>
+      <li>真实账号按 Gitee 的安全要求补上账号门槛后，Gitee 分享已跑通：公开仓库能创建，三份文件能写入，分享链接能匿名读取，历史版本能列出。</li>
+      <li>匿名读取依赖 Gitee contents 和 commits 接口返回的 CORS；raw 域名 <code>raw.giteeusercontent.com</code> 没有 CORS，不能直接 fetch，所以分享页统一走 <code>/api/v5/repos/.../contents</code>，用 base64 解码文件。</li>
+      <li>验收：Gitee mock 回归通过；真实账号从 400 到 422 再到公开成功逐次复现并修复；400 修复提交 <code>b3c124a</code>，422 中文提示提交 <code>3ff0305</code>。</li>
+      <li>遗留成本：当前是“一次分享一个仓库”，Gitee 免费账号有 1000 仓库上限；分享量大了要改成一仓多目录，或按年份归档。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-11-29">2026-11-29</time><span>出错结果默认展开，其他结果整体下推</span></h2>
