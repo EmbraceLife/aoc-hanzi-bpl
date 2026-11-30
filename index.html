@@ -8425,7 +8425,7 @@ function layoutResultLines(rec){
     maxBottom = Math.max(maxBottom, target + it.offsetHeight);
     // 错误结果默认展开；它不是浮层，而是把后面的结果整体往下推一行。
     // 这里按“错误卡实际高度 - 它本来占的一行高度”累计偏移，避免下面的行叠上来。
-    if(it.classList.contains('bad')){
+    if(it.classList.contains('bad') || it.open){
       pushDown += Math.max(0, it.offsetHeight - lineH) + 4;
     }
   });

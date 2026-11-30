@@ -492,7 +492,8 @@ window.AOC_STEP = (() => {
   function refreshCard(host) {
     const card = host && host.closest('.resCard');
     if (!card) return;
-    const open = [...card.querySelectorAll('.stepFold[open]')].length;
+    const open = [...card.querySelectorAll('.stepFold[open]')].length
+      || [...card.querySelectorAll('details.diagItem[open] .stepHost[data-auto="1"]')].length;
     card.classList.toggle('stepOpen', !!open);
   }
   function wire(fold) {
