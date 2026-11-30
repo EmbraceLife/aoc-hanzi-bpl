@@ -840,6 +840,10 @@
   .miniBtn.primary:hover{background:#9d4522;border-color:#9d4522;color:#fff}
   .miniBtn:disabled{opacity:.45;cursor:not-allowed}
   .studyStatus{font-size:11.5px;color:var(--muted);margin:8px 2px 0;line-height:1.6}
+  .studyShareBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 2px 0;padding:8px 10px;border:1px solid #d9b28d;border-radius:10px;background:#fdf8f2;font-size:11.5px;line-height:1.5;color:#6b4b33}
+  .studyShareBar[hidden]{display:none}
+  .studyShareBar .miniBtn{flex:0 0 auto}
+  .studyShareBar span{color:var(--muted)}
   .studyLegend{color:#8d8678;font-size:11px}
   /* Study 左侧目录：按 Part 分组，点条目跳到对应代码格。 */
   .studyToc{position:fixed;left:0;top:0;bottom:0;width:min(308px,86vw);z-index:30;
@@ -1082,7 +1086,7 @@
         <button type="button" class="miniBtn" id="docRename" disabled>重命名</button>
         <button type="button" class="miniBtn" id="docExport" disabled title="下载当前关卡到浏览器下载目录；不覆盖文件夹里的同名文件">导出 MD</button>
         <button type="button" class="miniBtn" id="docShare" disabled title="分享当前关卡、总结和动画到公开 GitHub Gist（快捷键 G）" aria-keyshortcuts="G">分享</button>
-        <button type="button" class="miniBtn" id="docHistory" hidden disabled title="查看这个分享 Gist 的历史版本">历史</button>
+        <button type="button" class="miniBtn" id="docHistory" hidden disabled title="查看这个分享的所有版本，点任意一版切换">版本历史</button>
         <button type="button" class="miniBtn primary" id="docCopy" hidden disabled title="把当前看到的版本复制成自己的关卡；复制后可以编辑和保存">复制成我的关卡</button>
         <button type="button" class="miniBtn" id="docDelete" disabled>删除</button>
         <button type="button" class="miniBtn" id="docImport">导入 MD</button>
@@ -1169,6 +1173,10 @@
     </div>
     <div class="dataBody" id="studyGrid">
       <div class="studyStatus" id="studyStatus">选中“我的关卡”后，Study 会自动载入。</div>
+      <div class="studyShareBar" id="studyShareBar" hidden>
+        <button type="button" class="miniBtn" id="shareHistoryInline" title="打开这个分享的所有版本，点任意一版切换">版本历史 / 切换</button>
+        <span>同一个分享链接下，每次更新都会保留一版。</span>
+      </div>
       <div class="studyLegend">注释只写在「汉字 BPL」；符号 BPL 是无声对照，Python 块只在确实只能用 Python 时出现。</div>
     </div>
   </section>
@@ -3996,6 +4004,8 @@ async function openUserDoc(doc, opts = {}){
   const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = false;
   $('#studyHead').hidden = false;
   syncStudyActionButtons();
+  const shareBar = $('#studyShareBar');
+  if(shareBar) shareBar.hidden = !(isDemo && doc.sharedGistId);
   const status = $('#studyStatus');
   if(status){
     if(isDemo){
@@ -10306,6 +10316,7 @@ async function boot(){
   $('#docImport').addEventListener('click', () => $('#docFile').click());
   $('#docShare').addEventListener('click', openShareModal);
   $('#docHistory').addEventListener('click', openShareHistory);
+  $('#shareHistoryInline').addEventListener('click', openShareHistory);
   $('#docCopy').addEventListener('click', () => copyDemoToUserDoc());
   $('#shareLibraryTop').addEventListener('click', openShareLibrary);
   $('#shareLibraryClose').addEventListener('click', closeShareLibrary);
