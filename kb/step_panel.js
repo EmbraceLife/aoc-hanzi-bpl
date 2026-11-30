@@ -1,0 +1,519 @@
+/* AoC · 逐步执行面板
+   把 dotfield_zh 里的「一句一组、红色方块一点点长大」原样搬到 AoC 的结果卡里。
+   真正算值仍然走 AoC 自己的 BPL WASM；这里只负责逐步展开、排版和点阵图。 */
+window.AOC_STEP = (() => {
+  'use strict';
+
+  const Bi = () => window.AOC_BILINGUAL;
+  const BPL = () => window.BPL_LITE;
+  let cfg = { getModule: null, getSeed: null, prefix: '', version: '' };
+  const configure = c => { cfg = Object.assign(cfg, c || {}); };
+
+  const h = (tag, attrs, ...kids) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'html') el.innerHTML = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat(Infinity)) {
+      if (kid == null || kid === false) continue;
+      el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const note = text => h('div', { class: 'stepNote' }, text);
+
+  /* ── 值 → 形状 / 点阵 ───────────────────────────────────────── */
+  function itemsOf(v) {
+    if (typeof v === 'number') return { shape: [], items: [v] };
+    if (typeof v === 'boolean' || typeof v === 'bigint') return { shape: [], items: [Number(v)] };
+    if (typeof v === 'string') return { shape: [Array.from(v).length], items: Array.from(v) };
+    if (v && Array.isArray(v.shape) && v.data != null) {
+      const d = v.data;
+      const items = ArrayBuffer.isView(d) ? Array.from(d, Number)
+        : Array.from(d, e => (typeof e === 'boolean' || typeof e === 'bigint' ? Number(e) : e));
+      return { shape: v.shape.map(Number), items };
+    }
+    return { shape: [], items: [null] };
+  }
+  function grid(shape) {
+    const k = shape.length;
+    if (k === 0) return { rows: 1, cols: 1, at: () => [0, 0] };
+    if (k === 1) return { rows: 1, cols: shape[0], at: i => [0, i] };
+    const r = shape[k - 2], c = shape[k - 1], P = shape.slice(0, k - 2).reduce((a, b) => a * b, 1);
+    if (P === 1) return { rows: r, cols: c, at: i => [Math.floor(i / c), i % c] };
+    let pc = 1, best = Infinity;
+    for (let n = 1; n <= P; n++) {
+      const pr = Math.ceil(P / n), W = n * c + n - 1, H = pr * r + pr - 1;
+      const e = Math.abs(Math.log(Math.max(W, 1) / Math.max(H, 1)));
+      if (e < best - 1e-9) { best = e; pc = n; }
+    }
+    const pr = Math.ceil(P / pc);
+    return { rows: pr * r + pr - 1, cols: pc * c + pc - 1, at: i => {
+      const p = Math.floor(i / (r * c)), q = i % (r * c);
+      return [Math.floor(p / pc) * (r + 1) + Math.floor(q / c), (p % pc) * (c + 1) + q % c];
+    } };
+  }
+  const BOX = { box: true };
+  const shapeText = sh => (sh.length ? sh.join('×') : '一个数');
+  function layout(v) {
+    const top = itemsOf(v), g = grid(top.shape);
+    const nested = top.items.some(e => e && typeof e === 'object');
+    let rows, cols, cells, flat = null, blocks = null, label = shapeText(top.shape);
+    if (!nested) {
+      rows = g.rows; cols = g.cols; cells = new Array(rows * cols).fill(null);
+      top.items.forEach((e, i) => { const [r, c] = g.at(i); cells[r * cols + c] = e; });
+      if (top.shape.length <= 2 && top.items.every(e => typeof e === 'number')) {
+        flat = (r, c) => (top.shape.length === 2 ? r * cols + c : top.shape.length === 1 ? c : 0);
+      }
+    } else {
+      const inner = top.items.map(e => (e && typeof e === 'object' ? itemsOf(e) : { shape: [], items: [e] }));
+      const ig = inner.map(x => grid(x.shape));
+      const br = Math.max(1, ...ig.map(x => x.rows)), bc = Math.max(1, ...ig.map(x => x.cols));
+      rows = g.rows * br + Math.max(0, g.rows - 1); cols = g.cols * bc + Math.max(0, g.cols - 1);
+      if (rows * cols > 40000) return { rows: 1, cols: 1, cells: [], scale: 1, label: label + '，太大画不下' };
+      cells = new Array(rows * cols).fill(null); blocks = [];
+      inner.forEach((x, i) => {
+        const [R, C] = g.at(i);
+        blocks.push([R * (br + 1), C * (bc + 1), ig[i].rows, ig[i].cols]);
+        x.items.forEach((e, j) => {
+          const [r, c] = ig[i].at(j);
+          cells[(R * (br + 1) + r) * cols + C * (bc + 1) + c] = e && typeof e === 'object' ? BOX : e;
+        });
+      });
+      const sh = new Set(inner.map(x => shapeText(x.shape)));
+      const what = sh.size === 1 ? [...sh][0] : '形状不一';
+      label = top.shape.length ? `${label} 的 ${what}` : `包起来的 ${what}`;
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (const e of cells) if (typeof e === 'number' && Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
+    return { rows, cols, cells, scale: 1, label, range: lo <= hi ? [lo, hi] : null, flat, blocks };
+  }
+
+  const POS = '#f4f6f9', NEG = '#ff4433', FAINT = '#3a3f47', ZERO = '#2b3038', FRAME = '#2a2e36';
+  function fit(canvas) {
+    const dpr = Math.min(3, window.devicePixelRatio || 1), cw = canvas.clientWidth || 64;
+    if (canvas.width !== Math.round(cw * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(cw * dpr); }
+    return canvas.width;
+  }
+  function draw(canvas, lay) {
+    const size = fit(canvas), ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    if (!lay || !lay.rows || !lay.cols) return;
+    const cell = size / Math.max(lay.rows, lay.cols);
+    const ox = (size - cell * lay.cols) / 2, oy = (size - cell * lay.rows) / 2;
+    let font = false;
+    if (lay.blocks) {
+      ctx.strokeStyle = FRAME; ctx.lineWidth = Math.max(1, cell * 0.07);
+      for (const [r, c, hh, ww] of lay.blocks) {
+        const pad = cell * 0.2;
+        ctx.beginPath();
+        (ctx.roundRect ? ctx.roundRect.bind(ctx) : ctx.rect.bind(ctx))(ox + c * cell - pad, oy + r * cell - pad, ww * cell + 2 * pad, hh * cell + 2 * pad, cell * 0.3);
+        ctx.stroke();
+      }
+    }
+    const speck = cell * 0.09;
+    for (let r = 0; r < lay.rows; r++) for (let c = 0; c < lay.cols; c++) {
+      const e = lay.cells[r * lay.cols + c];
+      if (e == null) continue;
+      const x = ox + cell * (c + 0.5), y = oy + cell * (r + 0.5);
+      if (typeof e === 'number') {
+        const v = Number.isFinite(e) ? e / lay.scale : e > 0 ? 1 : e < 0 ? -1 : 0;
+        if (!v || Math.abs(v) * 0.47 < 0.09) {
+          if (speck >= 0.6) { ctx.fillStyle = ZERO; ctx.beginPath(); ctx.arc(x, y, speck, 0, Math.PI * 2); ctx.fill(); }
+          if (!v) continue;
+        }
+        ctx.fillStyle = v > 0 ? POS : NEG;
+        ctx.beginPath(); ctx.arc(x, y, Math.min(1, Math.abs(v)) * cell * 0.47, 0, Math.PI * 2); ctx.fill();
+      } else if (typeof e === 'string') {
+        if (!e.trim()) {
+          if (speck >= 0.6) { ctx.fillStyle = ZERO; ctx.beginPath(); ctx.arc(x, y, speck, 0, Math.PI * 2); ctx.fill(); font = false; }
+          continue;
+        }
+        if (!font) {
+          ctx.font = `${Math.max(6, cell * 0.78)}px SAX2B, 'PingFang SC', sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = POS; font = true;
+        }
+        ctx.fillText(e, x, y + cell * 0.04);
+      } else {
+        ctx.strokeStyle = FAINT; ctx.lineWidth = Math.max(1, cell * 0.06);
+        ctx.strokeRect(x - cell * 0.3, y - cell * 0.3, cell * 0.6, cell * 0.6);
+      }
+    }
+  }
+
+  /* ── 结果文字：固定 6 格宽、前 5 + … + 后 5 ─────────────────── */
+  const W = 6, CAP = 10, KEEP = 5;
+  const numText = x => {
+    if (x && typeof x === 'object' && Array.isArray(x.shape)) return '包着 ' + shapeText(x.shape.map(Number));
+    if (x && typeof x === 'object') return '?';
+    if (typeof x !== 'number') return typeof x === 'string' ? JSON.stringify(x) : String(x);
+    if (!Number.isFinite(x)) return String(x);
+    let t = Number.isInteger(x) ? String(x) : String(+x.toPrecision(4));
+    if (t.length > W) t = String(+x.toFixed(3));
+    return t.replace(/-/g, '¯');
+  };
+  const cell = t => t.padStart(W, ' ');
+  const dimIdx = n => (n <= CAP ? Array.from({ length: n }, (_, i) => i)
+    : [0, 1, 2, 3, 4, '…'].concat(Array.from({ length: KEEP }, (_, i) => n - KEEP + i)));
+  function flatText(shape, items) {
+    if (!shape.length) return cell(numText(items[0]));
+    const n = shape[0], rest = shape.slice(1), stride = Math.max(1, Math.round(items.length / n));
+    const parts = dimIdx(n).map(i => i === '…' ? ' …' : flatText(rest, items.slice(i * stride, (i + 1) * stride)));
+    return '[' + parts.join(',') + ']';
+  }
+  function resultText(v) {
+    const it = itemsOf(v);
+    if (!it.items.length) return '空';
+    if (!it.shape.length) return numText(it.items[0]);
+    const pre = it.shape.length === 1 ? `${it.shape[0]} 个` : shapeText(it.shape);
+    if (it.shape.length === 1) {
+      const one = flatText(it.shape, it.items);
+      return `${pre}：` + (one.length + pre.length > 66 ? '\n' : '') + one;
+    }
+    const rows = it.shape[0], rest = it.shape.slice(1), stride = Math.max(1, Math.round(it.items.length / rows));
+    const lines = dimIdx(rows).map(i => i === '…' ? '[' + cell('…') + ']' : flatText(rest, it.items.slice(i * stride, (i + 1) * stride)));
+    return `${pre}：\n` + lines.join('\n');
+  }
+
+  /* ── 代码逐字格 + 红色方块 ─────────────────────────────────── */
+  let FNS = '', OPS = '';
+  function glyphSets() {
+    const B = BPL();
+    if (!B) return;
+    FNS = B.FNGLYPHS || '';
+    OPS = (B.MONOPS || '') + (B.DYOPS || '');
+  }
+  function codeCells(code, hl) {
+    const cps = Array.from(code);
+    let out = '', inStr = false;
+    for (let i = 0; i < cps.length; i++) {
+      const c = cps[i];
+      if (hl && i === hl[0]) out += '<mark class="hl">';
+      let cls = null;
+      if (c === '"') { cls = 'c-str'; inStr = !inStr; }
+      else if (inStr) cls = 'c-str';
+      else if (/[0-9¯∞⍬ₓᵣ]/.test(c) || (c === '.' && /[0-9]/.test(cps[i + 1] || ''))) cls = 'c-num';
+      else if (FNS.includes(c)) cls = 'c-fn';
+      else if (OPS.includes(c) || '²⁻¹ᵀˢ'.includes(c)) cls = 'c-op';
+      else if ('[](){}◇;←?'.includes(c)) cls = 'c-p';
+      out += `<i class="cc${cls ? ' ' + cls : ''}">${c === ' ' ? '&#160;' : esc(c)}</i>`;
+      if (hl && i + 1 === hl[1]) out += '</mark>';
+    }
+    return out;
+  }
+  function closeOpen(s) {
+    const pair = { '(': ')', '[': ']', '{': '}' };
+    const stack = []; let q = null;
+    for (const ch of Array.from(s)) {
+      if (q) { if (ch === q) q = null; continue; }
+      if (ch === "'" || ch === '"') { q = ch; continue; }
+      if (pair[ch]) stack.push(pair[ch]);
+      else if (ch === ')' || ch === ']' || ch === '}') { if (stack[stack.length - 1] === ch) stack.pop(); }
+    }
+    return s + stack.reverse().join('');
+  }
+  const sameValue = (a, b) => {
+    try {
+      const A = itemsOf(a), B = itemsOf(b);
+      return JSON.stringify(A.shape) === JSON.stringify(B.shape) && JSON.stringify(A.items) === JSON.stringify(B.items);
+    } catch (e) { return false; }
+  };
+
+  function gloss(n, cps) {
+    const B = BPL(), f = n.fn, T = x => cps.slice(x.span[0], x.span[1]).join('');
+    const nm = (g, dy) => (Bi() ? Bi().nameOf(g, dy) : g);
+    if (!f) return '';
+    if (f.k === 'prim') return nm(f.g, !!n.left);
+    if (f.k === 'derived') return `${nm(f.op, true)} · ${T(f.L)}`;
+    if (f.k === 'inverse') return '逆运算';
+    if (f.k === 'fork') return '分叉：(f ω) g (h ω)';
+    if (f.k === 'atop') return '套娃：f (g ω)';
+    if (f.k === 'dfn') return '自定义函数';
+    if (f.k === 'bound') return '绑定参数';
+    return '';
+  }
+
+  /* ── 逐步计划：真账本 + 草稿本 ─────────────────────────────── */
+  const STEP_CAP = 10;
+  async function planSteps(symCode, seedItems, names) {
+    const B = BPL();
+    if (!B) return null;
+    const plan = B.planProgram(symCode, Array.from(names || []));
+    if (plan.error) return null;
+    const nodes = plan.nodes || [];
+    if (!nodes.length) return null;
+    const cps = Array.from(symCode);
+    const calls = B.planCalls(plan);
+    const mod = await cfg.getModule();
+    if (!mod) return null;
+    const prefix = cfg.prefix || '';
+
+    const clean = new mod.Session(), draft = new mod.Session();
+    const replay = sess => {
+      for (const s of seedItems || []) {
+        const code = String(s.code || '');
+        if (!code.trim()) continue;
+        try { sess.run(prefix + code, () => {}); } catch (e) {}
+      }
+    };
+    replay(clean); replay(draft);
+
+    const bare = s => s.replace(/[ \t\n]/g, '');
+    const groups = [];
+    for (let k = 0; k < nodes.length; k++) {
+      const st = nodes[k].span[0], en = nodes[k].span[1];
+      const text = cps.slice(st, en).join('');
+      const mine = calls.filter(c => c.span[0] >= st && c.span[0] < en);
+      const d = new mod.Session();
+      // 草稿本：每句开新的，把前面几句按顺序重放。
+      replay(d);
+      for (let j = 0; j < k; j++) { try { d.eval(prefix + groups[j].text); } catch (e) {} }
+      const steps = [], noff = st;
+      for (const c of mine.slice(0, STEP_CAP)) {
+        const ct = cps.slice(c.span[0], c.span[1]).join('');
+        const cand = closeOpen(ct), ran = bare(cand);
+        try { steps.push({ node: c, value: d.eval(prefix + cand), ran, span: [c.span[0] - noff, c.span[1] - noff] }); }
+        catch (e) { steps.push({ node: c, hide: true, span: [c.span[0] - noff, c.span[1] - noff] }); }
+      }
+      const lastStep = steps[steps.length - 1];
+      const covered = !!(lastStep && !lastStep.hide && lastStep.ran === bare(text));
+      if (!covered) { try { d.eval(prefix + text); } catch (e) {} }
+      let cleanValue, err = null, onlyFn = false;
+      try { cleanValue = clean.eval(prefix + text); }
+      catch (e) {
+        const msg = String((e && e.message) || e).split('\n')[0];
+        if (/cross into JavaScript|can't cross/i.test(msg)) onlyFn = true; else err = msg;
+      }
+      const value = (covered && lastStep.value !== undefined) ? lastStep.value : cleanValue;
+      const shown = steps.filter(s => !s.hide).length;
+      groups.push({ span: [st, en], text, steps, value, err, onlyFn, covered: covered && lastStep.value !== undefined,
+        rest: Math.max(0, mine.length - Math.max(shown, covered && lastStep.value !== undefined ? 1 : 0)) });
+      if (err) break;
+    }
+    let verified = null;
+    try {
+      const vs = new mod.Session();
+      replay(vs);
+      const auth = vs.eval(prefix + symCode);
+      const last = groups[groups.length - 1];
+      verified = (!last.err && last.value !== undefined) ? sameValue(auth, last.value) : null;
+    } catch (e) { verified = null; }
+    return { groups, verified, total: nodes.length };
+  }
+
+  /* ── 渲染 ─────────────────────────────────────────────────── */
+  const BASE_FS = 10.24, BASE_CODE_FS = 16;
+  function fitMeta(meta, txt) {
+    const lines = txt.split('\n');
+    let L = 0;
+    for (const ln of lines) {
+      let w = 0;
+      for (const ch of ln) w += (ch.charCodeAt(0) > 0x2e7f && ch !== '…') ? 2 : 1;
+      if (w > L) L = w;
+    }
+    const avail = (meta.clientWidth || 480) - 6;
+    if (!L || !avail) { meta.style.fontSize = BASE_FS + 'px'; return; }
+    meta.style.fontSize = Math.max(6.2, Math.min(BASE_FS, avail / (L * 0.6))).toFixed(2) + 'px';
+  }
+  function fitCodeRow(el) {
+    const L = Number(el.dataset.len) || 0;
+    if (!L) return;
+    const avail = (el.clientWidth || 480) - 4;
+    if (!avail) return;
+    el.style.fontSize = Math.max(7, Math.min(BASE_CODE_FS, avail / (1.2 * L))).toFixed(2) + 'px';
+  }
+  function stepRow(hzHTML, symHTML, fnText, glossText, cv, meta, hzLen, symLen) {
+    const hz = h('div', { class: 'stepSrc', html: hzHTML });
+    const sym = h('div', { class: 'stepSym', html: symHTML });
+    hz.dataset.len = String(hzLen); sym.dataset.len = String(symLen);
+    return h('li', { class: 'stepRow' }, cv, h('div', { class: 'stepRight' },
+      hz, sym, h('div', { class: 'stepGl' }, fnText ? h('b', {}, fnText) : null, fnText ? ' ' : null, glossText), meta));
+  }
+
+  async function render(host, info) {
+    const body = host.querySelector('.stepBody');
+    if (!body) return;
+    body.innerHTML = '<div class="stepNote">正在展开这一步…</div>';
+    const raw = String(info.code || '');
+    if (!raw.trim()) { body.replaceChildren(note('这一行是空的。')); return; }
+    const B = BPL();
+    if (!B) { body.replaceChildren(note('逐步展开的解析器没加载上。')); return; }
+    glyphSets();
+    const symCode = Bi() ? Bi().toBpl(raw) : raw;
+    let plan;
+    try {
+      const seed = cfg.getSeed ? cfg.getSeed(info.row, raw, info.lang, info.start) : [];
+      const names = new Set(cfg.getNames ? cfg.getNames() : []);
+      for(const it of (seed || [])){
+        const code = String(it.code || '');
+        for(const m of code.matchAll(/(^|\n|◇)\s*([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*)\s*(←|是)/g)) names.add(m[2]);
+      }
+      plan = await planSteps(symCode, seed || [], names);
+    } catch (e) { plan = null; console.warn('逐步展开失败', e); }
+    if (!plan) { body.replaceChildren(note('该代码的逐步展开暂不可用。结果照常显示。')); return; }
+    const { groups, verified, total } = plan;
+    const cps = Array.from(symCode);
+
+    const typedHanzi = Bi() ? Bi().toBpl(raw) !== raw : false;
+    const hzText = typedHanzi ? raw : (Bi() ? Bi().toHanzi(raw) : raw);
+    const symText = typedHanzi ? (Bi() ? Bi().toBpl(raw) : raw) : raw;
+    const sameLen = Array.from(hzText).length === Array.from(symText).length;
+
+    const root = h('div', { class: 'stepPanel' });
+    if (!host.querySelector('.stepHead')) {
+      root.append(h('div', { class: 'stepIntro' }, '一句一组，从上往下排：第 1 句在最上面，第 2 句接在下面。同一个 session 里一句跑完，它造出来的变量（比如 s、n）留给下面几句用；每张小图是这一句里某次调用的结果，句子末尾那张是这一句算出来的值。只对 BPL 代码做展开。'));
+    }
+    const list = h('ol', { class: 'stepList' });
+    const paints = [];
+    const stepNote = text => h('li', { class: 'stepNote' }, text);
+
+    const oneStepRow = (parent, g, gi, s, hzStr, symStr, noff, box) => {
+      const n = s.node;
+      const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
+      paints.push({ kind: 'step', gi, si: g.steps.indexOf(s), cv, meta });
+      const fnText = cps.slice(n.fn.span[0], n.fn.span[1]).join('');
+      const gl = gloss(n, cps);
+      const b = box || s.span;
+      const symSpan = [b[0] - noff, b[1] - noff];
+      const span = sameLen ? symSpan : null;
+      parent.append(stepRow(
+        codeCells(hzStr, span), codeCells(symStr, symSpan),
+        gl === fnText ? '' : fnText, `${gl} · ${n.left ? '双目' : '单目'}`,
+        cv, meta, Array.from(hzStr).length, Array.from(symStr).length));
+    };
+
+    groups.forEach((g, gi) => {
+      const st = g.span[0], en = g.span[1], isLast = gi === groups.length - 1;
+      const visSteps = g.steps.filter(s => !s.hide);
+      const grow = [];
+      let lo = Infinity, hi = -Infinity;
+      for (const s of visSteps) { lo = Math.min(lo, s.span[0]); hi = Math.max(hi, s.span[1]); grow.push([lo, hi]); }
+
+      if (groups.length === 1) {
+        visSteps.forEach((s, i) => oneStepRow(list, g, gi, s, hzText, symText, 0, grow[i]));
+        if (!visSteps.length && !g.onlyFn && g.value !== undefined) {
+          const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
+          paints.push({ kind: 'group', gi, cv, meta });
+          const row = h('li', { class: 'stepRow' }, cv, h('div', { class: 'stepRight' },
+            h('div', { class: 'stepSrc', html: codeCells(hzText, sameLen ? [0, Array.from(hzText).length] : null) }),
+            h('div', { class: 'stepSym', html: codeCells(symText, [0, Array.from(symText).length]) }),
+            h('div', { class: 'stepGl' }, '这一句没有函数调用，直接算出一个值'), meta));
+          row.querySelectorAll('.stepSrc, .stepSym').forEach(el => { el.dataset.len = String(Array.from(el.textContent).length); });
+          list.append(row);
+        }
+        if (g.rest) list.append(stepNote(`还有 ${g.rest} 个调用没显示。`));
+        return;
+      }
+
+      const gHz = sameLen ? Array.from(hzText).slice(st, en).join('') : null;
+      const gSym = Array.from(symText).slice(st, en).join('');
+      const wholeSym = [0, Array.from(gSym).length];
+      const wholeHz = sameLen ? [0, Array.from(gHz).length] : null;
+      const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
+      paints.push({ kind: 'group', gi, cv, meta });
+      const grpRow = h('li', { class: 'stepRow grpRow' }, cv, h('div', { class: 'stepRight' },
+        h('div', { class: 'stepSrc', html: codeCells(gHz != null ? gHz : gSym, wholeHz) }),
+        gHz != null ? h('div', { class: 'stepSym', html: codeCells(gSym, wholeSym) }) : null,
+        h('div', { class: 'stepGl' }, isLast ? '这一句算出来的值 · 下一张图' : '这一句算出来的值'), meta));
+      grpRow.querySelectorAll('.stepSrc, .stepSym').forEach(el => { el.dataset.len = String(Array.from(el.textContent).length); });
+
+      const shown = g.covered ? visSteps.slice(0, -1) : visSteps;
+      const stmtLen = Array.from(gSym).length;
+      while (shown.length && grow[shown.length - 1][0] <= 0 && grow[shown.length - 1][1] >= stmtLen) shown.pop();
+      const sub = h('ol', { class: 'stepList stepSub' });
+      shown.forEach((s, i) => oneStepRow(sub, g, gi, s, gHz != null ? gHz : gSym, gSym, 0, grow[i]));
+      if (g.rest) sub.append(stepNote(`这一句还有 ${g.rest} 个调用没显示。`));
+      list.append(h('li', { class: 'stepGroup' }, h('div', { class: 'stepGroupNo' }, `第 ${gi + 1} 句`), sub, grpRow));
+    });
+
+    if (groups.length < total) list.append(stepNote('后面的句子没展开：前面那句就没跑通。'));
+    if (verified === false) list.append(stepNote('这句程序的逐句结果和整段跑出来的对不上，只当参考。'));
+
+    root.append(list);
+    body.replaceChildren(root);
+    requestAnimationFrame(() => {
+      list.querySelectorAll('.stepSrc, .stepSym').forEach(fitCodeRow);
+      const body = host.closest('.resBody');
+      if (body) {
+        const br = body.getBoundingClientRect(), hr = host.getBoundingClientRect();
+        if (hr.top < br.top || hr.bottom > br.bottom) body.scrollTop += hr.top - br.top - 8;
+      }
+      paints.forEach(p => {
+        let st;
+        if (p.kind === 'fn') st = { value: info.value };
+        else {
+          const g = groups[p.gi];
+          st = p.kind === 'group' ? { value: g.value, fail: !!g.err, err: g.err } : g.steps[p.si];
+        }
+        const { cv, meta } = p;
+        if (st && st.fail && p.kind === 'group' && st.err) {
+          draw(cv, null); meta.textContent = '这一句跑不通：' + st.err; meta.style.fontSize = ''; return;
+        }
+        if (!st || st.fail || st.value === undefined) {
+          draw(cv, null);
+          const fg = p.kind === 'group' ? groups[p.gi] : null;
+          meta.textContent = (fg && fg.onlyFn) ? '这一句得到的是函数，要喂给图才算得出值' : '单独跑不了';
+          meta.style.fontSize = '';
+          return;
+        }
+        const lay = layout(st.value);
+        draw(cv, lay);
+        const txt = resultText(st.value);
+        meta.textContent = txt;
+        fitMeta(meta, txt);
+      });
+    });
+  }
+
+  /* ── 结果卡里的入口：details.toggle 时懒加载 ───────────────── */
+  function loadHost(host) {
+    if (!host || host.dataset.stepLoaded === '1') return;
+    host.dataset.stepLoaded = '1';
+    render(host, {
+      row: Number(host.dataset.row || -1),
+      code: host.dataset.code || '',
+      lang: host.dataset.lang || 'zh',
+      start: Number(host.dataset.start || 0),
+    }).then(() => {
+      const body = host.closest('.resBody');
+      if(body) body.scrollTop = Math.max(0, host.offsetTop - 10);
+    }).catch(e => {
+      host.dataset.stepLoaded = '0';
+      const b = host.querySelector('.stepBody');
+      if (b) b.replaceChildren(note('逐步展开失败了：' + String(e && e.message || e)));
+    });
+  }
+  function load(fold) { loadHost(fold && fold.closest('.stepHost')); }
+  function refreshCard(host) {
+    const card = host && host.closest('.resCard');
+    if (!card) return;
+    const open = [...card.querySelectorAll('.stepFold[open]')].length;
+    card.classList.toggle('stepOpen', !!open);
+  }
+  function wire(fold) {
+    if (!fold) return;
+    if (fold.dataset.stepWired !== '1') {
+      fold.dataset.stepWired = '1';
+      fold.addEventListener('toggle', () => { if (fold.open) load(fold); });
+    }
+    if (fold.open) load(fold);
+  }
+  document.addEventListener('toggle', e => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const fold = t.closest('details.stepFold');
+    if (fold) { wire(fold); refreshCard(fold.closest('.stepHost')); return; }
+    const item = t.closest('details.diagItem');
+    if (item) {
+      if (item.open) item.querySelectorAll('.stepHost[data-auto="1"]').forEach(loadHost);
+      refreshCard(item);
+    }
+  }, true);
+
+  return { configure, render, wire, loadHost, layout, draw, resultText, itemsOf };
+})();

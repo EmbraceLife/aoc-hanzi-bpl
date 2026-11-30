@@ -1,0 +1,73 @@
+/* AoC · 汉字 ⇄ 符号 逐字互译（逐步执行面板专用）
+   词表直接用 kb/hanzi_data.js 里的 HZMAP / HZBOOK，不另造一套。 */
+window.AOC_BILINGUAL = (() => {
+  'use strict';
+  const HZM = (typeof HZMAP !== 'undefined' ? HZMAP : null) || window.HZMAP || {};
+  const HZB = (typeof HZBOOK !== 'undefined' ? HZBOOK : null) || window.HZBOOK || {};
+  const PHRASES = { '倒置': '⌽₀', '倒': '⌽₀', '纵': '⌽₀', '縱': '⌽₀', '单': 'ˢ', '單': 'ˢ' };
+  const HZ_KEYS = Object.keys(HZM).filter(k => k.length > 1).sort((a, b) => b.length - a.length);
+  const SYM_KEYS = Object.keys(HZB).filter(k => k.length > 1).sort((a, b) => b.length - a.length);
+
+  function leftIsValue(chars, i) {
+    let j = i - 1;
+    while (j >= 0 && /\s/.test(chars[j])) j--;
+    if (j < 0) return false;
+    const c = chars[j];
+    return c === ')' || c === ']' || /[A-Za-z0-9]/.test(c) || '甲乙丙丁⎕⍺⍵'.includes(c);
+  }
+
+  function toBpl(text) {
+    const chars = Array.from(String(text || ''));
+    let out = '', q = null;
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      if (q) { out += ch; if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") { q = ch; out += ch; continue; }
+      let hit = null;
+      for (const key of HZ_KEYS) if (chars.slice(i, i + Array.from(key).length).join('') === key) { hit = key; break; }
+      if (!hit) {
+        for (const key of Object.keys(PHRASES)) if (chars.slice(i, i + Array.from(key).length).join('') === key) { hit = key; break; }
+      }
+      if (hit) {
+        out += HZM[hit] || PHRASES[hit];
+        i += Array.from(hit).length - 1;
+        continue;
+      }
+      if (HZM[ch]) { out += HZM[ch]; continue; }
+      out += ch;
+    }
+    return out;
+  }
+
+  function toHanzi(text) {
+    const chars = Array.from(String(text || ''));
+    let out = '', q = null;
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      if (q) { out += ch; if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") { q = ch; out += ch; continue; }
+      let glyph = ch, used = 1;
+      for (const key of SYM_KEYS) {
+        if (chars.slice(i, i + Array.from(key).length).join('') === key) { glyph = key; used = Array.from(key).length; break; }
+      }
+      const rec = HZB[glyph];
+      if (!rec) { out += glyph; i += used - 1; continue; }
+      const dy = leftIsValue(chars, i);
+      const nm = (dy && (rec.d || rec.m)) || rec.m || rec.d;
+      out += (nm && nm.z) || g;
+      i += used - 1;
+    }
+    return out;
+  }
+
+  const ALIAS = { '−': '-', '⍳': 'ι', '⍴': 'ρ', '⍺': 'α', '⍵': 'ω', '⍟': '⊛', '⋄': '◇' };
+  function nameOf(glyph, dyadic) {
+    const g = ALIAS[glyph] || glyph;
+    const rec = HZB[g];
+    if (!rec) return glyph;
+    const nm = (dyadic && (rec.d || rec.m)) || rec.m || rec.d;
+    return (nm && nm.z) || glyph;
+  }
+
+  return { toBpl, toHanzi, nameOf };
+})();
