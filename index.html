@@ -10254,20 +10254,49 @@ function storeResult(rec, lang){
   rec.results[lang] = captureResult(rec);
   scheduleWorkspaceSave({ markDoc:false });
 }
-function applyResult(rec, r){
+function hydrateRestoredStep(rec, lang){
+  const body = rec && rec.resBody;
+  if(!body || body.querySelector('.stepHost')) return;
+  const code = String((rec.tas && rec.tas[lang] && rec.tas[lang].value) || rec.code || '').trim();
+  if(!code) return;
+  const row = S.rows.indexOf(rec);
+  const wrap = body.querySelector('.diagWrap');
+  if(wrap){
+    const chunks = splitCodeChunks(code);
+    wrap.querySelectorAll('details.diagItem').forEach(it => {
+      if(it.querySelector('.stepHost')) return;
+      const val = it.querySelector('.diagVal');
+      if(!val) return;
+      const label = String((it.querySelector('.diagLabel') || {}).textContent || '');
+      const m = label.match(/第\s*(\d+)|Line\s*(\d+)/i);
+      const start = Number(it.dataset.lineStart || (m && (m[1] || m[2])) || 0);
+      if(!start) return;
+      const chunk = chunks.find(c => Number(c.start) === start);
+      if(!chunk) return;
+      const html = stepHostHTML({ row, code:chunk.text, lang, start }, true);
+      if(html) val.insertAdjacentHTML('beforeend', html);
+    });
+    return;
+  }
+  if(body.querySelector('.errBox,.placeholder')) return;
+  const html = stepHostHTML({ row, code, lang, start:0 }, false);
+  if(html) body.insertAdjacentHTML('beforeend', html);
+}
+function applyResult(rec, r, lang){
   rec.resHead.className = r.headClass || 'resHead';
   const strong = rec.resHead.querySelector('strong');
   if(strong) strong.textContent = r.title || '结果';
   rec.resCount.textContent = r.count || '';
   rec.resCount.__aocI18nZh = undefined;
   rec.resBody.innerHTML = r.body || '<div class="placeholder">还没有结果。</div>';
+  hydrateRestoredStep(rec, lang || rec.lang);
   wireCharts(rec);
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();
 }
 function renderResultForLang(rec, lang){
   const r = rec.results && rec.results[lang];
-  if(r){ applyResult(rec, r); return; }
+  if(r){ applyResult(rec, r, lang); return; }
   const meta = LANG_META[lang] || LANG_META.bpl;
   rec.resHead.className = 'resHead';
   const strong = rec.resHead.querySelector('strong');
