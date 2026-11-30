@@ -196,6 +196,9 @@
   .ptool.share:disabled{opacity:.45;cursor:not-allowed;background:#eaf4fb;border-color:#7fa7c0;color:#285876}
   .ptool.library{border-color:#a9b8ac;background:#eef4ef;color:#385b47;font-weight:600}
   .ptool.library:hover{background:#e2eee6;border-color:#7b9a84;color:#264534}
+  .ptool.version{border-color:#d9b28d;background:#fdf8f2;color:#7a431f;font-weight:600}
+  .ptool.version:hover{background:#f7e8d9;border-color:#c98d5e}
+  .ptool.version[hidden]{display:none}
   .shareLibBadge{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;margin-left:5px;border-radius:999px;background:#7b9a84;color:#fff;font:10px/1 var(--mono)}
   .shareLibBadge[hidden]{display:none}
 
@@ -1005,6 +1008,7 @@
       <button type="button" class="ptool save" id="saveStudy" title="保存到当前浏览器的我的关卡草稿，不会写本地文件；按 S 保存浏览器草稿，⌘S / Ctrl+S 才写入已绑定文件夹" aria-keyshortcuts="S" disabled>保存 Study</button>
       <button type="button" class="ptool share" id="shareTop" title="分享当前我的关卡到公开 Gist 或 Gitee 仓库（快捷键 G）" aria-keyshortcuts="G" disabled>分享</button>
       <button type="button" class="ptool library" id="shareLibraryTop" title="查看分享库：所有分享过的 Gist / Gitee 仓库、复制链接、改名">分享库<span class="shareLibBadge" id="shareLibraryBadge" hidden></span></button>
+      <button type="button" class="ptool version" id="shareVersionTop" hidden title="这个分享有多个版本；点这里打开版本列表，切换旧版">版本历史 / 切换</button>
       <span class="keysWrap">
         <button type="button" class="keysBtn" id="keysBtn" aria-describedby="keysTip" aria-label="快捷键" title="快捷键">快捷键</button>
         <span class="keysTip" id="keysTip" role="tooltip">
@@ -1886,7 +1890,6 @@ function setPanelOpen(name, open, persist){
   if(persist) writePanelState();
 }
 function togglePanel(name){
-  if(name === 'study' && S.storageMode === 'cloud') return;
   const panel = name === 'summary' ? $('#summaryPanel') : name === 'problem' ? $('#problemPanel') : name === 'data' ? $('#dataPanel') : name === 'anim' ? $('#animPanel') : $('#studyPanel');
   if(panel) setPanelOpen(name, panel.hidden, true);
 }
@@ -2725,6 +2728,12 @@ function renderDocList(){
     const sharedOpen = S.demoActive && !!(S.demoDoc && S.demoDoc.sharedGistId);
     histBtn.hidden = !sharedOpen;
     histBtn.disabled = !sharedOpen;
+  }
+  const versionTop = $('#shareVersionTop');
+  if(versionTop){
+    const sharedOpen = S.demoActive && !!(S.demoDoc && S.demoDoc.sharedGistId);
+    versionTop.hidden = !sharedOpen;
+    versionTop.disabled = !sharedOpen;
   }
   syncStudyActionButtons();
   const copyBtn = $('#docCopy');
@@ -5168,6 +5177,7 @@ async function loadSharedGitee(id, rev){
   }
   const hist = $('#docHistory');
   if(hist){ hist.hidden = false; hist.disabled = false; }
+  setPanelOpen('study', true, false);
   return doc;
 }
 async function loadSharedGist(id, rev, provider){
@@ -5235,6 +5245,7 @@ async function loadSharedGist(id, rev, provider){
   }
   const hist = $('#docHistory');
   if(hist){ hist.hidden = false; hist.disabled = false; }
+  setPanelOpen('study', true, false);
   return doc;
 }
 async function loadSharedFromQuery(){
@@ -10317,6 +10328,7 @@ async function boot(){
   $('#docShare').addEventListener('click', openShareModal);
   $('#docHistory').addEventListener('click', openShareHistory);
   $('#shareHistoryInline').addEventListener('click', openShareHistory);
+  $('#shareVersionTop').addEventListener('click', openShareHistory);
   $('#docCopy').addEventListener('click', () => copyDemoToUserDoc());
   $('#shareLibraryTop').addEventListener('click', openShareLibrary);
   $('#shareLibraryClose').addEventListener('click', closeShareLibrary);
