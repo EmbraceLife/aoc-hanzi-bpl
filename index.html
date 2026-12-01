@@ -1544,9 +1544,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.112"></script>
-<script src="kb/step_lang.js?v=0.1.112"></script>
-<script src="kb/step_panel.js?v=0.1.112"></script>
+<script src="kb/bpl_lite.js?v=0.1.113"></script>
+<script src="kb/step_lang.js?v=0.1.113"></script>
+<script src="kb/step_panel.js?v=0.1.113"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -7989,6 +7989,13 @@ function bplValuePayload(v, bplText){
   const shape = v.shape ? Array.from(v.shape).map(Number) : null;
   const raw = bplDataArray(v);
   if(shape && raw){
+    // 盒子本身是标量（shape []），里面只装一个值。原来这里掉进了最后的 JSON 兜底，
+    // 最终答案会显示成 {"shape":[],"data":[...]}；现在先打开盒子，把里面那个值交给正常渲染。
+    // 只在展示层展开，真正的包值仍原样留在 BPL 会话里。
+    if(shape.length === 0 && raw.length === 1){
+      const inner = bplValuePayload(raw[0], bplText);
+      if(inner && inner.kind) return { ...inner, boxed:true };
+    }
     if(shape.length === 1){
       let items = raw.map(x => typeof x === 'bigint' ? Number(x) : bplCell(x));
       // BPL 原生文本才是布尔的可靠依据：引擎的 JS 值会把布尔数组写成 0/1。
@@ -8020,20 +8027,21 @@ function bplValuePayload(v, bplText){
 // 长结果只画前 5 和后 5 行/项，避免一次性塞几千个 DOM 结点；完整值仍留在 BPL 会话里。
 function payloadSummary(p){
   if(!p) return '结果';
+  const box = p.boxed ? '包着 · ' : '';
   if(p.kind === 'table'){
     const ti = bplTableTypeInfo(p.rows);
     const pv = resultPreview(p.row_count);
-    return `表 · ${fmt(p.row_count)} 行 × ${(p.columns || []).length} 列${ti.text ? ' · ' + ti.text : ''}${pv.truncated ? ` · 显示前 ${pv.head} 行和后 ${pv.tail} 行` : ''}`;
+    return `${box}表 · ${fmt(p.row_count)} 行 × ${(p.columns || []).length} 列${ti.text ? ' · ' + ti.text : ''}${pv.truncated ? ` · 显示前 ${pv.head} 行和后 ${pv.tail} 行` : ''}`;
   }
   if(p.kind === 'series'){
     const ti = bplTypeInfo(p.items);
     const pv = resultPreview(p.row_count);
-    return `数列 · ${fmt(p.row_count)} 项${ti.text ? ' · ' + ti.text : ''}${pv.truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
+    return `${box}数列 · ${fmt(p.row_count)} 项${ti.text ? ' · ' + ti.text : ''}${pv.truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
   }
-  if(p.kind === 'scalar') return '标量 · 数字';
-  if(p.kind === 'exact') return (p.text === '$t' || p.text === '$f') ? '布尔' : '精确值';
-  if(p.kind === 'text') return p.quote ? '字符串' : '文字';
-  if(p.kind === 'lines') return `多行 · ${(p.lines || []).length} 段`;
+  if(p.kind === 'scalar') return box + '标量 · 数字';
+  if(p.kind === 'exact') return box + ((p.text === '$t' || p.text === '$f') ? '布尔' : '精确值');
+  if(p.kind === 'text') return box + (p.quote ? '字符串' : '文字');
+  if(p.kind === 'lines') return `${box}多行 · ${(p.lines || []).length} 段`;
   if(p.kind === 'noout') return p.label || '无输出';
   return '结果';
 }
@@ -8109,15 +8117,16 @@ function renderPayloadCore(p, meta){
     lines.forEach((t, i) => { h += `<div class="lineItem"><span class="lineNo">${i+1}</span><pre>${escapeHtml(aligned ? aligned[i] : t)}</pre></div>`; });
     return h + '</div>';
   }
+  const box = p.boxed ? '包着 · ' : '';
   if(p.kind === 'scalar'){
-    return `<div class="statLine">标量 · 数字</div><div class="scalar">${escapeHtml(fmt(p.value))}</div>`;
+    return `<div class="statLine">${box}标量 · 数字</div><div class="scalar">${escapeHtml(fmt(p.value))}</div>`;
   }
   if(p.kind === 'text'){
-    return `<div class="statLine">${p.quote ? '字符串' : '文字'}</div><div class="plain">${escapeHtml(p.quote ? fmt(p.text) : p.text)}</div>`;
+    return `<div class="statLine">${box}${p.quote ? '字符串' : '文字'}</div><div class="plain">${escapeHtml(p.quote ? fmt(p.text) : p.text)}</div>`;
   }
   if(p.kind === 'exact'){
     const isBool = p.text === '$t' || p.text === '$f';
-    return `<div class="statLine">${isBool ? '布尔' : '精确值'}</div><div class="scalar exactScalar">${escapeHtml(p.text)}</div>`;
+    return `<div class="statLine">${box}${isBool ? '布尔' : '精确值'}</div><div class="scalar exactScalar">${escapeHtml(p.text)}</div>`;
   }
   if(p.kind === 'series'){
     const rawItems = (p.items || []).map(x => {
@@ -8140,7 +8149,7 @@ function renderPayloadCore(p, meta){
     const numeric = nums.length === rawItems.length && nums.length > 0;
     const nested = rawItems.some(x => Array.isArray(x));
     const ti = bplTypeInfo(rawItems);
-    let head = `<div class="statLine">${nested ? '嵌套数组' : '数列'} · ${fmt(p.row_count)} 项${ti.text ? ' · ' + ti.text : ''}${truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
+    let head = `<div class="statLine">${box}${nested ? '嵌套数组' : '数列'} · ${fmt(p.row_count)} 项${ti.text ? ' · ' + ti.text : ''}${truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
     if(numeric && rawItems.length > 1) head += ` · min ${fmt(lo)} · max ${fmt(hi)}`;
     head += '</div>';
     let body;
@@ -8181,7 +8190,7 @@ function renderPayloadCore(p, meta){
       : allRows.map((r, i) => ({ index:i, row:r }));
     const ti = bplTableTypeInfo(allRows);
     const showColTypes = ti.keys.length > 1;
-    let head = `<div class="statLine">表 · ${fmt(p.row_count)} 行 × ${cols.length} 列${ti.text ? ' · ' + ti.text : ''}${truncated ? ` · 显示前 ${pv.head} 行和后 ${pv.tail} 行` : ''}</div>`;
+    let head = `<div class="statLine">${box}表 · ${fmt(p.row_count)} 行 × ${cols.length} 列${ti.text ? ' · ' + ti.text : ''}${truncated ? ` · 显示前 ${pv.head} 行和后 ${pv.tail} 行` : ''}</div>`;
     let html = '<div class="tableWrap"><table class="result"><thead><tr><th>#</th>';
     cols.forEach((c, j) => {
       const ct = bplTypeInfo(allRows.map(r => (r || [])[j]));
