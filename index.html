@@ -10418,6 +10418,7 @@ function applyResult(rec, r, lang){
   rec.resBody.innerHTML = r.body || '<div class="placeholder">还没有结果。</div>';
   hydrateRestoredStep(rec, lang || rec.lang);
   wireCharts(rec);
+  wireResultScrollbars(rec.resBody);
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();
 }
