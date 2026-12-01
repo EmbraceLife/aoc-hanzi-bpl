@@ -498,5 +498,11 @@
   "大文档较多，可清空全部草稿": "many large documents; clear all drafts",
   "先新建或选择一篇我的关卡，才能上传动画": "Create or select a level before uploading animations",
   "先新建或选择一篇我的关卡，再上传动画。": "Create or select a level before uploading animations.",
-  "同名多光标": "Same-name multi-cursor"
+  "同名多光标": "Same-name multi-cursor",
+  "编辑器里也导出": "Export from the editor too",
+  "在这一格上面插入一个新的代码框": "Insert a new code block above this one",
+  "在这一格下面插入一个新的代码框": "Insert a new code block below this one",
+  "当前没有可导出的关卡。": "There is no level to export.",
+  "导出当前篇（MD + 总结 + 动画）": "Export this level (MD + summary + animation)",
+  "独立站日志 27 条": "Standalone log 27 entries"
 }
