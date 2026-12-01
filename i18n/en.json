@@ -403,6 +403,7 @@
   "运行 · 汉字": "Run · Hanzi",
   "运行 · 符号 BPL": "Run · Symbolic BPL",
   "非展示 · 已折叠": "Not shown · collapsed",
+  "点“展示”展开；名字可改": "Press “Show” to expand; the name is editable",
   "展示 · 已展开": "Shown · expanded",
   "符号写法：": "Symbolic style: ",
   "汉字写法：": "Hanzi style: ",
@@ -506,5 +507,6 @@
   "导出当前篇（MD + 总结 + 动画）": "Export this level (MD + summary + animation)",
   "独立站日志 27 条": "Standalone log 27 entries",
   "独立站日志 28 条": "Standalone log 28 entries",
-  "独立站日志 29 条": "Standalone log 29 entries"
+  "独立站日志 29 条": "Standalone log 29 entries",
+  "独立站日志 30 条": "Standalone log 30 entries"
 }

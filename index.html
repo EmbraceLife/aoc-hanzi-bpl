@@ -351,9 +351,12 @@
   .labrow.displayFolded .codeBar{border-bottom:0;padding-top:7px;padding-bottom:7px}
   .labrow.displayFolded .langSel,
   .labrow.displayFolded .run,
-  .labrow.displayFolded .autoRun,
-  .labrow.displayFolded .del{display:none}
+  .labrow.displayFolded .autoRun{display:none}
   .labrow.displayFolded .foldBadge{display:inline-block}
+  .labrow.displayFolded .foldHint{display:inline-block}
+  .labrow.displayFolded .del{display:inline-flex;align-items:center}
+  .labrow.displayFolded .barPlus{display:grid}
+  .labrow.displayFolded .barActions .addBelow{display:grid}
   .resCard{background:var(--paper);border:1px solid var(--line);border-radius:14px;min-height:118px;
     box-shadow:0 5px 18px rgba(66,53,32,.045);overflow:hidden;
     display:flex;flex-direction:column}
@@ -570,8 +573,15 @@
   .displayToggle.on .eyeSvg{color:#f0c75e}
   .displayToggle .dtLabel{letter-spacing:.04em}
   .foldBadge{display:none;font:10px/1.35 var(--mono);color:#9b8f79;white-space:nowrap}
+  .foldHint{display:none;min-width:0;flex:0 1 auto;font:10px/1.35 var(--mono);color:#807867;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .barActions{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+  .barActions .addBelow{display:none}
   .del{border:0;background:none;color:#a89d8a;cursor:pointer;font-size:10px;padding:2px 1px}
   .del:hover{color:#e8dfcd}
+  .labrow.displayFolded .del{border:1px solid #4f4637;background:#2b2721;border-radius:999px;height:21px;padding:0 7px;
+    color:#ddd3c0;justify-content:center}
+  .labrow.displayFolded .del:hover{background:#3d362b;border-color:#74664f;color:#fff}
   .codeEditor{position:relative;background:var(--code);overflow:hidden}
   .codePaint{position:absolute;inset:0;z-index:0;margin:0;padding:0;overflow:hidden;pointer-events:none;display:none}
   .codePane[data-lang="zh"] .codePaint,
@@ -669,7 +679,6 @@
     font:12px/1 var(--mono);cursor:pointer;display:grid;place-items:center}
   .plus:hover{background:#3d362b;border-color:#74664f}
   .plus.barPlus{width:21px;height:21px;font-size:12px;flex:0 0 auto;vertical-align:middle}
-  .labrow.displayFolded .barPlus{display:none}
   .addRow{display:grid;grid-template-columns:minmax(340px,.92fr) minmax(420px,1.08fr);gap:14px;margin-top:14px}
   .addCode{grid-column:2;border:1px dashed #c7beab;border-radius:13px;background:#f9f5e9;padding:10px 13px;
     display:flex;align-items:center;justify-content:space-between;color:#8b8272;font-size:12.5px}
@@ -1535,9 +1544,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.110"></script>
-<script src="kb/step_lang.js?v=0.1.110"></script>
-<script src="kb/step_panel.js?v=0.1.110"></script>
+<script src="kb/bpl_lite.js?v=0.1.111"></script>
+<script src="kb/step_lang.js?v=0.1.111"></script>
+<script src="kb/step_panel.js?v=0.1.111"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -1706,7 +1715,7 @@ function translatePaneHints(){
     while((n = w.nextNode())) translateTextNode(n);
   });
 }
-const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.run,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.resHead strong,.commentAdd > span:last-child,.foldLabel';
+const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.resHead strong,.commentAdd > span:last-child,.foldLabel';
 function translateRowChrome(){
   document.querySelectorAll(I18N_ROW_CHROME).forEach(el => {
     if(I18N_LOCALE === 'zh'){
@@ -1816,8 +1825,8 @@ async function initI18n(){
   paintQuickStart();
   try{
     const [enRes, zhRes] = await Promise.all([
-      fetch('i18n/en.json?v=11', { cache:'no-store' }),
-      fetch('i18n/zh.json?v=11', { cache:'no-store' }),
+      fetch('i18n/en.json?v=12', { cache:'no-store' }),
+      fetch('i18n/zh.json?v=12', { cache:'no-store' }),
     ]);
     if(enRes.ok) I18N_EN = await enRes.json();
     if(zhRes.ok) I18N_ZH = await zhRes.json();
@@ -8847,16 +8856,20 @@ function addRow(opts = {}){
         <button type="button" class="displayToggle" aria-pressed="false" title="标记为展示：打开「仅展示」后，这一格会保持展开"><span class="eyeGlyph">${EYE_SVG}</span><span class="dtLabel">展示</span></button>
         <span class="codeNo"></span>
         <span class="stepTag${AOC_DATA_TAGS.has(tag) ? ' dataTag' : ''}" contenteditable="true" spellcheck="false" title="${AOC_DATA_TAGS.has(tag) ? '数据格也能改名；改名后会当普通代码格保存' : '点一下就能改这一格的名字'}">${escapeHtml(tag)}</span>
+        <span class="foldHint">点“展示”展开；名字可改</span>
         <span class="spacer"></span>
-        <span class="foldBadge">非展示 · 已折叠</span>
+        <span class="foldBadge" title="点左侧“展示”恢复完整代码；名字可直接改">非展示 · 已折叠</span>
         <select class="langSel" aria-label="选择要显示和运行的语言">
           <option value="bpl"${lang === 'bpl' ? ' selected' : ''}>符号 BPL</option>
           <option value="zh"${lang === 'zh' ? ' selected' : ''}>汉字 BPL</option>
         </select>
         <button type="button" class="run">运行 · ${LANG_META[lang] ? LANG_META[lang].short : '符号'}</button>
         <button type="button" class="autoRun" aria-pressed="false" title="打开后，输入停顿约 0.3 秒就自动运行">边敲边运行</button>
-        <button type="button" class="del" title="删除这一格">删</button>
-        <button type="button" class="plus barPlus addAbove" title="在这一格上面插入一个新的代码框" aria-label="在上面插入一个新的代码框">＋</button>
+        <div class="barActions">
+          <button type="button" class="plus barPlus addAbove" title="在这一格上面插入一个新的代码框" aria-label="在上面插入一个新的代码框">＋</button>
+          <button type="button" class="del" title="删除这一格">删</button>
+          <button type="button" class="plus barPlus addBelow" title="在这一格下面插入一个新的代码框" aria-label="在下面插入一个新的代码框">＋</button>
+        </div>
       </div>
       <div class="codeTrio">${pane('bpl')}${pane('zh')}</div>
       ${opts.en ? `<details class="studyNote"><summary>English 原文</summary><div class="studyNoteBody">
@@ -9093,10 +9106,12 @@ function addRow(opts = {}){
     const tidyTag = () => {
       rec.tag = tagEl.textContent.replace(/\s+/g, ' ').trim();
       tagEl.textContent = rec.tag;
+      tagEl.__aocI18nZh = rec.tag;
     };
     tagEl.addEventListener('focus', () => { tagBefore = rec.tag; });
     tagEl.addEventListener('input', () => {
       rec.tag = tagEl.textContent.replace(/\s+/g, ' ').trim();
+      tagEl.__aocI18nZh = rec.tag;
       if(S.studyLoaded) $('#saveStudy').disabled = false;
       if(study) scheduleStudyTOC();
       scheduleWorkspaceSave();
@@ -9104,13 +9119,14 @@ function addRow(opts = {}){
     tagEl.addEventListener('blur', () => { tidyTag(); if(study) scheduleStudyTOC(); scheduleWorkspaceSave(); });
     tagEl.addEventListener('keydown', e => {
       if(e.key === 'Enter'){ e.preventDefault(); tagEl.blur(); }
-      else if(e.key === 'Escape'){ tagEl.textContent = tagBefore; rec.tag = tagBefore; tagEl.blur(); }
+      else if(e.key === 'Escape'){ e.preventDefault(); tagEl.textContent = tagBefore; rec.tag = tagBefore; tagEl.__aocI18nZh = tagBefore; tagEl.blur(); }
     });
     rec.tagEl = tagEl;
   }
   row.querySelector('.del')?.addEventListener('click', () => removeRow(rec));
   row.querySelector('.codeFoot .plus')?.addEventListener('click', () => insertAfter(rec));
   row.querySelector('.barPlus.addAbove')?.addEventListener('click', () => insertBefore(rec));
+  row.querySelector('.barPlus.addBelow')?.addEventListener('click', () => insertAfter(rec));
   if(rec.autoRun) setAutoRun(rec, true, { schedule:false });
   container.appendChild(row);
   // 注释弹窗挂到 body：不再被代码卡片的 overflow 裁掉，拖高时可以盖住卡片。
@@ -9149,7 +9165,7 @@ function setActiveLang(rec, lang){
   scheduleWorkspaceSave();
 }
 function insertSibling(rec, where, opts = {}){
-  const row = addRow({ ...opts, lang: opts.lang || rec.lang, study: rec.study, section: opts.section != null ? opts.section : rec.section, container: rec.study ? $('#studyRows') : $('#labRows') });
+  const row = addRow({ ...opts, lang: opts.lang || rec.lang, study: rec.study, section: opts.section != null ? opts.section : rec.section, container: rec.study ? $('#studyRows') : $('#labRows'), display: S.displayOnly ? true : !!opts.display });
   if(where === 'before') rec.row.before(row.row);
   else rec.row.after(row.row);
   const reorder = (list, anchor) => {
@@ -9163,7 +9179,7 @@ function insertSibling(rec, where, opts = {}){
   if(rec.study) reorder(S.studyRows, rec);
   renumber();
   scheduleWorkspaceSave();
-  row.ta.focus();
+  row.tas[row.lang]?.focus();
   return row;
 }
 function insertAfter(rec, opts = {}){
