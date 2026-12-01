@@ -363,7 +363,7 @@
   .resHead.bad strong{color:var(--bad)}
   .resHead.warn strong{color:#a35a20}
   .resBody{flex:1 1 auto;min-height:0;padding:11px 13px 14px;
-    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:auto;scrollbar-width:thin}
   .resBody::-webkit-scrollbar{width:8px}
   .resBody::-webkit-scrollbar-thumb{background:#cdbb9e;border-radius:8px}
   .resBody::-webkit-scrollbar-track{background:transparent}
@@ -1535,9 +1535,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.109"></script>
-<script src="kb/step_lang.js?v=0.1.109"></script>
-<script src="kb/step_panel.js?v=0.1.109"></script>
+<script src="kb/bpl_lite.js?v=0.1.110"></script>
+<script src="kb/step_lang.js?v=0.1.110"></script>
+<script src="kb/step_panel.js?v=0.1.110"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -8325,6 +8325,22 @@ function scrollResultPastEdge(e, v){
   }
   return false;
 }
+/* 结果卡里的滚轮“接力”：先把自己滚到边，再交给页面。
+   这里手动接管，避免 .diagVal / .resBody 这类嵌套滚动容器把事件吃掉，
+   尤其是内层明明没有可滚内容、外层又有内容时。 */
+function scrollResultWheel(e, v){
+  if(!v) return false;
+  const max = Math.max(0, v.scrollHeight - v.clientHeight);
+  const delta = e.deltaY;
+  if(!delta) return false;
+  e.preventDefault();
+  if((delta > 0 && v.scrollTop >= max - 1) || (delta < 0 && v.scrollTop <= 1)){
+    window.scrollBy(0, delta);
+  }else{
+    v.scrollTop = Math.max(0, Math.min(max, v.scrollTop + delta));
+  }
+  return true;
+}
 function ensureResultSections(v){
   if(!v || v.querySelector(':scope > .resSections')) return;
   // 旧版本存下来的结果是「逐步 + 输出」平铺的；给它们补上同样的两个折叠段，
@@ -8528,9 +8544,17 @@ function wireHoverResultCard(card){
   // 展开的结果内容自己滚。滚到顶/底后再同方向滚轮，就交给整页，
   // 这样第 4 行看完不会把鼠标“困”在结果框里，也不必移出来再推页面。
   card.addEventListener('wheel', e => {
-    const v = e.target.closest && e.target.closest('.diagVal');
-    if(!v || !card.contains(v)) return;
-    scrollResultPastEdge(e, v);
+    // 结果卡里有两层滚动：外层 .resBody（整张结果卡）和内层 .diagVal（某一行展开的结果）。
+    // 内层能滚时先滚内层；内层不可滚（或已经到底）时，再看外层是否到底；都到底才交给页面。
+    // 这样不会因为新增“逐步 / 结果”两段折叠后，滚轮被外层 resBody 的 contain 吃掉。
+    const val = e.target.closest && e.target.closest('.diagVal');
+    const res = e.target.closest && e.target.closest('.resBody');
+    if(!res || !card.contains(res)) return;
+    if(val && card.contains(val) && val.scrollHeight > val.clientHeight + 1){
+      scrollResultWheel(e, val);
+      return;
+    }
+    scrollResultWheel(e, res);
   }, { passive:false });
   wireResultScrollbars(card);
 }

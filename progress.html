@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 28 条">独立站日志 <b>28</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 29 条">独立站日志 <b>29</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.110：结果框滚到底，滚轮继续推页面</span></h2>
+    <p>给结果框补回“内外接力”的滚轮：鼠标停在某一行的结果里时，先把这一行自己的内容滚到顶/底；滚到头以后继续滚，就直接把整页往上/下推，不需要把鼠标移出结果框。两段折叠、逐步执行、结果与输出都保留。</p>
+    <ul>
+      <li>原因：新增“逐步执行 / 结果与输出”两段后，结果卡多了一层 <code>.resBody</code> 滚动；旧的接力只盯着内层 <code>.diagVal</code>，外层又设了 <code>overscroll-behavior:contain</code>，到边后滚轮被吃掉。</li>
+      <li>修法：结果卡统一接管滚轮，先滚内层 <code>.diagVal</code>，再滚外层 <code>.resBody</code>，两边都到边才 <code>window.scrollBy</code>；外层不再用 <code>contain</code>。</li>
+      <li>内层没有可滚内容时，会直接交给外层/页面，不再出现“结果框里怎么滚页面都不动”。</li>
+      <li>两段折叠、逐步展开、结果输出、自绘滚动条都保留，原有布局不动。</li>
+      <li>脚本版本升到 <code>0.1.110</code>；引擎仍是 <code>0.1.98</code>。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.109：注释弹窗默认渲染，点“编辑”才改</span></h2>
