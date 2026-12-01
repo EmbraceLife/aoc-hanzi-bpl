@@ -358,6 +358,7 @@
   .labrow.displayFolded .codeBar{border-bottom:0;padding-top:7px;padding-bottom:7px}
   .labrow.displayFolded .langSel,
   .labrow.displayFolded .run,
+  .labrow.displayFolded .translate,
   .labrow.displayFolded .autoRun{display:none}
   .labrow.displayFolded .foldBadge{display:inline-block}
   .labrow.displayFolded .foldHint{display:inline-block}
@@ -564,6 +565,9 @@
   .commentAdd .addPlus{color:#c96a42;font-size:12px;flex:0 0 auto}
   .spacer{flex:1}
   .run{border:1px solid #5c5241;background:#3a342b;color:#f2ead8;border-radius:7px;padding:3px 8px;font-size:10px;line-height:1.35;font-family:inherit;cursor:pointer}
+  .translate{border:1px solid #6b5b43;background:#2e2a24;color:#e8d3a5;border-radius:7px;padding:3px 7px;font-size:10px;line-height:1.35;font-family:inherit;cursor:pointer;white-space:nowrap}
+  .translate:hover{border-color:#b28d4f;background:#3a3227;color:#fff0d1}
+  .translate:disabled{opacity:.42;cursor:not-allowed}
   .langSel{border:1px solid #5c5241;background:#3a342b;color:#f2ead8;border-radius:7px;padding:3px 6px;font-size:10px;line-height:1.35;font-family:inherit;cursor:pointer;max-width:118px}
   .langSel:focus{outline:1px solid #c96a42;outline-offset:1px}
   .run:hover{background:#47402f}
@@ -1557,8 +1561,8 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.116"></script>
-<script src="kb/step_lang.js?v=0.1.116"></script>
+<script src="kb/bpl_lite.js?v=0.1.117"></script>
+<script src="kb/step_lang.js?v=0.1.117"></script>
 <script src="kb/step_panel.js?v=0.1.130"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -1728,7 +1732,7 @@ function translatePaneHints(){
     while((n = w.nextNode())) translateTextNode(n);
   });
 }
-const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.resHead strong,.commentAdd > span:last-child,.foldLabel';
+const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.translate,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.resHead strong,.commentAdd > span:last-child,.foldLabel';
 function translateRowChrome(){
   document.querySelectorAll(I18N_ROW_CHROME).forEach(el => {
     if(I18N_LOCALE === 'zh'){
@@ -8885,6 +8889,7 @@ function addRow(opts = {}){
           <option value="bpl"${lang === 'bpl' ? ' selected' : ''}>符号 BPL</option>
           <option value="zh"${lang === 'zh' ? ' selected' : ''}>汉字 BPL</option>
         </select>
+        <button type="button" class="translate" title="把当前代码翻译成另一种 BPL 写法" aria-label="把当前代码翻译成另一种 BPL 写法">翻译</button>
         <button type="button" class="run">运行 · ${LANG_META[lang] ? LANG_META[lang].short : '符号'}</button>
         <button type="button" class="autoRun" aria-pressed="false" title="打开后，输入停顿约 0.3 秒就自动运行">边敲边运行</button>
         <div class="barActions">
@@ -8948,6 +8953,7 @@ function addRow(opts = {}){
     displayBtn: row.querySelector('.displayToggle'),
     autoBtn: row.querySelector('.autoRun'),
     runBtn: row.querySelector('.run'),
+    translateBtn: row.querySelector('.translate'),
   };
   rec.ta = rec.tas.bpl;
   Object.values(rec.tas).forEach(ta => { ta._lineRec = rec; });
@@ -9020,6 +9026,7 @@ function addRow(opts = {}){
       if(l === rec.lang) renderResultForLang(rec, l);
       refreshTokenHighlight(ta);
       refreshMultiCursorVisual(ta);
+      if(l === rec.lang) syncTranslateBtn(rec);
       if(rec.autoRun && !e.isComposing) scheduleAutoRun(rec);
       scheduleWorkspaceSave();
     });
@@ -9119,6 +9126,7 @@ function addRow(opts = {}){
   });
   rec.autoBtn.addEventListener('click', () => toggleAutoRun(rec));
   rec.langSel.addEventListener('change', e => setActiveLang(rec, e.target.value));
+  rec.translateBtn.addEventListener('click', () => translateRowCode(rec));
   rec.runBtn.addEventListener('click', () => runCard(rec));
   rec.displayBtn.addEventListener('click', () => toggleDisplayRow(rec));
   syncDisplayRow(rec);
@@ -9184,7 +9192,49 @@ function setActiveLang(rec, lang){
   if(rec.commentWraps[lang] && rec.commentWraps[lang].open) fitComments(rec.commentTas[lang]);
   updateCodeHint(rec);
   renderResultForLang(rec, lang);
+  syncTranslateBtn(rec);
   scheduleWorkspaceSave();
+}
+function syncTranslateBtn(rec){
+  if(!rec || !rec.translateBtn) return;
+  const ta = rec.tas && rec.tas[rec.lang];
+  rec.translateBtn.disabled = !String(ta && ta.value || '').trim();
+}
+/* 翻译按钮只搬“代码正文”，注释留在各自面板里。
+   汉字 → 符号：把汉字符号别名换成 BPL 符号；
+   符号 → 汉字：按当前位置判断单目/双目，挑“是 / 合 / 选”这类读法。
+   变量名（包括汉字变量名）原样保留，因为两种写法共用同一套名字。 */
+function translateRowCode(rec){
+  if(!rec || !rec.tas) return;
+  const from = rec.lang === 'zh' ? 'zh' : 'bpl';
+  const to = from === 'zh' ? 'bpl' : 'zh';
+  const src = String(rec.tas[from].value || '');
+  if(!src.trim()){ toast(tr('当前代码框是空的，没有可翻译的代码。'), true); return; }
+  const api = window.AOC_BILINGUAL;
+  if(!api || typeof api.toBpl !== 'function' || typeof api.toHanzi !== 'function'){
+    toast(tr('翻译表没有加载好；刷新页面再试。'), true); return;
+  }
+  const out = from === 'zh' ? api.toBpl(src) : api.toHanzi(src);
+  const clean = s => String(s || '').replace(/\r\n?/g, '\n').replace(/\s+$/,'');
+  const existing = rec.tas[to].value;
+  if(clean(existing).trim() && clean(existing) !== clean(out)){
+    if(!confirm(tr('另一个代码框里已经有代码。翻译会覆盖它，继续吗？'))) return;
+  }
+  if(clean(existing) !== clean(out)){
+    rec.tas[to].value = out;
+    rec.tas[to]._lineSyncValue = out;
+    rec.codes[to] = fullCode(rec, to);
+    rec.results[to] = null;
+    fitCode(rec.tas[to]);
+    paintResultLayout(rec);
+    refreshBplFuncs();
+    scheduleWorkspaceSave();
+  }
+  setActiveLang(rec, to);
+  try{ rec.tas[to].focus({ preventScroll:true }); }catch(e){ rec.tas[to].focus(); }
+  toast(from === 'zh'
+    ? tr('已翻译成符号 BPL，并切到符号 BPL 代码框。')
+    : tr('已翻译成汉字 BPL，并切到汉字 BPL 代码框。'), false);
 }
 function insertSibling(rec, where, opts = {}){
   const row = addRow({ ...opts, lang: opts.lang || rec.lang, study: rec.study, section: opts.section != null ? opts.section : rec.section, container: rec.study ? $('#studyRows') : $('#labRows'), display: S.displayOnly ? true : !!opts.display });

@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 37 条">独立站日志 <b>37</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 40 条">独立站日志 <b>40</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,44 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.117：代码格加了“翻译”，汉字 ⇄ 符号一键换写法</span></h2>
+    <p>代码格顶部在语言下拉和“运行”之间多了一个“翻译”。它只翻译代码正文，变量名原样保留；汉字版和符号版共用同一套名字，所以翻译后仍能继续运行。</p>
+    <ul>
+      <li>汉字 BPL → 符号 BPL：把 是、出、数、形、选 这类汉字别名换回 ←、⎕、≢、ρ、⊃；变量名不改，完成后自动切到符号代码框。</li>
+      <li>符号 BPL → 汉字 BPL：按符号左边有没有值判断单目 / 双目，生成 是 / 合 / 选 等读法；完成后自动切到汉字代码框。</li>
+      <li>两个代码框都保留。目标框已有不同代码时先确认，默认不悄悄覆盖；当前框为空时按钮禁用。</li>
+      <li>翻译只动正文，注释面板和逐行注释不跟着重写；行数不变，原有注释位置不动。</li>
+      <li>验收：<code>样例是出是s</code> → <code>样例←⎕←s</code>；<code>样例←s</code> → <code>样例是s</code>；中英文界面均显示“翻译 / Translate”。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>阶段 6A：训练代码双写法，单步模式，修正梯度范数</span></h2>
+    <p>验收时先回头核对数字，发现旧梯度范数公式有一个真 bug：<code>√+/ (g.w×g.w)+…</code> 少了分组，BPL 把几项当成不同形状拼在一起，页面一直报 <code>1.766</code>，实际四个参数合起来的 L2 范数是 <code>2.238</code>。这不是显示误差，而是公式本身算错了；先修公式，再谈双写法。</p>
+    <ul>
+      <li>正确公式：<code>g←[x y]loss∂p ◇ √ ((+/ ⊼g.w)+(+/ ⊼g.v)+(+/ ⊼g.b)+(+/ ⊼g.c))</code>；初始梯度 <code>2.238135344</code>，200 步后 <code>0.016956197</code>，一步后 <code>0.9217231</code>。</li>
+      <li>训练页代码区加了“符号 BPL / 汉字 BPL”切换。汉字版不是只做样子：setup、损失函数、一步更新、梯度范数都真的交给同一台 0.1.98 引擎跑；200 步 loss 与符号版逐位一致，初始 / 最终梯度也一致。</li>
+      <li>新增“只看一步”：重置后只做 1 次完整更新，从 0 步到 1 步，直接看 loss 从 <code>0.523227648</code> 到 <code>0.170588702</code>，梯度从 <code>2.2381353</code> 到 <code>0.9217231</code>。默认仍是 200 步，不会改变原有训练。</li>
+      <li>保留 <code>?steps=1</code> 和 <code>?lang=hz</code> 两个地址参数，方便直接打开单步 / 汉字版；<code>?noGrad=1</code> 的 loss-only 回退没有动。</li>
+      <li>边界仍然是 <code>training.html</code> 与 <code>tests/training_smoke.py</code>；没有动 <code>index.html</code>、<code>kb/step_panel.js</code>、<code>kb/bpl_lite.js</code>、<code>kb/step_lang.js</code>。25 个逐步基线全部通过。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>阶段 5 补全：训练台有梯度、参数快照和逐步面板</span></h2>
+    <p>第一刀只画 loss，先把“BPL 能自己训练”这件事跑通。这一轮把它补成能看训练过程的实验台：两条曲线并排看 loss 和梯度，201 条步骤记录可以点，参数快照跟着选中步跳；引擎诊断按需打开，不塞进每一步的默认界面。</p>
+    <ul>
+      <li>两条曲线：loss 与 L2 梯度范数。梯度范数由 BPL 的 <code>g←[x y]loss∂p</code> 再算 <code>√+/ (g.w×g.w)+g.v×g.v+g.b×g.b+g.c×g.c</code>，JavaScript 不代替求导。</li>
+      <li>步骤面板记录 0–200 共 201 个点；点任意一步，两条曲线的游标、右侧当前值和参数快照同步跳转。</li>
+      <li>参数快照显示 w/b/v 各 16 维与标量 c；柱高按绝对值画，绿色为正、橙色为负，实际最小/最大值写在右边。</li>
+      <li>“看当前步诊断”按需调用 <code>•explain "[x y]loss∂p"</code>，只显示引擎路由和停止原因；默认不渲染，不影响训练。</li>
+      <li>保留 <code>?noGrad=1</code> 的 loss-only 回退；梯度表达式出错时也会自动退回只画 loss。实测 200 步 loss <code>0.076557529</code>、梯度 <code>0.015891552</code>，重置和回退都正常。</li>
+      <li>只改 <code>training.html</code> 和 <code>tests/training_smoke.py</code>；没有动 <code>index.html</code>、<code>step_panel.js</code>、<code>bpl_lite.js</code>、<code>step_lang.js</code>。25 个逐步基线仍全部通过。</li>
+      <li>阶段 6A 回查发现这里的梯度表达式少了分组，<code>1.766 / 0.015891552</code> 是错误读数；正确值见上方阶段 6A 条目。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-01">2026-12-01</time><span>训练实验台：16 个 tanh 单元用 BPL 拟合 sin 3x</span></h2>

@@ -511,11 +511,20 @@
   "独立站日志 32 条": "Standalone log 32 entries",
   "独立站日志 33 条": "Standalone log 33 entries",
   "独立站日志 34 条": "Standalone log 34 entries",
-  "独立站日志 37 条": "Standalone log 37 entries",
+  "独立站日志 38 条": "Standalone log 38 entries",
   "三种代码块": "Three code blocks",
   "＋ 只加同类": "＋ same kind only",
   "题目样例 / 输入 · R 一起跑": "Problem sample / input · R runs along",
   "正式步骤 · R 全部重跑": "Official steps · R reruns all",
   "表格 / 数列": "Table / Series",
-  "自由实验 · 单独点跑": "Free experiment · run this cell alone"
+  "自由实验 · 单独点跑": "Free experiment · run this cell alone",
+  "独立站日志 39 条": "Standalone log 39 entries",
+  "翻译": "Translate",
+  "把当前代码翻译成另一种 BPL 写法": "Translate the current code into the other BPL notation",
+  "当前代码框是空的，没有可翻译的代码。": "The current code box is empty; nothing to translate.",
+  "翻译表没有加载好；刷新页面再试。": "The translation table did not load; refresh and try again.",
+  "另一个代码框里已经有代码。翻译会覆盖它，继续吗？": "The other code box already has code. Translation will overwrite it. Continue?",
+  "已翻译成符号 BPL，并切到符号 BPL 代码框。": "Translated to Symbolic BPL and switched to the Symbolic BPL code box.",
+  "已翻译成汉字 BPL，并切到汉字 BPL 代码框。": "Translated to Hanzi BPL and switched to the Hanzi BPL code box.",
+  "独立站日志 40 条": "Standalone log 40 entries"
 }
