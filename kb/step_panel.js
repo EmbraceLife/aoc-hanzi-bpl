@@ -160,6 +160,35 @@ window.AOC_STEP = (() => {
   const cell = t => t.padStart(W, ' ');
   const dimIdx = n => (n <= CAP ? Array.from({ length: n }, (_, i) => i)
     : [0, 1, 2, 3, 4, '…'].concat(Array.from({ length: KEEP }, (_, i) => n - KEEP + i)));
+
+  /* 只给“包着”的结果补一行展开，不改变真正传下去的值。
+     点阵和 resultText 仍然读原值；这里只读一份副本做展示。 */
+  const traceIdx = n => (n <= 20 ? Array.from({ length: n }, (_, i) => i)
+    : [0, 1, 2, 3, 4, '…'].concat(Array.from({ length: KEEP }, (_, i) => n - KEEP + i)));
+  function inlineValue(v) {
+    if (v && typeof v === 'object' && Array.isArray(v.shape)) {
+      const it = itemsOf(v);
+      if (!it.shape.length) return inlineValue(it.items[0]);
+      const parts = traceIdx(it.items.length).map(i => i === '…' ? '…' : inlineValue(it.items[i]));
+      return '[' + parts.join(', ') + ']';
+    }
+    if (typeof v === 'number') return numText(v);
+    if (typeof v === 'string') return JSON.stringify(v);
+    if (typeof v === 'boolean') return v ? '$t' : '$f';
+    if (v == null) return '·';
+    return String(v);
+  }
+  function expandedTrace(v) {
+    const top = itemsOf(v);
+    if (!top.items.some(e => e && typeof e === 'object' && Array.isArray(e.shape))) return null;
+    const n = top.items.length;
+    const idx = traceIdx(n);
+    const cut = idx.includes('…');
+    const label = cut
+      ? `展开：${n} 项（前 ${Math.min(n, KEEP)} + 后 ${Math.min(n, KEEP)}）`
+      : `展开：${n} 项`;
+    return { label, lines: idx.map(i => i === '…' ? '…' : `[${i}] ${inlineValue(top.items[i])}`) };
+  }
   function flatText(shape, items) {
     if (!shape.length) return cell(numText(items[0]));
     const n = shape[0], rest = shape.slice(1), stride = Math.max(1, Math.round(items.length / n));
@@ -345,6 +374,14 @@ window.AOC_STEP = (() => {
     if (!avail) return;
     el.style.fontSize = Math.max(7, Math.min(BASE_CODE_FS, avail / (1.2 * L))).toFixed(2) + 'px';
   }
+  function appendExpanded(meta, v) {
+    const t = expandedTrace(v);
+    if (!t) return;
+    const box = h('div', { class: 'stepExpand' });
+    box.append(h('b', {}, t.label), '\n', t.lines.join('\n'));
+    meta.append(box);
+  }
+
   function stepRow(hzHTML, symHTML, fnText, glossText, cv, meta, hzLen, symLen) {
     const hz = h('div', { class: 'stepSrc', html: hzHTML });
     const sym = h('div', { class: 'stepSym', html: symHTML });
@@ -489,6 +526,7 @@ window.AOC_STEP = (() => {
         draw(cv, lay);
         const txt = resultText(st.value);
         meta.textContent = txt;
+        appendExpanded(meta, st.value);
         fitMeta(meta, txt);
       });
     });

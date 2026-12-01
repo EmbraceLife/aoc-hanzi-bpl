@@ -1017,6 +1017,10 @@
   .stepMeta{font-family:var(--step-code);font-size:.64rem;line-height:1.5;color:var(--step-faint);
     font-variant-numeric:tabular-nums;font-variant-ligatures:none;white-space:pre;overflow-wrap:normal;
     overflow-x:auto;overflow-y:hidden;margin-top:2px}
+  /* 逐步结果如果是“包着”，在原结果下面单独补一行展开；不参与计算。 */
+  .stepExpand{margin-top:3px;padding-top:3px;border-top:1px dotted #e6ddcc;color:#756a58;
+    font-size:.62rem;line-height:1.45;white-space:pre;overflow-x:auto;overflow-y:hidden}
+  .stepExpand b{font-weight:600;color:#655847}
   .stepGroup{display:grid;gap:7px;padding-left:10px;border-left:2px solid var(--step-line)}
   .stepGroupNo{font-size:.72rem;font-weight:600;letter-spacing:.08em;color:var(--step-faint)}
   .stepSub{margin-top:2px;padding-left:4px;gap:7px}
@@ -1527,9 +1531,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.106"></script>
-<script src="kb/step_lang.js?v=0.1.106"></script>
-<script src="kb/step_panel.js?v=0.1.106"></script>
+<script src="kb/bpl_lite.js?v=0.1.107"></script>
+<script src="kb/step_lang.js?v=0.1.107"></script>
+<script src="kb/step_panel.js?v=0.1.107"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';

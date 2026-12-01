@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 25 条">独立站日志 <b>25</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 26 条">独立站日志 <b>26</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.107：逐步里的“包着”也会展开，计算值不动</span></h2>
+    <p>这一版只改“看”的部分：逐步结果原来只写“包着 2”这种盒子，现在在盒子下面再补一段展开内容，把里面每一项都列出来。真正传给下一步的值不变，点阵和计算也不变。</p>
+    <ul>
+      <li>原来那一行保留，例如“11 个：[ 包着 1, 包着 1, …]”，先说明这一步拿到的还是一个包着的数组。</li>
+      <li>下面新增一段“展开：11 项”，用 <code>[0] ["11-22"]</code> 这样的行把包里的内容列出来；20 项以内全部列出，更长的只列前 5 项和后 5 项并明确省略。</li>
+      <li>逐步行和“这一句算出来的值”都适用；最后结果如果包着，也会补展开。</li>
+      <li>展开只读结果，不重新求值、不改原值；下一步计算继续拿原来那个“包着”的值，所以不影响既有功能。</li>
+      <li>脚本版本升到 <code>0.1.107</code>；引擎仍是 <code>0.1.98</code>。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.106：逐步执行和结果与输出各自折叠，默认先看逐步</span></h2>
