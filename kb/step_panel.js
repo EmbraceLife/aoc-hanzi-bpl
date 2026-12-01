@@ -392,9 +392,6 @@ window.AOC_STEP = (() => {
     const sameLen = Array.from(hzText).length === Array.from(symText).length;
 
     const root = h('div', { class: 'stepPanel' });
-    if (!host.querySelector('.stepHead')) {
-      root.append(h('div', { class: 'stepIntro' }, '一句一组，从上往下排：第 1 句在最上面，第 2 句接在下面。同一个 session 里一句跑完，它造出来的变量（比如 s、n）留给下面几句用；每张小图是这一句里某次调用的结果，句子末尾那张是这一句算出来的值。只对 BPL 代码做展开。'));
-    }
     const list = h('ol', { class: 'stepList' });
     const paints = [];
     const stepNote = text => h('li', { class: 'stepNote' }, text);
