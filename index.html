@@ -461,6 +461,25 @@
   .diagItem.bad .diagHead{color:#8f3a2b;background:#fbefeb;border-bottom-color:#f1d9d1}
   .diagHead b{font-weight:600;letter-spacing:.06em}
   .diagVal{padding:8px 10px}
+  /* 展开的结果行自己带一个纵向滚动区：内容太长时先滚结果框，
+     滚到底再自然把滚轮交给页面，不会把下面几行顶到屏幕外。 */
+  .diagWrap.lineAligned .diagItem.bare[open] > .diagVal{
+    max-height:clamp(300px, 46vh, 480px);
+    overflow-y:scroll;
+    overflow-x:hidden;
+    overscroll-behavior-y:auto;
+  }
+  .diagWrap.lineAligned .diagItem.bare[open] > .diagVal::-webkit-scrollbar{width:9px}
+  .diagWrap.lineAligned .diagItem.bare[open] > .diagVal::-webkit-scrollbar-track{background:#f4efe4;border-radius:9px}
+  .diagWrap.lineAligned .diagItem.bare[open] > .diagVal::-webkit-scrollbar-thumb{background:#c9b89c;border:2px solid #f4efe4;border-radius:9px}
+  /* macOS 的 overlay 滚动条默认会自己隐藏；这里再画一根常驻的细滚动条，
+     既能看见“还有内容”，也能用鼠标拖。 */
+  .diagItem.bare > .diagScroll{display:none}
+  .diagItem.bare[open].hasScroll > .diagVal{padding-right:17px}
+  .diagItem.bare[open].hasScroll > .diagScroll{display:block;position:absolute;right:2px;width:11px;z-index:6;
+    border-radius:11px;background:rgba(201,184,156,.30);touch-action:none}
+  .diagScrollThumb{position:absolute;left:2px;width:7px;border-radius:8px;background:#b9a789;cursor:grab;
+    box-shadow:0 0 0 1px rgba(255,253,248,.45)}
   .diagVal .statLine{margin-bottom:4px}
   .diagVal .scalar{font-size:19px;padding:2px 2px 0}
 
@@ -1495,9 +1514,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.104"></script>
-<script src="kb/step_lang.js?v=0.1.104"></script>
-<script src="kb/step_panel.js?v=0.1.104"></script>
+<script src="kb/bpl_lite.js?v=0.1.105"></script>
+<script src="kb/step_lang.js?v=0.1.105"></script>
+<script src="kb/step_panel.js?v=0.1.105"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -8242,6 +8261,84 @@ function fullCode(rec, lang){
   return [before, body, after].filter(Boolean).join('\n');
 }
 function langLabel(lang){ return (LANG_META[lang] || LANG_META.bpl).label; }
+/* ── 结果框内部滚动：给展开的每一行画一条常驻细滚动条 ───────────── */
+function scrollResultPastEdge(e, v){
+  if(!v || v.scrollHeight <= v.clientHeight + 1) return false;
+  const atTop = v.scrollTop <= 1;
+  const atBottom = v.scrollTop + v.clientHeight >= v.scrollHeight - 2;
+  if((e.deltaY > 0 && atBottom) || (e.deltaY < 0 && atTop)){
+    e.preventDefault();
+    window.scrollBy(0, e.deltaY);
+    return true;
+  }
+  return false;
+}
+function wireResultScrollbars(card){
+  card.querySelectorAll('.diagWrap > .diagItem.bare').forEach(it => {
+    const v = it.querySelector(':scope > .diagVal');
+    if(!v) return;
+    let bar = it.querySelector(':scope > .diagScroll');
+    if(!bar){
+      bar = document.createElement('div');
+      bar.className = 'diagScroll';
+      bar.innerHTML = '<div class="diagScrollThumb"></div>';
+      it.appendChild(bar);
+    }
+    const thumb = bar.querySelector('.diagScrollThumb');
+    const refresh = () => {
+      const head = it.querySelector(':scope > summary.diagHead') || it.querySelector(':scope > .diagHead');
+      bar.style.top = (head ? head.offsetHeight : 0) + 'px';
+      bar.style.bottom = '3px';
+      const has = v.scrollHeight > v.clientHeight + 1;
+      it.classList.toggle('hasScroll', has);
+      if(!has){ thumb.style.display = 'none'; return; }
+      thumb.style.display = 'block';
+      const trackH = bar.clientHeight;
+      const th = Math.max(24, Math.round(trackH * v.clientHeight / v.scrollHeight));
+      const max = v.scrollHeight - v.clientHeight;
+      const top = max > 0 ? (v.scrollTop / max) * (trackH - th) : 0;
+      thumb.style.height = th + 'px';
+      thumb.style.top = Math.max(0, Math.min(trackH - th, top)) + 'px';
+    };
+    if(it.dataset.scrollbarWired !== '1'){
+      it.dataset.scrollbarWired = '1';
+      v.addEventListener('scroll', refresh, { passive:true });
+      if(window.ResizeObserver) new ResizeObserver(refresh).observe(v);
+      it.addEventListener('toggle', refresh);
+      const jump = clientY => {
+        const r = bar.getBoundingClientRect();
+        const trackH = bar.clientHeight;
+        const th = thumb.offsetHeight;
+        const y = Math.min(Math.max(clientY - r.top - th / 2, 0), trackH - th);
+        v.scrollTop = (y / (trackH - th || 1)) * (v.scrollHeight - v.clientHeight);
+      };
+      bar.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        bar.setPointerCapture(e.pointerId);
+        it.dataset.scrollDragging = '1';
+        jump(e.clientY);
+      });
+      bar.addEventListener('pointermove', e => {
+        if(it.dataset.scrollDragging !== '1') return;
+        e.preventDefault();
+        jump(e.clientY);
+      });
+      const stop = e => {
+        if(it.dataset.scrollDragging !== '1') return;
+        delete it.dataset.scrollDragging;
+        try{ bar.releasePointerCapture(e.pointerId); }catch(_){}
+      };
+      bar.addEventListener('pointerup', stop);
+      bar.addEventListener('pointercancel', stop);
+      bar.addEventListener('wheel', e => {
+        if(scrollResultPastEdge(e, v)) return;
+        e.preventDefault();
+        v.scrollTop += e.deltaY;
+      }, { passive:false });
+    }
+    refresh();
+  });
+}
 /* ── 悬停展开：结果行在面板里累积展开，注释离开自己的框就收起 ───── */
 function wireHoverResultCard(card){
   if(!card || card.dataset.hoverWired === '1') return;
@@ -8304,6 +8401,14 @@ function wireHoverResultCard(card){
       else suppressed.add(d);
     }, 0);
   });
+  // 展开的结果内容自己滚。滚到顶/底后再同方向滚轮，就交给整页，
+  // 这样第 4 行看完不会把鼠标“困”在结果框里，也不必移出来再推页面。
+  card.addEventListener('wheel', e => {
+    const v = e.target.closest && e.target.closest('.diagVal');
+    if(!v || !card.contains(v)) return;
+    scrollResultPastEdge(e, v);
+  }, { passive:false });
+  wireResultScrollbars(card);
 }
 function wireHoverDetails(d){
   if(!d || d.dataset.hoverWired === '1') return;
@@ -10391,6 +10496,7 @@ async function runCard(rec, quiet){
     rec.resCount.textContent = count ? `${langLabel(runLang)} · ${count}` : langLabel(runLang);
     rec.resBody.innerHTML = renderPayload(payload, rec.stepMetaBase);
     attachChart(rec, payload);
+    wireResultScrollbars(rec.resBody);
     storeResult(rec, runLang);
     paintResultLayout(rec);
   }catch(e){
@@ -10398,6 +10504,7 @@ async function runCard(rec, quiet){
     rec.resHead.querySelector('strong').textContent = '出错';
     rec.resCount.textContent = langLabel(runLang);
     rec.resBody.innerHTML = `<div class="errBox">${escapeHtml(String(e.message || e))}</div>`;
+    wireResultScrollbars(rec.resBody);
     storeResult(rec, runLang);
     paintResultLayout(rec);
   }finally{
@@ -10420,6 +10527,7 @@ function setResult(rec, payload, count, lang = rec.lang){
   const stepMeta = rec.stepMetaBase || { row:S.rows.indexOf(rec), code:rec.code || '', lang, start:0 };
   rec.resBody.innerHTML = renderPayload(payload, {...stepMeta, lang});
   attachChart(rec, payload);
+  wireResultScrollbars(rec.resBody);
   storeResult(rec, lang);
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();
