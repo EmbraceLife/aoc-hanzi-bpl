@@ -1495,9 +1495,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.102"></script>
-<script src="kb/step_lang.js?v=0.1.102"></script>
-<script src="kb/step_panel.js?v=0.1.102"></script>
+<script src="kb/bpl_lite.js?v=0.1.103"></script>
+<script src="kb/step_lang.js?v=0.1.103"></script>
+<script src="kb/step_panel.js?v=0.1.103"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -8251,7 +8251,7 @@ function wireHoverResultCard(card){
     if(!its.length) return;
     const y = e.clientY;
     const heads = its.map(it => {
-      const h = it.querySelector('summary') || it.querySelector('.diagHead') || it;
+      const h = it.querySelector(':scope > summary.diagHead') || it.querySelector(':scope > .diagHead') || it;
       return { it, r:h.getBoundingClientRect() };
     });
     const first = heads[0].r, last = heads[heads.length - 1].r;
@@ -8325,11 +8325,15 @@ function wireHoverDetails(d){
 }
 /* ── 结果面板：与代码框等高、按源码行对齐、跟随代码滚动 ── */
 function resultActiveTa(rec){
-  // 以当前屏幕上真正显示、且有宽度的代码格为准。
-  // 同一个 codePane 里还有一块 0 宽的隐藏镜像 textarea，行高不同，不能拿来量。
+  // 结果卡必须量自己这一行的代码框。AoC 的 .labrow 里还有隐藏语言面板，
+  // 不能跑去量别的行（否则多行代码会被当成一行，第三行会叠到第一行上）。
+  const own = rec && rec.tas ? rec.tas[rec.lang] : null;
+  if(own && own.clientWidth > 0 && own.getClientRects().length) return own;
+  // 自己这一行暂时被折叠 / 切到别的语言时，再在同一个 row 里找当前显示的框。
   const hits = rec && rec.row ? [...rec.row.querySelectorAll('.codePane.active textarea.code')] : [];
-  const visible = hits.find(t => t.clientWidth > 0 && t.getClientRects().length);
-  return visible || (rec && rec.tas ? rec.tas[rec.lang] : null);
+  const visible = hits.find(t => t.clientWidth > 0 && t.getClientRects().length &&
+    (!own || t.value === own.value));
+  return visible || own || null;
 }
 function resetResultLineLayout(rec, keepScroll){
   if(!rec || !rec.resBody) return;
@@ -8392,7 +8396,7 @@ function layoutResultLines(rec){
     // 鼠标按纵向坐标进来时仍能选到正确的那一条（见 wireHoverResultCard）。
     // 普通结果有 summary；定义行没有 summary，要量它的 .diagHead，
     // 不能量整条 .diagItem，否则边框和上下留白会把它误判成“太高”。
-    const head = it.querySelector('summary') || it.querySelector('.diagHead') || it;
+    const head = it.querySelector(':scope > summary.diagHead') || it.querySelector(':scope > .diagHead') || it;
     return head.offsetHeight > lineH + 1;
   })){
     resetResultLineLayout(rec, true);
@@ -8417,7 +8421,9 @@ function layoutResultLines(rec){
   items.forEach(it => {
     const startLine = Math.max(1, parseInt(it.dataset.lineStart, 10) || 1);
     const target = lineTop(startLine) + pushDown;
-    const headEl = it.querySelector('summary') || it.querySelector('.diagHead') || it;
+    // 赋值行 .def 里面还有一层 steps 折叠，它也有 summary；必须只量最外层的 diagHead，
+    // 否则会把内层 summary 的 59px 偏移当成边框偏移，第三行就会被顶回第一行。
+    const headEl = it.querySelector(':scope > summary.diagHead') || it.querySelector(':scope > .diagHead') || it;
     // 定义行有一条 1px 虚线边框；只把整条推到目标高度，里面的 head 会低 1px。
     // 按 head 相对整条的偏移补偿，保证 head 中心落在代码行中心。
     const headOffset = headEl.getBoundingClientRect().top - it.getBoundingClientRect().top;
@@ -8429,7 +8435,7 @@ function layoutResultLines(rec){
     maxBottom = Math.max(maxBottom, target + it.offsetHeight);
     // 错误结果默认展开；它不是浮层，而是把后面的结果整体往下推一行。
     // 这里按“错误卡实际高度 - 它本来占的一行高度”累计偏移，避免下面的行叠上来。
-    if(it.classList.contains('bad') || it.open){
+    if(it.classList.contains('bad') || it.open || it.querySelector('details[open]')){
       pushDown += Math.max(0, it.offsetHeight - lineH) + 4;
     }
   });

@@ -121,6 +121,19 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-11-30">2026-11-30</time><span>0.1.103：修掉“整行拆不开”和结果行叠在一起的两个根因</span></h2>
+    <p>这一版不是再加一层兜底，而是把两个真正的根因挖掉。用户截图里那些看起来“明明能算、却拒绝逐步”的行，背后不是随机失败，而是变量名和输出符把解析器带偏了。</p>
+    <ul>
+      <li><b>变量名被“是”吃多了。</b> 逐步面板从前面代码收集变量名时，正则太贪心：<code>每步距离是出是每步走向乘每步长度</code> 会收成 <code>每步距离是出</code>，而不是 <code>每步距离</code>。下一行解析时，代码里的 <code>每步距离</code> 换成 <code>aaaa</code>，名字表里却只有 <code>aaaaaa</code>，于是报 <code>aaaa has no value</code>，退回“这一句暂时拆不开”。现在名字匹配改成非贪婪，只取第一个“是/←”前面的名字。</li>
+      <li><b>多步赋值里的 <code>⎕←</code> 没抹干净。</b> <code>planCode</code> 解析前已经把 <code>⎕←</code> 换成空格，但 <code>planCalls</code> 返回的 span 仍覆盖原来的 <code>⎕←</code>；逐个调用求值时，片段变成 <code>+\⎕←每步距离</code>，整段 eval 失败，所以只显示“还有 N 个调用没显示”。现在求值前把调用片段里的 <code>⎕←</code>/<code>□←</code> 抹成空格，赋值行也能完整看到每一步。</li>
+      <li><b>第三行叠到第一行。</b> 结果行绝对定位时要补偿 head 的边框偏移；<code>.diagItem.def</code> 里面新增的“逐步执行”折叠也有一个 <code>summary</code>，旧代码 <code>querySelector('summary')</code> 抓到的是内层步骤折叠，偏移 59px，第三行就被顶回第一行。现在只量最外层的 <code>summary.diagHead</code> / <code>.diagHead</code>，并让展开的步骤高度把后面的结果行整体下推。</li>
+      <li>低层结果行定位改为优先量自己这一行的 textarea，不再被同一页面其它行的可见代码框带偏；多行代码的第三行现在落在第三行代码的位置。</li>
+      <li>脚本版本升到 <code>0.1.103</code>：<code>kb/bpl_lite.js</code>、<code>kb/step_lang.js</code>、<code>kb/step_panel.js</code> 的 URL 都换成新版本号，浏览器会重新取脚本；这不是引擎版本，只是缓存标签。</li>
+      <li>验收：<code>3加1取遍当前</code> 显示 <code>↑¨ 遍</code> 和 <code>+ 加</code> 两步；<code>每步距离是出是每步走向乘每步长度</code> 显示 <code>× 乘</code> 和 10 项距离；<code>走过是 出是50加 出是加累 出是每步距离</code> 显示 <code>+\ 累</code> 与 <code>50+ 绑定参数</code> 两步；<code>答案是 出是加总 出是0等 出是走到</code> 显示 <code>0=</code> 和 <code>+/</code> 两步。三行结果卡的第 1、2、3 行不再重叠，展开第一行步骤后第 2、3 行整体下移。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-11-30">2026-11-30</time><span>汉字变量名也能展开：多字中文名换等长占位名，拆不开时退回整行一步</span></h2>
     <p>线上刚上线时只验了 <code>1 2 3 + 4 × 5</code> 这种简单代码，真实 Study 代码里大量 <code>每步距离</code>、<code>每步步长</code>、<code>走过</code> 这样的多字汉字变量名，<code>BPL_LITE</code> 会报 <code>unknown symbol 每/步/走</code>，结果卡就只剩“逐步执行暂不可用”。现在解析前先把引号外的连续汉字标识符换成等长 ASCII 占位名（如 <code>每步距离</code> → <code>aaaa</code>），span 仍和原代码逐字对齐；显示和真实求值继续用原汉字代码。</p>
     <ul>

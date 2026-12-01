@@ -280,7 +280,10 @@ window.AOC_STEP = (() => {
       const text = cps.slice(st, en).join('');
       // 赋值语句整行没有返回值；逐步要看的是等号右边那个表达式。
       const exprSpan = isAssign ? nd.value.span : [st, en];
-      const exprText = cps.slice(exprSpan[0], exprSpan[1]).join('');
+      // 赋值行里可能有多个「出是」（⎕← / □←）。它们是打印副作用，不是值；
+      // 逐步求值前必须抹掉，否则 call 片段会变成“+\⎕←每步距离”，整段 eval 失败。
+      const fmt = s => String(s).replace(/[⎕□]←/g, ' ');
+      const exprText = fmt(cps.slice(exprSpan[0], exprSpan[1]).join(''));
       const mine = calls.filter(c => c.span[0] >= st && c.span[0] < en);
       const d = new mod.Session();
       // 草稿本：每句开新的，把前面几句按顺序重放。
@@ -288,7 +291,7 @@ window.AOC_STEP = (() => {
       for (let j = 0; j < k; j++) { try { d.eval(prefix + groups[j].text); } catch (e) {} }
       const steps = [], noff = st;
       for (const c of mine.slice(0, STEP_CAP)) {
-        const ct = cps.slice(c.span[0], c.span[1]).join('');
+        const ct = fmt(cps.slice(c.span[0], c.span[1]).join(''));
         const cand = closeOpen(ct), ran = bare(cand);
         try { steps.push({ node: c, value: d.eval(prefix + cand), ran, span: [c.span[0] - noff, c.span[1] - noff] }); }
         catch (e) { steps.push({ node: c, hide: true, span: [c.span[0] - noff, c.span[1] - noff] }); }
@@ -366,7 +369,9 @@ window.AOC_STEP = (() => {
       const names = new Set(cfg.getNames ? cfg.getNames() : []);
       for(const it of (seed || [])){
         const code = String(it.code || '');
-        for(const m of code.matchAll(/(^|\n|◇)\s*([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*)\s*(←|是)/g)) names.add(m[2]);
+      // 名字用非贪婪匹配：像「每步距离是出是每步走向…」这种一行里有两个“是”，
+      // 贪婪会把名字吃成「每步距离是出」，下一步解析就找不到「每步距离」。
+      for(const m of code.matchAll(/(^|\n|◇)\s*([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*?)\s*(←|是)/g)) names.add(m[2]);
       }
       plan = await planSteps(symCode, seed || [], names);
     } catch (e) { plan = null; console.warn('逐步展开失败', e); }
