@@ -1495,9 +1495,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.101"></script>
-<script src="kb/step_lang.js?v=0.1.101"></script>
-<script src="kb/step_panel.js?v=0.1.101"></script>
+<script src="kb/bpl_lite.js?v=0.1.102"></script>
+<script src="kb/step_lang.js?v=0.1.102"></script>
+<script src="kb/step_panel.js?v=0.1.102"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -7964,7 +7964,7 @@ function payloadSummary(p){
   if(p.kind === 'noout') return p.label || '无输出';
   return '结果';
 }
-function renderDefinitionItem(it){
+function renderDefinitionItem(it, meta){
   const where = it.start === it.end ? `第 ${it.start} 行` : `第 ${it.start}–${it.end} 行`;
   const name = (it.payload && it.payload.name) || '';
   const type = (it.payload && it.payload.label) || '自定义函数';
@@ -7972,9 +7972,13 @@ function renderDefinitionItem(it){
   const rawCode = String(it.code || '').trim();
   const snippet = rawCode.split('\n').map(x => x.trim()).filter(Boolean).join(' ⏎ ');
   const label = `${where} · ${type}${name ? ` · ${name}` : ''}`;
+  const assign = it.payload && it.payload.kind === 'noout';
+  const step = assign && meta && meta.row >= 0 && stepAllowed(it.payload)
+    ? stepHostHTML({ ...meta, code: it.code || '', start: it.start }, false) : '';
   return `<div class="diagItem def" data-line-start="${it.start}" data-line-end="${it.end}"><div class="diagHead"><span class="diagLeft"><span class="diagLabel">${escapeHtml(label)}</span>`
     + `<code class="diagCode" title="${escapeHtml(snippet)}">${escapeHtml(snippet)}</code></span>`
-    + `<span class="diagNoOut">${isDef ? '定义 · 无输出' : '无输出'}</span></div></div>`;
+    + `<span class="diagNoOut">${isDef ? '定义 · 无输出' : '无输出'}</span></div>`
+    + (step ? `<div class="diagVal">${step}</div>` : '') + `</div>`;
 }
 /* 多行结果里如果每行都是同样数量的纯数字，就按列计算最宽的数字，
    在左边补空格再用等宽字体显示，让上下两行的第 1、2、3…个数字对齐。
@@ -7994,7 +7998,7 @@ function alignNumericLines(lines){
 function renderPayloadCore(p, meta){
   if(!p) return '<div class="placeholder">没有结果。</div>';
   if(p.error) return `<div class="errBox">${escapeHtml(p.error)}</div>`;
-  if(p.kind === 'definition') return `<div class="diagWrap">${renderDefinitionItem({ start:1, end:1, code:p.code || '', payload:p })}</div>`;
+  if(p.kind === 'definition') return `<div class="diagWrap">${renderDefinitionItem({ start:1, end:1, code:p.code || '', payload:p }, meta)}</div>`;
   if(p.kind === 'diag'){
     const items = p.items || [];
     const hasLong = items.some(it => {
@@ -8013,7 +8017,7 @@ function renderPayloadCore(p, meta){
           + `<div class="diagVal"><div class="errBox">${escapeHtml(it.error)}</div></div></div>`;
         return;
       }
-      if(it.payload && (it.payload.kind === 'definition' || it.payload.kind === 'noout')){ h += renderDefinitionItem(it); return; }
+      if(it.payload && (it.payload.kind === 'definition' || it.payload.kind === 'noout')){ h += renderDefinitionItem(it, meta); return; }
       const payload = it.payload || { kind:'text', text:'已执行，没有返回值' };
       // 宽屏默认全部收起：每一条都和代码行齐平，悬停或点击才展开那一条。
       // 手机/单栏没有逐行对齐，保留“第一条默认展开”，避免一进来什么输出都看不见。
@@ -8166,7 +8170,7 @@ function stepHostHTML(meta, auto){
     + `<details class="stepFold"><summary>逐步执行</summary><div class="stepBody"><div class="stepNote">点开后展开这一步。</div></div></details></div>`;
 }
 function stepAllowed(p){
-  return !!p && !p.error && ['scalar','series','table','text','exact'].includes(p.kind);
+  return !!p && !p.error && ['scalar','series','table','text','exact','noout','lines'].includes(p.kind);
 }
 function renderPayload(p, meta){
   const out = renderPayloadCore(p, meta);
@@ -10268,9 +10272,11 @@ function hydrateRestoredStep(rec, lang){
   const wrap = body.querySelector('.diagWrap');
   if(wrap){
     const chunks = splitCodeChunks(code);
-    wrap.querySelectorAll('details.diagItem').forEach(it => {
+    wrap.querySelectorAll('details.diagItem, .diagItem.def').forEach(it => {
       if(it.querySelector('.stepHost')) return;
-      const val = it.querySelector('.diagVal');
+      let val = it.querySelector('.diagVal');
+      const isDef = it.classList.contains('def');
+      if(!val && isDef){ val = document.createElement('div'); val.className = 'diagVal'; it.append(val); }
       if(!val) return;
       const label = String((it.querySelector('.diagLabel') || {}).textContent || '');
       const m = label.match(/第\s*(\d+)|Line\s*(\d+)/i);
@@ -10278,7 +10284,7 @@ function hydrateRestoredStep(rec, lang){
       if(!start) return;
       const chunk = chunks.find(c => Number(c.start) === start);
       if(!chunk) return;
-      const html = stepHostHTML({ row, code:chunk.text, lang, start }, true);
+      const html = stepHostHTML({ row, code:chunk.text, lang, start }, !isDef);
       if(html) val.insertAdjacentHTML('beforeend', html);
     });
     return;

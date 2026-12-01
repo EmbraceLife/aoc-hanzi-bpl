@@ -88,6 +88,15 @@ window.AOC_BILINGUAL = (() => {
       const ch = chars[i];
       if (q) { out += ch; if (ch === q) q = null; continue; }
       if (ch === '"' || ch === "'") { q = ch; out += ch; continue; }
+      /* AoC 汉字版常把“出”当输出用，译成 ⎕←值。输出只是副作用，
+         解析前把 ⎕← 抹成等长空格，保留右边的值表达式和 span。 */
+      if (ch === '⎕' || ch === '□') {
+        let j = i + 1;
+        while (j < chars.length && chars[j] === ' ') j++;
+        if (chars[j] === '←') {
+          out += ' '.repeat(j - i + 1); i = j; continue;
+        }
+      }
       if (/\p{Script=Han}/u.test(ch)) {
         let j = i, run = '';
         while (j < chars.length && /\p{Script=Han}/u.test(chars[j])) { run += chars[j]; j++; }

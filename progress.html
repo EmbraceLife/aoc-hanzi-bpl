@@ -125,10 +125,12 @@
     <p>线上刚上线时只验了 <code>1 2 3 + 4 × 5</code> 这种简单代码，真实 Study 代码里大量 <code>每步距离</code>、<code>每步步长</code>、<code>走过</code> 这样的多字汉字变量名，<code>BPL_LITE</code> 会报 <code>unknown symbol 每/步/走</code>，结果卡就只剩“逐步执行暂不可用”。现在解析前先把引号外的连续汉字标识符换成等长 ASCII 占位名（如 <code>每步距离</code> → <code>aaaa</code>），span 仍和原代码逐字对齐；显示和真实求值继续用原汉字代码。</p>
     <ul>
       <li>新增 <code>AOC_BILINGUAL.planCode(code, names)</code>：只改引号外的汉字，变量表和代码用同一张映射，保证 <code>planProgram</code> 能认出 <code>每步距离 × 步长 + 每步正</code> 这类句子。</li>
-      <li>解析器仍不支持的 <code>⎕</code>、控制结构等，不再把整张卡判死；改为退回“整行一步”，照样显示汉字/符号双行、整行红块和这一行真正算出的值。例如 <code>每步距离是出是绝 步长</code> 现在显示 <code>10 个：[1,…,10]</code>，不再显示暂不可用。</li>
+      <li>把 AoC 汉字版的“出”当输出副作用处理：<code>出是</code> 译成 <code>⎕←</code> 后，解析前抹成等长空格，右边的值表达式照常逐步。例如 <code>盘子是出是位100</code> 现在能看到 <code>ι 位 · 单目</code> 和 100 项结果；<code>每步距离是出是绝 步长</code> 能看到 <code>| 绝 · 单目</code>，而不是整行一步。</li>
+      <li>赋值行也单独取等号右边的表达式求值：整行没有返回值不再等于“不能逐步”。<code>每步走向是1取遍当前</code> 会显示 <code>↑¨ 遍 · ↑ · 双目</code> 和 4 项结果；多行结果里的赋值行也补上折叠入口。</li>
+      <li>仍然拆不开的 <code>⎕</code> 输入、控制结构等保留整行一步兜底，至少显示整行红块和这一行真正算出的值。</li>
       <li>顺手修了 <code>toHanzi</code> 里一个未定义的 <code>g</code>，避免某些字符走到兜底分支时抛 ReferenceError。</li>
-      <li>脚本版本升到 <code>0.1.101</code>，强制浏览器丢掉旧的 <code>0.1.100</code> 缓存；本地源站、云端预览和 GitHub Pages 都重新打包/推送。</li>
-      <li>验收：<code>每步正←1 2 3</code> + <code>每步距离←10 20 30</code> + <code>步长←3</code> 后，<code>每步距离 × 步长 + 每步正</code> 显示 <code>+ 加</code> 结果 <code>3 个：[4,5,6]</code>、<code>× 乘</code> 结果 <code>3 个：[40,100,180]</code>；<code>每步距离←⍎¨(1↓¨样例)</code>、<code>每步步长←每步正×每步距离</code>、<code>走过←+\每步步长</code> 都能解析。</li>
+      <li>脚本版本升到 <code>0.1.102</code>，强制浏览器丢掉旧缓存；本地源站、云端预览和 GitHub Pages 都重新打包/推送。</li>
+      <li>验收：<code>每步正←1 2 3</code> + <code>每步距离←10 20 30</code> + <code>步长←3</code> 后，<code>每步距离 × 步长 + 每步正</code> 显示 <code>+ 加</code> 结果 <code>3 个：[4,5,6]</code>、<code>× 乘</code> 结果 <code>3 个：[40,100,180]</code>；<code>每步距离←⍎¨(1↓¨样例)</code>、<code>每步步长←每步正×每步距离</code>、<code>走过←+\每步步长</code> 都能解析；赋值行 <code>每步走向是1取遍当前</code>、<code>盘子是出是位100</code>、含多个 <code>出是</code> 的 <code>每步走向是 出是 负1加2乘 出是属 出是每步走向等"R"</code> 都能展开。</li>
     </ul>
   </section>
 

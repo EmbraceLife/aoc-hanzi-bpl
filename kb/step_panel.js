@@ -274,8 +274,13 @@ window.AOC_STEP = (() => {
     const bare = s => s.replace(/[ \t\n]/g, '');
     const groups = [];
     for (let k = 0; k < nodes.length; k++) {
+      const nd = nodes[k].node || {};
+      const isAssign = nd.k === 'assign' && nd.value && nd.value.span;
       const st = nodes[k].span[0], en = nodes[k].span[1];
       const text = cps.slice(st, en).join('');
+      // 赋值语句整行没有返回值；逐步要看的是等号右边那个表达式。
+      const exprSpan = isAssign ? nd.value.span : [st, en];
+      const exprText = cps.slice(exprSpan[0], exprSpan[1]).join('');
       const mine = calls.filter(c => c.span[0] >= st && c.span[0] < en);
       const d = new mod.Session();
       // 草稿本：每句开新的，把前面几句按顺序重放。
@@ -289,17 +294,19 @@ window.AOC_STEP = (() => {
         catch (e) { steps.push({ node: c, hide: true, span: [c.span[0] - noff, c.span[1] - noff] }); }
       }
       const lastStep = steps[steps.length - 1];
-      const covered = !!(lastStep && !lastStep.hide && lastStep.ran === bare(text));
-      if (!covered) { try { d.eval(prefix + text); } catch (e) {} }
+      const covered = !!(lastStep && !lastStep.hide && lastStep.ran === bare(exprText));
+      if (!covered) { try { d.eval(prefix + exprText); } catch (e) {} }
       let cleanValue, err = null, onlyFn = false;
-      try { cleanValue = clean.eval(prefix + text); }
+      try { cleanValue = clean.eval(prefix + exprText); }
       catch (e) {
         const msg = String((e && e.message) || e).split('\n')[0];
         if (/cross into JavaScript|can't cross/i.test(msg)) onlyFn = true; else err = msg;
       }
       const value = (covered && lastStep.value !== undefined) ? lastStep.value : cleanValue;
       const shown = steps.filter(s => !s.hide).length;
-      groups.push({ span: [st, en], text, steps, value, err, onlyFn, covered: covered && lastStep.value !== undefined,
+      const nameText = isAssign ? text.slice(0, exprSpan[0] - st).replace(/[←是\s]+$/,'').trim() : '';
+      groups.push({ span: [st, en], text, exprText, assign: isAssign, assignName: nameText, steps, value, err, onlyFn,
+        covered: covered && lastStep.value !== undefined,
         rest: Math.max(0, mine.length - Math.max(shown, covered && lastStep.value !== undefined ? 1 : 0)) });
       if (err) break;
     }
@@ -307,8 +314,8 @@ window.AOC_STEP = (() => {
     try {
       const vs = new mod.Session();
       replay(vs);
-      const auth = vs.eval(prefix + symCode);
       const last = groups[groups.length - 1];
+      const auth = vs.eval(prefix + (last && last.assign ? last.exprText : symCode));
       verified = (!last.err && last.value !== undefined) ? sameValue(auth, last.value) : null;
     } catch (e) { verified = null; }
     return { groups, verified, total: nodes.length };
@@ -410,7 +417,7 @@ window.AOC_STEP = (() => {
           const row = h('li', { class: 'stepRow' }, cv, h('div', { class: 'stepRight' },
             h('div', { class: 'stepSrc', html: codeCells(hzText, sameLen ? [0, Array.from(hzText).length] : null) }),
             h('div', { class: 'stepSym', html: codeCells(symText, [0, Array.from(symText).length]) }),
-            h('div', { class: 'stepGl' }, g.fallback ? '这一句暂时拆不开，先显示整行算出的值' : '这一句没有函数调用，直接算出一个值'), meta));
+            h('div', { class: 'stepGl' }, g.fallback ? '这一句暂时拆不开，先显示整行算出的值' : (g.assign ? `这一句直接赋给 ${g.assignName || '变量'} 一个值` : '这一句没有函数调用，直接算出一个值')), meta));
           row.querySelectorAll('.stepSrc, .stepSym').forEach(el => { el.dataset.len = String(Array.from(el.textContent).length); });
           list.append(row);
         }
