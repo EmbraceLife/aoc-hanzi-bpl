@@ -1,99 +1,64 @@
 # Advent of Code · BPL
 
-A standalone, static Advent of Code notebook for BPL (Hanzi BPL and symbolic BPL).
+A browser-based Advent of Code notebook for **Hanzi BPL** and **symbolic BPL**. No installation is needed: open a link, write BPL, and run it.
 
-Live: https://embracelife.github.io/aoc-hanzi-bpl/
+## Use it online
 
-This repository contains only the public site: no level content, no personal Study folders and no problem-library data. The site runs in cloud/read-only mode on GitHub Pages; your own levels and animations are stored in the browser (IndexedDB), and can be exported/imported as `.aoc.md` plus `.aoc-anim.html` files.
+| Where you are | Open this |
+| --- | --- |
+| Mainland China | <http://139.196.93.152:8792/> |
+| Outside mainland China | <https://embracelife.github.io/aoc-hanzi-bpl/> |
 
-## What is here
+Both serve the AoC notebook. GitHub Pages is updated first; the mainland mirror is there for faster access. If one link is slow or unavailable, try the other.
 
-- `index.html` — the whole application
-- `progress.html` — build log
-- `training.html` — BPL training lab (16 tanh units, sin 3x)
-- `i18n/` — Chinese and English UI strings
-- `engine/` — BPL WebAssembly runtime
-- `kb/` — Hanzi BPL glyph data and 3D map
-- `vendor/` — marked, DOMPurify, TeX-SVG, Three.js
+The interface switches between Chinese and English. Add `?lang=en` to open it in English.
 
-Open `index.html?lang=en` for English, or `index.html` for Chinese.
+## Run it locally
 
-Folder access: `Choose folder` works in Chromium-based browsers (Chrome/Edge) because GitHub Pages is HTTPS. Safari and Firefox do not implement the File System Access API; use Export/Batch export + Import there.
-
-## Other deployment
-
-The same public build is also served from an Aliyun static site for mainland-China users.
-
-## Publishing rules
-
-This repository is a **public distribution mirror**, not the private development repository.
-
-### Two separate repositories
-
-1. **Private development repo** — full source, personal Study MD, `problem_library/`, design notes and complete local history. Keep it local, or push it to a separate private remote.
-2. **Public repo** — this repository. It contains only the public site build and has its own clean `.git`. It never receives the private repo's history.
-
-Do not combine both into one repository with a `public` branch: branches still share the same object database, so private history can leak.
-
-### Allowed content
-
-`deploy/build_cloud.py` is the authoritative whitelist. To publish a new asset, add it there first, rebuild `dist/cloud`, then sync. The current public set is:
-
-- `index.html`, `progress.html`
-- `i18n/`, `engine/`, `kb/`, `vendor/`
-- `content/demo/demo.aoc.md`
-- `data_analysis/catalog.json`
-- `iverson/arithmetic_ch1a.html`
-- `deploy/serve_static.py`
-- `CLOUD_DEPLOY.md`, `.nojekyll`, `README.md`
-- `CNAME` only when a custom domain is configured
-
-Never publish:
-
-- `content/study/` — personal Study MD and index
-- `problem_library/` — full AoC inputs and problem files
-- `docs/`, `tools/`, `start.sh` — private design notes and local dev helpers
-- the private repo's `.git/`
-- absolute `/Users/...` paths, credentials, tokens, passwords, browser profiles or screenshots
-
-### Update workflow
+Download this public repository and start the included static server:
 
 ```bash
-# 1. Rebuild the public cloud package in the AoC source directory
-python3 deploy/build_cloud.py
-
-# 2. Sync only dist/cloud; keep this README and CNAME
-rsync -a --delete \
-  --exclude=.git \
-  --exclude=README.md \
-  --exclude=CNAME \
-  dist/cloud/ <PUBLIC_REPO_DIR>/
-
-# 3. Review, commit and push
-cd <PUBLIC_REPO_DIR>
-git status
-git diff --stat
-git add -A
-git commit -m "Update AoC site: <feature>"
-git push origin main
+git clone https://github.com/EmbraceLife/aoc-hanzi-bpl.git
+cd aoc-hanzi-bpl
+python3 deploy/serve_static.py 8792 .
 ```
 
-GitHub Pages rebuilds automatically after `main` changes.
+Then open <http://localhost:8792/>.
 
-### Pre-push check
+On Windows, use `python` instead of `python3` if needed.
 
-```bash
-# Must print OK: no private directories tracked
-git ls-files | grep -E '(^|/)(content/study|problem_library|docs|tools)/' \
-  && echo 'PRIVATE FILE PRESENT' || echo 'OK'
+Your levels and experiments stay in the browser. Use **Export** to save a level as `.aoc.md`; animations, when present, are saved beside it as `.aoc-anim.html`.
 
-# Inspect any local paths or secret-like strings
-git grep -nE '/Users/|BEGIN .*PRIVATE KEY|api[_-]?key|secret|password' \
-  -- . ':!vendor' || true
-```
+## Keyboard shortcuts
 
-### History policy
+Shortcuts work when you are not typing in a code or text field. On macOS use `⌘`; on Windows and Linux use `Ctrl`.
 
-- Public history starts on 2026-11-28. Every commit contains public-site files only; private history is never merged.
-- Never copy the private `.git` into this repo, add the private repo as a remote and push directly, or use `git push --mirror` / `git push --all`.
-- If a private file is ever pushed, deleting it in a later commit does **not** remove it from the old commit. Treat it as leaked, rotate any exposed secrets, then decide whether to rewrite history and force-push.
+| Key | Action |
+| --- | --- |
+| `M` | Show or hide the summary panel |
+| `P` | Show or hide the problem panel |
+| `D` | Show or hide the data panel |
+| `V` | Show or hide the animation panel |
+| `O` | Show or hide the Study panel |
+| `T` | Show or hide the Study table of contents |
+| `S` | Save the current level to the browser |
+| `⌘S` / `Ctrl+S` | Write the current level into an authorized folder |
+| `⌘⇧S` / `Ctrl+Shift+S` | Export the current level (`.aoc.md` + summary + animation) |
+| `G` | Share the current level to a public Gist or Gitee repository |
+| `F` | Show only the code blocks marked for display |
+| `A` | Turn “run as you type” on or off for all code blocks |
+| `R` | Re-run all code blocks |
+| `B` | Open the keyboard shortcut panel |
+| `/` | Search levels |
+| `⌘D` / `Ctrl+D` | Add a multi-cursor at the next matching word |
+| `Esc` | Close the current panel or overlay |
+| `Option` / `Alt` | Hold and hover a red BPL symbol to open its 3D animation |
+| `Q` | Open the quick-start guide |
+
+## Progress log
+
+The site's build history, version notes and design decisions are in [`progress.html`](progress.html):
+
+<https://embracelife.github.io/aoc-hanzi-bpl/progress.html>
+
+Read it if you want to see how the site and its BPL step-by-step explanations grew over time.
