@@ -331,13 +331,66 @@ window.AOC_STEP = (() => {
       // 草稿本：每句开新的，把前面几句按顺序重放。
       replay(d);
       for (let j = 0; j < k; j++) { try { d.eval(prefix + groups[j].text); } catch (e) {} }
-      const steps = [], noff = st;
-      for (const c of mine.slice(0, STEP_CAP)) {
+      const steps = [], probes = [], noff = st;
+      const visibleCalls = mine.slice(0, STEP_CAP);
+      /* 「出是」（⎕←）只是打印副作用：真正算值时这里已经把它抹成空格。
+         但逐步面板可以把它当成一个探针：在读某个变量之前，先把它的值
+         单独摆出来。只认简单的数据变量，函数和未定义的名字直接跳过。 */
+      const isNameStart = ch => !!ch && /[A-Za-z_\u4e00-\u9fff]/.test(ch);
+      const isNamePart = ch => !!ch && /[A-Za-z0-9_\u4e00-\u9fff]/.test(ch);
+      const probeNameSpan = at => {
+        if (!isNameStart(cps[at])) return null;
+        let j = at + 1;
+        while (j < cps.length && isNamePart(cps[j])) j++;
+        // 「⎕← 名字 ← 值」里的名字是赋值目标，不是要读的旧值。
+        let k = j;
+        while (k < cps.length && /\s/.test(cps[k])) k++;
+        if (cps[k] === '←') return null;
+        return [at, j];
+      };
+      const contains = (c, s, e) => c.span[0] <= s && c.span[1] >= e;
+      const probeAt = new Map();
+      for (const p of (encoded.prints || [])) {
+        if (!(p.start >= st && p.start < en)) continue;
+        const span = probeNameSpan(p.start);
+        if (!span) continue;
+        let best = null, before = 0;
+        visibleCalls.forEach((c, i) => {
+          if (!contains(c, span[0], span[1])) return;
+          if (!best || (c.span[1] - c.span[0]) < (best.span[1] - best.span[0])) { best = c; before = i; }
+        });
+        const list = probeAt.get(before) || [];
+        list.push({
+          before,
+          name: cps.slice(span[0], span[1]).join(''),
+          span,
+          markerSpan: [p.mark[0], span[1]],
+        });
+        probeAt.set(before, list);
+      }
+      for (const list of probeAt.values()) list.sort((a, b) => b.span[0] - a.span[0]);
+      const readProbe = p => {
+        try {
+          const v = d.eval(prefix + p.name);
+          if (v === undefined || (B.isFn && B.isFn(v))) return;
+          probes.push({
+            before: p.before,
+            name: p.name,
+            span: [p.span[0] - noff, p.span[1] - noff],
+            markerSpan: [p.markerSpan[0] - noff, p.markerSpan[1] - noff],
+            value: v,
+          });
+        } catch (e) { /* 变量还没定义，就不硬造一步 */ }
+      };
+      for (let ci = 0; ci < visibleCalls.length; ci++) {
+        for (const p of (probeAt.get(ci) || [])) readProbe(p);
+        const c = visibleCalls[ci];
         const ct = fmt(cps.slice(c.span[0], c.span[1]).join(''));
         const cand = closeOpen(ct), ran = bare(cand);
         try { steps.push({ node: c, value: d.eval(prefix + cand), ran, span: [c.span[0] - noff, c.span[1] - noff] }); }
         catch (e) { steps.push({ node: c, hide: true, span: [c.span[0] - noff, c.span[1] - noff] }); }
       }
+      for (const p of (probeAt.get(visibleCalls.length) || [])) readProbe(p);
       const lastStep = steps[steps.length - 1];
       const covered = !!(lastStep && !lastStep.hide && lastStep.ran === bare(exprText));
       if (!covered) { try { d.eval(prefix + exprText); } catch (e) {} }
@@ -350,7 +403,7 @@ window.AOC_STEP = (() => {
       const value = (covered && lastStep.value !== undefined) ? lastStep.value : cleanValue;
       const shown = steps.filter(s => !s.hide).length;
       const nameText = isAssign ? text.slice(0, exprSpan[0] - st).replace(/[←是\s]+$/,'').trim() : '';
-      groups.push({ span: [st, en], text, exprText, assign: isAssign, assignName: nameText, steps, value, err, onlyFn,
+      groups.push({ span: [st, en], text, exprText, assign: isAssign, assignName: nameText, steps, probes, value, err, onlyFn,
         covered: covered && lastStep.value !== undefined,
         rest: Math.max(0, mine.length - Math.max(shown, covered && lastStep.value !== undefined ? 1 : 0)) });
       if (err) break;
@@ -445,8 +498,10 @@ window.AOC_STEP = (() => {
     const list = h('ol', { class: 'stepList' });
     const paints = [];
     const stepNote = text => h('li', { class: 'stepNote' }, text);
+    let firstRow = true;
 
     const oneStepRow = (parent, g, gi, s, hzStr, symStr, noff, box) => {
+      firstRow = false;
       const n = s.node;
       const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
       paints.push({ kind: 'step', gi, si: g.steps.indexOf(s), cv, meta });
@@ -461,15 +516,43 @@ window.AOC_STEP = (() => {
         cv, meta, Array.from(hzStr).length, Array.from(symStr).length));
     };
 
+    /* 探针行：只显示“出是”后面的变量当前长什么样，不参与真正的运算。 */
+    const oneProbeRow = (parent, g, gi, p, hzStr, symStr, noff) => {
+      const isFirst = firstRow;
+      firstRow = false;
+      const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
+      paints.push({ kind: 'probe', gi, pi: g.probes.indexOf(p), cv, meta });
+      const b = p.markerSpan || p.span;
+      const symSpan = [b[0] - noff, b[1] - noff];
+      const span = sameLen ? symSpan : null;
+      const row = stepRow(
+        codeCells(hzStr, span), codeCells(symStr, symSpan),
+        '', '', cv, meta, Array.from(hzStr).length, Array.from(symStr).length);
+      const gl = row.querySelector('.stepGl');
+      if (gl) gl.replaceChildren(h('b', {}, isFirst ? '第 0 步 · 先看看' : '先看看'), ` ${p.name} · 数据`);
+      row.classList.add('probeRow');
+      parent.append(row);
+    };
+
+    const probesBefore = (g, before) => (g.probes || [])
+      .filter(p => p.before === before)
+      .sort((a, b) => b.span[0] - a.span[0]);
+
     groups.forEach((g, gi) => {
       const st = g.span[0], en = g.span[1], isLast = gi === groups.length - 1;
       const visSteps = g.steps.filter(s => !s.hide);
       const grow = [];
       let lo = Infinity, hi = -Infinity;
       for (const s of visSteps) { lo = Math.min(lo, s.span[0]); hi = Math.max(hi, s.span[1]); grow.push([lo, hi]); }
+      const growBy = new Map();
+      visSteps.forEach((s, i) => growBy.set(s, grow[i]));
 
       if (groups.length === 1) {
-        visSteps.forEach((s, i) => oneStepRow(list, g, gi, s, hzText, symText, 0, grow[i]));
+        g.steps.forEach((s, ci) => {
+          probesBefore(g, ci).forEach(p => oneProbeRow(list, g, gi, p, hzText, symText, 0));
+          if (!s.hide) oneStepRow(list, g, gi, s, hzText, symText, 0, growBy.get(s));
+        });
+        probesBefore(g, g.steps.length).forEach(p => oneProbeRow(list, g, gi, p, hzText, symText, 0));
         if (!visSteps.length && !g.onlyFn && g.value !== undefined) {
           const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
           paints.push({ kind: 'group', gi, cv, meta });
@@ -479,6 +562,7 @@ window.AOC_STEP = (() => {
             h('div', { class: 'stepGl' }, g.fallback ? '这一句暂时拆不开，先显示整行算出的值' : (g.assign ? `这一句直接赋给 ${g.assignName || '变量'} 一个值` : '这一句没有函数调用，直接算出一个值')), meta));
           row.querySelectorAll('.stepSrc, .stepSym').forEach(el => { el.dataset.len = String(Array.from(el.textContent).length); });
           list.append(row);
+          firstRow = false;
         }
         if (g.rest) list.append(stepNote(`还有 ${g.rest} 个调用没显示。`));
         return;
@@ -499,8 +583,13 @@ window.AOC_STEP = (() => {
       const shown = g.covered ? visSteps.slice(0, -1) : visSteps;
       const stmtLen = Array.from(gSym).length;
       while (shown.length && grow[shown.length - 1][0] <= 0 && grow[shown.length - 1][1] >= stmtLen) shown.pop();
+      const shownSet = new Set(shown);
       const sub = h('ol', { class: 'stepList stepSub' });
-      shown.forEach((s, i) => oneStepRow(sub, g, gi, s, gHz != null ? gHz : gSym, gSym, 0, grow[i]));
+      g.steps.forEach((s, ci) => {
+        probesBefore(g, ci).forEach(p => oneProbeRow(sub, g, gi, p, gHz != null ? gHz : gSym, gSym, 0));
+        if (shownSet.has(s)) oneStepRow(sub, g, gi, s, gHz != null ? gHz : gSym, gSym, 0, growBy.get(s));
+      });
+      probesBefore(g, g.steps.length).forEach(p => oneProbeRow(sub, g, gi, p, gHz != null ? gHz : gSym, gSym, 0));
       if (g.rest) sub.append(stepNote(`这一句还有 ${g.rest} 个调用没显示。`));
       list.append(h('li', { class: 'stepGroup' }, h('div', { class: 'stepGroupNo' }, `第 ${gi + 1} 句`), sub, grpRow));
     });
@@ -520,6 +609,7 @@ window.AOC_STEP = (() => {
       paints.forEach(p => {
         let st;
         if (p.kind === 'fn') st = { value: info.value };
+        else if (p.kind === 'probe') st = groups[p.gi].probes[p.pi];
         else {
           const g = groups[p.gi];
           st = p.kind === 'group' ? { value: g.value, fail: !!g.err, err: g.err } : g.steps[p.si];

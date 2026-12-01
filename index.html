@@ -174,10 +174,17 @@
   .keysBtn{padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);
     font:10.5px/1.3 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;cursor:help;white-space:nowrap}
   .keysBtn:hover,.keysWrap:focus-within .keysBtn{border-color:var(--accent);color:var(--ink);background:#fff8ec}
-  .keysTip{display:none;position:absolute;right:0;top:calc(100% + 7px);z-index:55;min-width:238px;padding:9px 11px;
+  .keysTip{display:none;position:absolute;right:0;top:calc(100% + 7px);z-index:55;min-width:258px;padding:9px 11px;
     border:1px solid var(--line);border-radius:10px;background:rgba(255,253,248,.99);
     box-shadow:0 12px 30px rgba(55,45,28,.18);font-size:10.5px;line-height:1.55;color:#5c5549;white-space:normal}
-  .keysWrap:hover .keysTip,.keysWrap:focus-within .keysTip{display:block}
+  .keysWrap.show .keysTip{display:block}
+  .keysTypes{display:grid;grid-template-columns:60px minmax(0,1fr);gap:2px 7px;align-items:baseline;
+    margin:0 0 7px;padding:0 0 7px;border-bottom:1px solid #e7dece}
+  .keysTypesHead{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;margin-bottom:1px;
+    color:#8b8272;font-size:9.5px;letter-spacing:.04em}
+  .keysTypesHead i{font-style:normal;color:#a39886}
+  .keysTypeK{font-family:var(--mono);font-size:9.5px;font-weight:600;color:var(--bpl-zh);white-space:nowrap}
+  .keysTypeV{font-size:10px;color:#5c5549;line-height:1.45}
   .keysGrid{display:grid;grid-template-columns:46px minmax(0,1fr);gap:3px 8px;align-items:baseline}
   .keysK{font-family:var(--mono);font-size:9.5px;font-weight:600;color:var(--bpl-zh);letter-spacing:.02em}
   .keysEnRow{display:none}
@@ -1025,6 +1032,7 @@
   mark.hl{background:rgba(255,68,51,.28);color:inherit;border-radius:3px;box-shadow:0 0 0 1px rgba(255,68,51,.6)}
   .stepGl{font-size:.8rem;line-height:1.45;color:var(--step-muted)}
   .stepGl b{color:var(--step-ink);font-weight:500;font-family:var(--step-code)}
+  .stepRow.probeRow .stepGl b{color:#b06a00}
   .stepMeta{font-family:var(--step-code);font-size:.64rem;line-height:1.5;color:var(--step-faint);
     font-variant-numeric:tabular-nums;font-variant-ligatures:none;white-space:pre;overflow-wrap:normal;
     overflow-x:auto;overflow-y:hidden;margin-top:2px}
@@ -1102,8 +1110,14 @@
       <button type="button" class="ptool library" id="shareLibraryTop" title="查看分享库：所有分享过的 Gist / Gitee 仓库、复制链接、改名">分享库<span class="shareLibBadge" id="shareLibraryBadge" hidden></span></button>
       <button type="button" class="ptool version" id="shareVersionTop" hidden title="这个分享有多个版本；点这里打开版本列表，切换旧版">版本历史 / 切换</button>
       <span class="keysWrap">
-        <button type="button" class="keysBtn" id="keysBtn" aria-describedby="keysTip" aria-label="快捷键" title="快捷键">快捷键</button>
+        <button type="button" class="keysBtn" id="keysBtn" aria-describedby="keysTip" aria-controls="keysTip" aria-expanded="false" aria-label="快捷键" title="快捷键">快捷键</button>
         <span class="keysTip" id="keysTip" role="tooltip">
+          <span class="keysTypes">
+            <span class="keysTypesHead">三种代码块 <i>＋ 只加同类</i></span>
+            <span class="keysTypeK">数据</span><span class="keysTypeV">题目样例 / 输入 · R 一起跑</span>
+            <span class="keysTypeK">Study</span><span class="keysTypeV">正式步骤 · R 全部重跑</span>
+            <span class="keysTypeK">表格 / 数列</span><span class="keysTypeV">自由实验 · 单独点跑</span>
+          </span>
           <span class="keysGrid">
             <span class="keysK">M</span><span>总结</span>
             <span class="keysK">P</span><span>题目</span>
@@ -1113,8 +1127,7 @@
             <span class="keysK">T</span><span>目录</span>
             <span class="keysK">S</span><span>保存到浏览器</span>
             <span class="keysK">⌘S</span><span>写入文件夹</span>
-            <span class="keysK">⇧S</span><span>导出当前篇（MD + 总结 + 动画）</span>
-            <span class="keysK">⌘⇧S</span><span>编辑器里也导出</span>
+            <span class="keysK">⌘⇧S</span><span>导出当前篇（MD + 总结 + 动画）</span>
             <span class="keysK">G</span><span>分享到 Gist</span>
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">A</span><span>边敲边运行</span>
@@ -1182,7 +1195,7 @@
         <button type="button" class="miniBtn primary" id="docNew">＋ 新建关卡</button>
         <button type="button" class="miniBtn" id="docSave" disabled title="保存到浏览器草稿；不会写本地文件。写入本地文件夹按 ⌘S / Ctrl+S">保存草稿</button>
         <button type="button" class="miniBtn" id="docRename" disabled>重命名</button>
-        <button type="button" class="miniBtn" id="docExport" disabled title="下载当前关卡包： .aoc.md + .summary.md；有动画时再加 .aoc-anim.html。快捷键 Shift+S（编辑器里用 ⌘⇧S / Ctrl+Shift+S）" aria-keyshortcuts="Meta+Shift+S Control+Shift+S Shift+S">导出 MD</button>
+        <button type="button" class="miniBtn" id="docExport" disabled title="下载当前关卡包： .aoc.md + .summary.md；有动画时再加 .aoc-anim.html。快捷键 ⌘⇧S / Ctrl+Shift+S（编辑器里也能用）" aria-keyshortcuts="Meta+Shift+S Control+Shift+S">导出 MD</button>
         <button type="button" class="miniBtn" id="docShare" disabled title="分享当前关卡、总结和动画到公开 GitHub Gist（快捷键 G）" aria-keyshortcuts="G">分享</button>
         <button type="button" class="miniBtn" id="docHistory" hidden disabled title="查看这个分享的所有版本，点任意一版切换">版本历史</button>
         <button type="button" class="miniBtn primary" id="docCopy" hidden disabled title="把当前看到的版本复制成自己的关卡；复制后可以编辑和保存">复制成我的关卡</button>
@@ -1544,9 +1557,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.113"></script>
-<script src="kb/step_lang.js?v=0.1.113"></script>
-<script src="kb/step_panel.js?v=0.1.113"></script>
+<script src="kb/bpl_lite.js?v=0.1.116"></script>
+<script src="kb/step_lang.js?v=0.1.116"></script>
+<script src="kb/step_panel.js?v=0.1.116"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2034,12 +2047,11 @@ function handleShortcut(e){
     write.click();
     return;
   }
-  /* ⇧S / ⌘⇧S：导出“当前这一篇”的整包。
+  /* ⌘⇧S / Ctrl+Shift+S：导出“当前这一篇”的整包。
      不是写入已授权文件夹，而是走浏览器下载：.aoc.md + .summary.md，有动画再加 .aoc-anim.html。
-     纯 ⇧S 会和代码里打大写 S 冲突，所以只在焦点不在输入框时生效；编辑器里请用 ⌘⇧S / Ctrl+Shift+S。 */
-  if(e.code === 'KeyS' && e.shiftKey && !e.altKey && !e.repeat && !e.isComposing && !document.hidden){
-    const plainShift = !e.metaKey && !e.ctrlKey;
-    if(plainShift && (isTextEntry(e.target) || isTextEntry(document.activeElement))) return;
+     只保留这一个导出快捷键：本地和 GitHub Pages 用 ⌘S 写文件夹，云端没法选文件夹时用 ⌘⇧S 单篇下载。
+     在代码编辑器里也能用，不再保留会和输入大写 S 冲突的纯 ⇧S。 */
+  if((e.metaKey || e.ctrlKey) && e.code === 'KeyS' && e.shiftKey && !e.altKey && !e.repeat && !e.isComposing && !document.hidden){
     if([...document.querySelectorAll('.modal.on')].length) return;
     if($('#dataModal') && $('#dataModal').classList.contains('on')) return;
     const exportBtn = $('#docExport');
@@ -10742,8 +10754,37 @@ async function resetAll(){
 }
 
 /* ── 启动 ───────────────────────────────────────────────────── */
+/* 快捷键浮层：按钮和浮层之间有 7px 空隙，鼠标从按钮移到浮层时
+   不能一离开按钮就把面板收掉。按钮或浮层任意一边有鼠标就算“还在看”，
+   离开两边超过 1 秒才收起。 */
+function bindKeysTip(){
+  const wrap = document.querySelector('.keysWrap');
+  const btn = $('#keysBtn'), tip = $('#keysTip');
+  if(!wrap || !btn || !tip) return;
+  let hideTimer = 0;
+  const show = () => {
+    clearTimeout(hideTimer);
+    wrap.classList.add('show');
+    btn.setAttribute('aria-expanded', 'true');
+  };
+  const hideSoon = () => {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      wrap.classList.remove('show');
+      btn.setAttribute('aria-expanded', 'false');
+    }, 1000);
+  };
+  wrap.addEventListener('mouseenter', show);
+  wrap.addEventListener('mouseleave', hideSoon);
+  wrap.addEventListener('focusin', show);
+  wrap.addEventListener('focusout', hideSoon);
+  tip.addEventListener('mouseenter', show);
+  tip.addEventListener('mouseleave', hideSoon);
+}
+
 async function boot(){
   await initI18n();
+  bindKeysTip();
   bindLanguageToggle();
   S.rows = [];
   $('#addBottom').addEventListener('click', () => {

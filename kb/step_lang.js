@@ -83,17 +83,23 @@ window.AOC_BILINGUAL = (() => {
       return cand;
     };
     let out = '', q = null;
+    const prints = [];
     const chars = Array.from(src);
     for (let i = 0; i < chars.length; i++) {
       const ch = chars[i];
       if (q) { out += ch; if (ch === q) q = null; continue; }
       if (ch === '"' || ch === "'") { q = ch; out += ch; continue; }
       /* AoC 汉字版常把“出”当输出用，译成 ⎕←值。输出只是副作用，
-         解析前把 ⎕← 抹成等长空格，保留右边的值表达式和 span。 */
+         解析前把 ⎕← 抹成等长空格，保留右边的值表达式和 span。
+         这里顺手记下打印标记的位置：逐步面板可以据此在真正用到
+         这个值之前插入一步“先看看”，但不让解析器看到 ⎕←。 */
       if (ch === '⎕' || ch === '□') {
         let j = i + 1;
         while (j < chars.length && chars[j] === ' ') j++;
         if (chars[j] === '←') {
+          let k = j + 1;
+          while (k < chars.length && chars[k] === ' ') k++;
+          prints.push({ mark:[i, j + 1], start:k });
           out += ' '.repeat(j - i + 1); i = j; continue;
         }
       }
@@ -104,7 +110,7 @@ window.AOC_BILINGUAL = (() => {
       }
       out += ch;
     }
-    return { code: out, names: (names || []).map(n => {
+    return { code: out, prints, names: (names || []).map(n => {
       const t = String(n || '');
       return /^[A-Za-z][A-Za-z0-9]*$/.test(t) ? t : encode(t);
     }), funcs: (funcs || []).map(n => {

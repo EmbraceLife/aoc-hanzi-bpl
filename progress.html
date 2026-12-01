@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 32 条">独立站日志 <b>32</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 35 条">独立站日志 <b>35</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,41 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.116：只留 ⌘⇧S 导出，⇧S 退场</span></h2>
+    <p>实测确认：鼠标不在代码输入框时，<code>⇧S</code> 和 <code>⌘⇧S</code> 走的是同一个导出动作，下载的文件完全一样；区别只在编辑器里——纯 <code>⇧S</code> 要让位给正常输入大写 S，真正能随时导出的是 <code>⌘⇧S</code>。既然本地和 GitHub Pages 已经用 <code>⌘S</code> 写文件夹，阿里云又只需要单篇下载，就只保留 <code>⌘⇧S</code>，把重复的 <code>⇧S</code> 去掉。</p>
+    <ul>
+      <li>两种使用场景：能选文件夹时按 <code>⌘S</code> 直接写入；不能选文件夹时按 <code>⌘⇧S</code> 下载当前篇的整包（<code>.aoc.md</code> + <code>.summary.md</code>，有动画再加 <code>.aoc-anim.html</code>）。</li>
+      <li>快捷键浮层只留一行导出：<code>⌘⇧S</code>「导出当前篇（MD + 总结 + 动画）」；不再出现容易和打字冲突的 <code>⇧S</code>。</li>
+      <li>实现上删掉纯 <code>⇧S</code> 分支，导出快捷键必须带 <code>⌘</code> / <code>Ctrl</code>；编辑器里也能直接导出，不会抢走正常输入的大写 S。</li>
+      <li>验收：改前 <code>⇧S</code> 与 <code>⌘⇧S</code> 都下载 2 个文件，内容除保存时间外一致；改后 <code>⇧S</code> 不再导出，<code>⌘⇧S</code> 仍下载 2 个文件，中英文快捷键浮层均只剩一行。</li>
+      <li>脚本版本升到 <code>0.1.116</code>；引擎仍是 <code>0.1.98</code>。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.115：三种代码块写进快捷键面板</span></h2>
+    <p>三种代码块的分工很清楚，这个设计值得保留：数据是题目样例和输入，R 会把它们一起带上；Study 是正式步骤，R 会全部重跑；表格 / 数列是自由实验，想跑就单独点那一格。不要为了“统一”把三种块合成一种：R 照顾可复现的主线，表格区留给随手试验。</p>
+    <ul>
+      <li>加号只加同一种块：在数据区点加号加数据块，在 Study 区点加号加 Study 步，在表格区点加号加表格块。</li>
+      <li>快捷键浮层不再一移开按钮就消失：鼠标在按钮和浮层之间移动时保持显示；离开两边超过 1 秒才收起。</li>
+      <li>实现：<code>keysWrap</code> 的 <code>show</code> 状态 + 1 秒计时器，不再用纯 CSS <code>:hover</code> 立刻切换。</li>
+      <li>脚本版本升到 <code>0.1.115</code>；引擎仍是 <code>0.1.98</code>。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.114：出是变量时，逐步执行先显示数据</span></h2>
+    <p>在代码里写 <code>出是当前</code>（也就是 <code>⎕←当前</code>）时，逐步执行会先把「当前」这个变量单独摆出来看一眼，再继续算后面的函数。变量在行尾时，这一步变成「第 0 步 · 先看看」；变量在句子中间时，这一步会等前面算完、真正马上要用它的时候才出现。</p>
+    <ul>
+      <li>只认 <code>出是</code> 后面紧跟的一个简单变量名；函数、还没定义的变量、赋值左边的名字都直接跳过，不硬造一步。</li>
+      <li>探针只读变量的当前值，不执行任何函数，也不改原来那一步的计算顺序和结果。</li>
+      <li>没有 <code>出是</code> 的代码完全不变：<code>包 [1+1 2+2]</code> 仍是 3 步、没有探针。</li>
+      <li>修法：<code>step_lang.js</code> 在抹掉 <code>⎕←</code> 时顺手记下位置；<code>step_panel.js</code> 在真正用到这个变量的函数前插一行探针，复用原来的画布、红色高亮、点阵图和值文本。</li>
+      <li>脚本版本升到 <code>0.1.114</code>；引擎仍是 <code>0.1.98</code>。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.113：包的最终答案也显示里面的值</span></h2>
