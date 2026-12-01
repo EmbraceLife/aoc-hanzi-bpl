@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 27 条">独立站日志 <b>27</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 28 条">独立站日志 <b>28</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.109：注释弹窗默认渲染，点“编辑”才改</span></h2>
+    <p>注释弹窗不再一打开就落在可编辑的 textarea。鼠标移到行号旁的注释入口，先看到已经渲染好的 Markdown / 公式 / 图片；要改注释才点右上角“编辑”。这样看和改分开了，误触不会改掉旧注释。</p>
+    <ul>
+      <li>默认状态：<code>preview</code> 视图显示，原 textarea 隐藏且不可编辑；空注释会提示点“编辑”开始写。</li>
+      <li>右上角按钮默认显示“编辑”；点它切回编辑 textarea 并自动聚焦，改完再点“渲染”回到只读预览。</li>
+      <li>预览高度按内容走：短注释保持小框，长注释和图片最多长到 420px，再长就在框里滚；右下角仍可手动拖高。</li>
+      <li>自动保存、⌘V 粘图、Markdown / MathJax 渲染逻辑都不变。</li>
+      <li>脚本版本升到 <code>0.1.109</code>；引擎仍是 <code>0.1.98</code>。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.108：⇧S 导出当前篇；代码格上下都能加空白格</span></h2>

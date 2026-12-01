@@ -1535,9 +1535,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.108"></script>
-<script src="kb/step_lang.js?v=0.1.108"></script>
-<script src="kb/step_panel.js?v=0.1.108"></script>
+<script src="kb/bpl_lite.js?v=0.1.109"></script>
+<script src="kb/step_lang.js?v=0.1.109"></script>
+<script src="kb/step_panel.js?v=0.1.109"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -8802,12 +8802,12 @@ function addRow(opts = {}){
           <div class="lineCommentPop" data-lang="${l}" hidden>
             <div class="lineCommentPopHead">
               <span class="lineCommentTitle"></span>
-              <button type="button" class="lineCommentRenderBtn" title="在编辑与 Markdown 渲染之间切换">渲染</button>
+              <button type="button" class="lineCommentRenderBtn" title="在编辑与 Markdown 渲染之间切换">编辑</button>
               <button type="button" class="lineCommentClose" title="关闭这一行的注释">×</button>
             </div>
             <textarea class="lineCommentText" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="写这一行的注释；支持 Markdown，可直接粘贴图片（⌘V）"></textarea>
             <div class="lineCommentPreview" hidden></div>
-            <div class="lineCommentPopFoot">自动保存 · ⌘V 粘图 · 右上角“渲染”看 Markdown/公式 · 右下角可拖高</div>
+            <div class="lineCommentPopFoot">自动保存 · ⌘V 粘图 · 默认渲染 · 右上角“编辑”改注释 · 右下角可拖高</div>
             <div class="lineCommentResize" title="拖动改变注释框高度"></div>
           </div>
         </div>
@@ -10201,10 +10201,11 @@ function setLineCommentMode(rec, lang, previewMode){
     renderLineCommentPreview(rec, lang);
     preview.hidden = false;
     pop.classList.add('preview');
-    // 预览一开始给一个能看见正文/图片的高度；仍然可以继续拖高。
-    if(pop.offsetHeight < 320){
+    // 预览高度贴合内容：短注释保持小框，长注释/图片最多长到 420px，再长就在框里滚。
+    const desired = Math.min(420, Math.max(154, preview.scrollHeight + 62));
+    if(desired > (pop.offsetHeight || 0) + 1){
       const top = pop.getBoundingClientRect().top;
-      pop.style.height = Math.min(420, Math.max(320, window.innerHeight - top - 6)).toFixed(1) + 'px';
+      pop.style.height = Math.max(154, Math.min(desired, window.innerHeight - top - 6)).toFixed(1) + 'px';
     }
     btn.textContent = '编辑';
     btn.title = '回到 Markdown 编辑';
@@ -10319,8 +10320,9 @@ function openLineComment(rec, lang, n, focus){
     title.title = codeLine || `第 ${line} 行`;
   }
   lcta.value = String(rec.lineComments[lang][String(line)] || '');
-  setLineCommentMode(rec, lang, false);
   pop.hidden = false;
+  // 默认先给“已渲染”的只读视图；想改注释时才点右上角“编辑”，避免一打开就误改。
+  setLineCommentMode(rec, lang, true);
   positionLineComment(rec, lang, line);
   if(!pop._onViewport){
     pop._onViewport = () => positionLineComment(rec, lang, Number(pop.dataset.line || line));
