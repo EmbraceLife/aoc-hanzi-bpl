@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 30 条">独立站日志 <b>30</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 31 条">独立站日志 <b>31</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.112：包着数组时，把里面的值也显示出来</span></h2>
+    <p>逐步执行遇到「包着」的结果时，原来只写形状。比如 <code>包 [1+1 2+2]</code> 的盒子里其实是 <code>[2, 4]</code>，形状长度是 2，却被写成「包着 2」，看起来像“里面只有一个 2”。现在一维数值数组会直接显示「包着 [2, 4]」；长数组仍写项数，展开行继续列出内容。</p>
+    <ul>
+      <li>原因：结果摘要的 <code>numText</code> 对数组只读 <code>shape</code>，把长度 2 当成了值；实际计算没有丢数。</li>
+      <li>核实：<code>包 [1+1 2+2]</code> 的真实值是外层盒子装着一维数组 <code>[2, 4]</code>；<code>1+1</code> 和 <code>2+2</code> 都已经算到。</li>
+      <li>修法：一维数值数组且不超过 10 项时，摘要直接写「包着 [2, 4]」；超过 10 项写「包着 N 项」，再用原来的展开行显示内容。矩阵仍按形状显示。</li>
+      <li>逐步行、红色高亮、点阵图、展开行、结果卡两段折叠、内外滚轮接力都保留，没有改计算引擎。</li>
+      <li>脚本版本升到 <code>0.1.112</code>；引擎仍是 <code>0.1.98</code>。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.111：折叠代码条上也能删、上插、下插</span></h2>

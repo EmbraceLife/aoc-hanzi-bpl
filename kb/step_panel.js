@@ -149,7 +149,20 @@ window.AOC_STEP = (() => {
   /* ── 结果文字：固定 6 格宽、前 5 + … + 后 5 ─────────────────── */
   const W = 6, CAP = 10, KEEP = 5;
   const numText = x => {
-    if (x && typeof x === 'object' && Array.isArray(x.shape)) return '包着 ' + shapeText(x.shape.map(Number));
+    if (x && typeof x === 'object' && Array.isArray(x.shape)) {
+      const sh = x.shape.map(Number);
+      /* “包着 2”只说了形状长度，容易被读成“里面只有一个 2”。
+         一维数组写成“包着 2 项”，短数值数组再直接带上 [2, 4]。 */
+      if (sh.length === 1) {
+        const it = itemsOf(x), n = sh[0];
+        if (it.items.length === n && it.items.every(e => typeof e === 'number') && n <= CAP) {
+          const parts = dimIdx(n).map(i => i === '…' ? '…' : numText(it.items[i]));
+          return `包着 [${parts.join(', ')}]`;
+        }
+        return `包着 ${n} 项`;
+      }
+      return '包着 ' + shapeText(sh);
+    }
     if (x && typeof x === 'object') return '?';
     if (typeof x !== 'number') return typeof x === 'string' ? JSON.stringify(x) : String(x);
     if (!Number.isFinite(x)) return String(x);
