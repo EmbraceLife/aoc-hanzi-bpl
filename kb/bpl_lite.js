@@ -1988,7 +1988,7 @@ function runProgram(src, opts) {
 // Each statement's parse tree, with names given placeholder values of the kind their assignment gives them, so later
 // statements parse as BPL would. Real BPL then supplies the values.
 const PLAN_FN = mkFn('f', w => w, (a, w) => w), PLAN_ARR = A([0], [], F(0));
-function planProgram(src, arrays) {
+function planProgram(src, arrays, funcs) {
   const cps = Array.from(src), P = { cps, plan: true };
   LENIENT = true;
   try {
@@ -1996,6 +1996,7 @@ function planProgram(src, arrays) {
     const stmts = splitTop(cleanSeps(tok), 'sep').filter(s => s.length);
     const env = new Env(), nodes = [];
     for (const name of arrays || []) env.set(name, PLAN_ARR);   // names the caller provides, such as Dotfield's t and ⍵
+    for (const name of funcs || []) env.set(name, PLAN_FN);     // 已定义的函数名要当函数解析，否则「名字 参数」会被当成一个数组
     for (const st of stmts) {
       const node = parseStatement(st, env, P);
       nodes.push({ node, span: spanOf(st) });

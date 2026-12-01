@@ -64,7 +64,7 @@ window.AOC_BILINGUAL = (() => {
 
   /* BPL_LITE 的解释器只认 ASCII 名字；AoC 的汉字变量（步长、每步距离…）
      先换成等长 ASCII 占位名，span 才不会错位。 */
-  function planCode(text, names) {
+  function planCode(text, names, funcs) {
     const src = String(text || '');
     const map = new Map(), used = new Set();
     for (const m of src.matchAll(/[A-Za-z][A-Za-z0-9]*/g)) used.add(m[0]);
@@ -105,6 +105,9 @@ window.AOC_BILINGUAL = (() => {
       out += ch;
     }
     return { code: out, names: (names || []).map(n => {
+      const t = String(n || '');
+      return /^[A-Za-z][A-Za-z0-9]*$/.test(t) ? t : encode(t);
+    }), funcs: (funcs || []).map(n => {
       const t = String(n || '');
       return /^[A-Za-z][A-Za-z0-9]*$/.test(t) ? t : encode(t);
     }) };

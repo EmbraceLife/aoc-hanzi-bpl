@@ -1495,9 +1495,9 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.103"></script>
-<script src="kb/step_lang.js?v=0.1.103"></script>
-<script src="kb/step_panel.js?v=0.1.103"></script>
+<script src="kb/bpl_lite.js?v=0.1.104"></script>
+<script src="kb/step_lang.js?v=0.1.104"></script>
+<script src="kb/step_panel.js?v=0.1.104"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2191,9 +2191,14 @@ async function runBPLChunks(code){
       const def = bplDefinition(c.text);
       if(def){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } }); continue; }
       const assign = bplAssignment(c.text);
+      // 没有文本但有值：赋值行也要把等号右边的结果展示出来，不能只写“无输出”。
+      // 变量名本身再取一次，是为了拿到 BPL 原生的一行文本；数组/矩阵会因此显示得更像代码结果。
+      if(ev.v != null){
+        const shown = assign ? String(bplRunRaw(PREF + assign.name).text || '').trim() : '';
+        items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
+        continue;
+      }
       if(assign){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'noout', name:assign.name, label:assign.label } }); continue; }
-      // 没有文本但有值：说明它其实算出了东西，按结果展示，不再当作“无输出”。
-      if(ev.v != null){ items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, '') }); continue; }
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplNoOutputPayload(c.text) });
       continue;
     }

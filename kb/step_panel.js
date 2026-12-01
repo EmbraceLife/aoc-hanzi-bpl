@@ -240,7 +240,7 @@ window.AOC_STEP = (() => {
 
   /* ── 逐步计划：真账本 + 草稿本 ─────────────────────────────── */
   const STEP_CAP = 10;
-  async function planSteps(symCode, seedItems, names) {
+  async function planSteps(symCode, seedItems, names, funcs) {
     const B = BPL();
     if (!B) return null;
     const mod = await cfg.getModule();
@@ -256,8 +256,8 @@ window.AOC_STEP = (() => {
     };
     replay(clean); replay(draft);
     const cps = Array.from(symCode);
-    const encoded = Bi() && Bi().planCode ? Bi().planCode(symCode, Array.from(names || [])) : { code:symCode, names:Array.from(names || []) };
-    const plan = B.planProgram(encoded.code, encoded.names);
+    const encoded = Bi() && Bi().planCode ? Bi().planCode(symCode, Array.from(names || []), Array.from(funcs || [])) : { code:symCode, names:Array.from(names || []), funcs:Array.from(funcs || []) };
+    const plan = B.planProgram(encoded.code, encoded.names, encoded.funcs);
     if (plan.error) {
       // 解析器只覆盖常见调用；遇到 ⎕、控制结构等先退回“整行一步”，
       // 至少显示整行代码和这一行算出的值，不把结果卡变成“暂不可用”。
@@ -367,13 +367,20 @@ window.AOC_STEP = (() => {
     try {
       const seed = cfg.getSeed ? cfg.getSeed(info.row, raw, info.lang, info.start) : [];
       const names = new Set(cfg.getNames ? cfg.getNames() : []);
+      const funcs = new Set();
       for(const it of (seed || [])){
         const code = String(it.code || '');
       // 名字用非贪婪匹配：像「每步距离是出是每步走向…」这种一行里有两个“是”，
       // 贪婪会把名字吃成「每步距离是出」，下一步解析就找不到「每步距离」。
       for(const m of code.matchAll(/(^|\n|◇)\s*([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*?)\s*(←|是)/g)) names.add(m[2]);
+      // 函数定义「名字 是 {…}」要单独记下来：调用「名字 参数」时，
+      // 解析器必须先知道它是函数，否则会把整句当成一个数组并列。
+      if(/^[^\s]+\s*(?:是|←)\s*\{[\s\S]*\}\s*$/.test(code.trim())){
+        const fm = code.trim().match(/^([^\s]+)\s*(?:是|←)/);
+        if(fm) funcs.add(fm[1]);
       }
-      plan = await planSteps(symCode, seed || [], names);
+      }
+      plan = await planSteps(symCode, seed || [], names, funcs);
     } catch (e) { plan = null; console.warn('逐步展开失败', e); }
     if (!plan) { body.replaceChildren(note('该代码的逐步展开暂不可用。结果照常显示。')); return; }
     const { groups, verified, total } = plan;
