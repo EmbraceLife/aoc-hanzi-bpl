@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 35 条">独立站日志 <b>35</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 37 条">独立站日志 <b>37</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,29 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>训练实验台：16 个 tanh 单元用 BPL 拟合 sin 3x</span></h2>
+    <p>训练逐步面板先不急着做，因为现在还没有真的碰这个小模型；但先用一个独立实验台证明：小模型训练可以完全不靠 PyTorch。数据、损失函数、参数记录和梯度更新都用 BPL，页面只负责按迭代调用引擎、画 loss 曲线。</p>
+    <ul>
+      <li>新增独立页面 <code>training.html</code>：64 个采样点，16 个 tanh 单元，学习率 <code>0.1</code>，训练 <code>200</code> 步。</li>
+      <li>核心一行是 BPL 的 <code>p←{ω - 0.1× [x y]loss∂ω} p</code>；<code>∂</code> 由 0.1.98 引擎现场求梯度，JavaScript 不代替求导。</li>
+      <li>实测初始 loss <code>0.523227648</code>，200 步后 <code>0.076557529</code>，与官方 <code>autodiff</code> 文档的 <code>0.5232276475 → 0.07655752909</code> 一致。</li>
+      <li>新增冒烟测试 <code>tests/training_smoke.py</code>；它真实跑完 200 步并检查最终 loss。</li>
+      <li>目前只画 loss；梯度范数、<code>•explain</code> 事件和训练步骤面板留到以后，不塞进 <code>bpl_lite</code>。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-01">2026-12-01</time><span>逐步面板 0.1.130：∂/⇄/⌹ 能展开，• 有兜底</span></h2>
+    <p>阶段 4 先探测，不先写解释器。结论是 <code>∂</code>、<code>⇄</code>、<code>⌹</code> 在当前 <code>planProgram + 引擎 eval</code> 路径下已经能展开：<code>∂</code> 显示“导 · 单目”，<code>⇄</code> 显示“优 · 单目”，<code>⌹</code> 显示“逆 · 单目”。</p>
+    <ul>
+      <li><code>•</code> 仍是 lite 的硬边界，但会走整行 fallback；<code>•json "1"</code> 显示 <code>1</code>，<code>•plot</code> 没有文本输出时显示提示，不再出现 <code>null</code>。</li>
+      <li><code>•Show</code> 在 0.1.98 引擎里是 <code>undefined name</code>，不是逐步面板漏解析。</li>
+      <li>新增 <code>⇄</code>、<code>⌹</code>、<code>•json</code> 三个基线案例；逐步回归从 22 个扩到 25 个，全部通过。</li>
+      <li>没有改 <code>bpl_lite.js</code> 核心；<code>UNSUP_GLYPHS</code> 保留旧标签，但实际能否展开以引擎路径为准。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-01">2026-12-01</time><span>0.1.116：只留 ⌘⇧S 导出，⇧S 退场</span></h2>
@@ -752,7 +775,7 @@
     <p data-en="<b>Copyright</b>: this site was created by Kenny(深度碎片) in 2026. Personal, non-commercial sharing and reposting are welcome with credit and a link; for commercial use, ask for written permission first."><b>版权</b>：本站由 Kenny(深度碎片) 于 2026 年创建；个人学习、非商业分享和转载，保留署名和链接即可；任何商业用途，请先取得我的书面许可。</p>
   </section>
 
-  <div class="end" data-en="Last updated: 2026-11-29 · Older entries come from the BPL Series <code>changelog.html</code> · New entries are kept in <code>advent_of_code/progress.html</code>">最后更新：2026-11-29 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
+  <div class="end" data-en="Last updated: 2026-12-01 · Older entries come from the BPL Series <code>changelog.html</code> · New entries are kept in <code>advent_of_code/progress.html</code>">最后更新：2026-12-01 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
 </div>
 <script>
 (function(){

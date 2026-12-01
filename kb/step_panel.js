@@ -282,22 +282,55 @@ window.AOC_STEP = (() => {
 
   /* ── 逐步计划：真账本 + 草稿本 ─────────────────────────────── */
   const STEP_CAP = 10;
-  async function planSteps(symCode, seedItems, names, funcs) {
+  /* 0.1.98 引擎接受新写法（ι/ρ/α/ω/⊛/◇、⌽₀），逐步面板内部仍用老写法。
+     求值和显示前把老写法换回新写法；解析器的 span 不动。 */
+  const ENGINE_ALIAS = { '⍳':'ι', '⍴':'ρ', '⍺':'α', '⍵':'ω', '⍟':'⊛', '⋄':'◇', '⊖':'⌽₀' };
+  function engineCode(text) {
+    const chars = Array.from(String(text || ''));
+    let out = '', q = null;
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      if (q) { out += ch; if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") { q = ch; out += ch; continue; }
+      out += ENGINE_ALIAS[ch] || ch;
+    }
+    return out;
+  }
+
+  async function planSteps(symCode, rawCode, seedItems, names, funcs) {
     const B = BPL();
     if (!B) return null;
     const mod = await cfg.getModule();
     if (!mod) return null;
     const prefix = cfg.prefix || '';
     const clean = new mod.Session(), draft = new mod.Session();
+    /* 引擎的显示文本是 0.1.98 的显示层；lite 只算值。
+       这里只用 run 的显示副作用，不改值；没有输出就回退旧结果文字。 */
+    const displayOf = (sess, expr) => {
+      let text = '';
+      try {
+        const e = sess.run(prefix + engineCode(expr), x => {
+          const t = x && x.data && x.data['text/plain'];
+          if (t != null) text = String(t);
+          else if (x && x.data && x.data['image/svg+xml']) text = '（引擎返回图形，逐步面板暂不显示）';
+        });
+        if (e) return '';
+      } catch (e) { return ''; }
+      return text;
+    };
     const replay = sess => {
       for (const s of seedItems || []) {
         const code = String(s.code || '');
         if (!code.trim()) continue;
-        try { sess.run(prefix + code, () => {}); } catch (e) {}
+        try { sess.run(prefix + engineCode(code), () => {}); } catch (e) {}
       }
     };
     replay(clean); replay(draft);
     const cps = Array.from(symCode);
+    const rawCps = Array.from(String(rawCode || ''));
+    /* lite 解析器用 ASCII 占位名，引擎则直接用原始汉字和别名。
+       两边长度通常一致；只有长度一致时才能按 span 切回原始代码。 */
+    const rawOf = span => rawCps.length === cps.length ? rawCps.slice(span[0], span[1]).join('') : null;
     const encoded = Bi() && Bi().planCode ? Bi().planCode(symCode, Array.from(names || []), Array.from(funcs || [])) : { code:symCode, names:Array.from(names || []), funcs:Array.from(funcs || []) };
     const plan = B.planProgram(encoded.code, encoded.names, encoded.funcs);
     if (plan.error) {
@@ -305,9 +338,10 @@ window.AOC_STEP = (() => {
       // 至少显示整行代码和这一行算出的值，不把结果卡变成“暂不可用”。
       replay(draft);
       let value, err;
-      try { value = draft.eval(prefix + symCode); }
+      try { value = draft.eval(prefix + engineCode(symCode)); }
       catch (e) { err = String(e && e.message || e); }
-      return { groups:[{ span:[0, cps.length], text:symCode, steps:[], value, err, rest:0, fallback:true }], verified:true, total:1 };
+      const display = displayOf(draft, symCode);
+      return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
     }
     const nodes = plan.nodes || [];
     if (!nodes.length) return null;
@@ -326,6 +360,8 @@ window.AOC_STEP = (() => {
       // 逐步求值前必须抹掉，否则 call 片段会变成“+\⎕←每步距离”，整段 eval 失败。
       const fmt = s => String(s).replace(/[⎕□]←/g, ' ');
       const exprText = fmt(cps.slice(exprSpan[0], exprSpan[1]).join(''));
+      const rawText = rawOf([st, en]) || text;
+      const rawExprText = rawOf(exprSpan) ? fmt(rawOf(exprSpan)) : exprText;
       const mine = calls.filter(c => c.span[0] >= st && c.span[0] < en);
       const d = new mod.Session();
       // 草稿本：每句开新的，把前面几句按顺序重放。
@@ -363,6 +399,7 @@ window.AOC_STEP = (() => {
         list.push({
           before,
           name: cps.slice(span[0], span[1]).join(''),
+          rawName: rawOf(span) || cps.slice(span[0], span[1]).join(''),
           span,
           markerSpan: [p.mark[0], span[1]],
         });
@@ -371,14 +408,16 @@ window.AOC_STEP = (() => {
       for (const list of probeAt.values()) list.sort((a, b) => b.span[0] - a.span[0]);
       const readProbe = p => {
         try {
-          const v = d.eval(prefix + p.name);
+          const v = d.eval(prefix + engineCode(p.name));
           if (v === undefined || (B.isFn && B.isFn(v))) return;
           probes.push({
             before: p.before,
             name: p.name,
+            rawName: p.rawName,
             span: [p.span[0] - noff, p.span[1] - noff],
             markerSpan: [p.markerSpan[0] - noff, p.markerSpan[1] - noff],
             value: v,
+            display: displayOf(d, p.name),
           });
         } catch (e) { /* 变量还没定义，就不硬造一步 */ }
       };
@@ -387,23 +426,28 @@ window.AOC_STEP = (() => {
         const c = visibleCalls[ci];
         const ct = fmt(cps.slice(c.span[0], c.span[1]).join(''));
         const cand = closeOpen(ct), ran = bare(cand);
-        try { steps.push({ node: c, value: d.eval(prefix + cand), ran, span: [c.span[0] - noff, c.span[1] - noff] }); }
+        try {
+          const value = d.eval(prefix + engineCode(cand));
+          const display = displayOf(d, cand);
+          steps.push({ node: c, value, display, ran, span: [c.span[0] - noff, c.span[1] - noff] });
+        }
         catch (e) { steps.push({ node: c, hide: true, span: [c.span[0] - noff, c.span[1] - noff] }); }
       }
       for (const p of (probeAt.get(visibleCalls.length) || [])) readProbe(p);
       const lastStep = steps[steps.length - 1];
       const covered = !!(lastStep && !lastStep.hide && lastStep.ran === bare(exprText));
-      if (!covered) { try { d.eval(prefix + exprText); } catch (e) {} }
+      if (!covered) { try { d.eval(prefix + engineCode(exprText)); } catch (e) {} }
       let cleanValue, err = null, onlyFn = false;
-      try { cleanValue = clean.eval(prefix + exprText); }
+      try { cleanValue = clean.eval(prefix + engineCode(exprText)); }
       catch (e) {
         const msg = String((e && e.message) || e).split('\n')[0];
         if (/cross into JavaScript|can't cross/i.test(msg)) onlyFn = true; else err = msg;
       }
       const value = (covered && lastStep.value !== undefined) ? lastStep.value : cleanValue;
+      const display = displayOf(d, exprText);
       const shown = steps.filter(s => !s.hide).length;
-      const nameText = isAssign ? text.slice(0, exprSpan[0] - st).replace(/[←是\s]+$/,'').trim() : '';
-      groups.push({ span: [st, en], text, exprText, assign: isAssign, assignName: nameText, steps, probes, value, err, onlyFn,
+      const nameText = isAssign ? rawText.slice(0, exprSpan[0] - st).replace(/[←是\s]+$/,'').trim() : '';
+      groups.push({ span: [st, en], text, rawText, exprText, rawExprText, assign: isAssign, assignName: nameText, steps, probes, value, display, err, onlyFn,
         covered: covered && lastStep.value !== undefined,
         rest: Math.max(0, mine.length - Math.max(shown, covered && lastStep.value !== undefined ? 1 : 0)) });
       if (err) break;
@@ -413,9 +457,18 @@ window.AOC_STEP = (() => {
       const vs = new mod.Session();
       replay(vs);
       const last = groups[groups.length - 1];
-      const auth = vs.eval(prefix + (last && last.assign ? last.exprText : symCode));
+      const auth = vs.eval(prefix + engineCode(last && last.assign ? last.exprText : symCode));
       verified = (!last.err && last.value !== undefined) ? sameValue(auth, last.value) : null;
     } catch (e) { verified = null; }
+    // 解析器没认出任何一句（例如「形」「个」这类不在 lite 语法里的写法）时，
+    // 不要留一个空面板：至少把整句算出的值摆出来，保证结果卡不是空的。
+    if (!groups.length && !/^\s*(?:⍝|#)/.test(symCode)) {
+      let value, err;
+      try { value = draft.eval(prefix + engineCode(symCode)); }
+      catch (e) { err = String(e && e.message || e); }
+      const display = displayOf(draft, symCode);
+      return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
+    }
     return { groups, verified, total: nodes.length };
   }
 
@@ -483,7 +536,7 @@ window.AOC_STEP = (() => {
         if(fm) funcs.add(fm[1]);
       }
       }
-      plan = await planSteps(symCode, seed || [], names, funcs);
+      plan = await planSteps(symCode, raw, seed || [], names, funcs);
     } catch (e) { plan = null; console.warn('逐步展开失败', e); }
     if (!plan) { body.replaceChildren(note('该代码的逐步展开暂不可用。结果照常显示。')); return; }
     const { groups, verified, total } = plan;
@@ -529,7 +582,7 @@ window.AOC_STEP = (() => {
         codeCells(hzStr, span), codeCells(symStr, symSpan),
         '', '', cv, meta, Array.from(hzStr).length, Array.from(symStr).length);
       const gl = row.querySelector('.stepGl');
-      if (gl) gl.replaceChildren(h('b', {}, isFirst ? '第 0 步 · 先看看' : '先看看'), ` ${p.name} · 数据`);
+      if (gl) gl.replaceChildren(h('b', {}, isFirst ? '第 0 步 · 先看看' : '先看看'), ` ${p.rawName || p.name} · 数据`);
       row.classList.add('probeRow');
       parent.append(row);
     };
@@ -612,7 +665,7 @@ window.AOC_STEP = (() => {
         else if (p.kind === 'probe') st = groups[p.gi].probes[p.pi];
         else {
           const g = groups[p.gi];
-          st = p.kind === 'group' ? { value: g.value, fail: !!g.err, err: g.err } : g.steps[p.si];
+          st = p.kind === 'group' ? { value: g.value, display: g.display, fail: !!g.err, err: g.err } : g.steps[p.si];
         }
         const { cv, meta } = p;
         if (st && st.fail && p.kind === 'group' && st.err) {
@@ -627,10 +680,11 @@ window.AOC_STEP = (() => {
         }
         const lay = layout(st.value);
         draw(cv, lay);
-        const txt = resultText(st.value);
-        meta.textContent = txt;
+        const txt = (cfg.displayMode !== 'legacy' && st.display) ? st.display : resultText(st.value);
+        const shown = (txt === 'null') ? '（这一句没有文本输出）' : txt;
+        meta.textContent = shown;
         appendExpanded(meta, st.value);
-        fitMeta(meta, txt);
+        fitMeta(meta, shown);
       });
     });
   }

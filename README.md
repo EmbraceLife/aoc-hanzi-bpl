@@ -10,6 +10,7 @@ This repository contains only the public site: no level content, no personal Stu
 
 - `index.html` — the whole application
 - `progress.html` — build log
+- `training.html` — BPL training lab (16 tanh units, sin 3x)
 - `i18n/` — Chinese and English UI strings
 - `engine/` — BPL WebAssembly runtime
 - `kb/` — Hanzi BPL glyph data and 3D map
