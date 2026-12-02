@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 58 条">独立站日志 <b>58</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 59 条">独立站日志 <b>59</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -121,7 +121,7 @@
   <div class="rule"></div>
 
   <section class="entry">
-    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.134</span></h2>
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.135</span></h2>
     <p>这一轮没有加新玩法，主要是在真实使用里找那些“每天都要别扭一下”的地方：保存、分享、滚动、悬停、打包。下面按用户会碰到的顺序，把这一批改动串起来；每条细节仍在各自的日志里。</p>
     <ul>
       <li><strong>保存不再重复选文件</strong>：第一次选一次 <code>.exp.md</code>，之后同一个 Experiment 再保存直接覆盖；刷新后最多多一次写入权限确认。详见 0.1.128。</li>
@@ -133,8 +133,20 @@
       <li><strong>云端 zip 不再堆积</strong>：每次只留根目录一个最新包，<code>dist/</code> 历史快照清掉；打包失败保留旧包。详见 0.1.131。</li>
       <li><strong>“第 0 步 · 先看看”不再丢</strong>：<code>单组</code> 里的 <code>ᵘ</code> 不再让逐步规划器误判；<code>出是</code> 贴在变量前时，先显示变量值，再算这一步。详见 0.1.133。</li>
       <li><strong>当前 Experiment 一键导出</strong>：光标放进任意 Experiment 代码格，按 <code>⌥⌘S</code> 直接存成这一格的 <code>.exp.md</code>；和格内“保存”同一个文件，不导出整篇。详见 0.1.134。</li>
+      <li><strong>同一次分享给三条链接</strong>：分享弹窗同时列出本地 localhost、GitHub Pages、阿里云／国内三个入口，复制哪个都能打开同一份 Gist / Gitee 内容；不是复制三份。详见 0.1.135。</li>
     </ul>
-    <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本，以及 <code>数 单组 出是标</code> 的“第 0 步 · 先看看”和 <code>⌥⌘S</code> 的当前 Experiment 导出。</p>
+    <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本、<code>数 单组 出是标</code> 的“第 0 步 · 先看看”、<code>⌥⌘S</code> 的当前 Experiment 导出，以及分享弹窗三条链接的生成与复制。</p>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.135：一次分享，三条可选链接</span></h2>
+    <p>原来分享成功后只显示一条链接，底座跟着“当前打开的是哪个站”走：在本地分享拿到 localhost，在 GitHub Pages 分享拿到 Pages，在阿里云分享拿到阿里云。发给别人时，如果对方所在网络打不开这个宿主，链接就等于失效。</p>
+    <ul>
+      <li>现在分享结果同时列三条：<code>本地 localhost</code>、<code>GitHub Pages（国外）</code>、<code>阿里云（国内）</code>；每条都有自己的“复制”按钮，想发哪条就复制哪条。</li>
+      <li>三条链接共用同一个 <code>?share=&lt;id&gt;</code>（Gitee 再带 <code>&amp;provider=gitee</code>），所以打开的是同一份 Experiment / 同一版正文，不会产生三份副本；更新分享仍然只更新同一个 Gist / Gitee 仓库。</li>
+      <li>本地链接会沿用当前本机端口和子目录；如果当前不在本机，就回落到默认 <code>http://localhost:8792/</code>。GitHub Pages 固定为 <code>https://embracelife.github.io/aoc-hanzi-bpl/</code>，阿里云固定为 <code>http://139.196.93.152:8792/</code>。</li>
+      <li>回归：用 mock Gist 发布一格 Experiment，弹窗同时得到 <code>http://localhost:8792/?share=...</code>、<code>https://embracelife.github.io/aoc-hanzi-bpl/?share=...</code>、<code>http://139.196.93.152:8792/?share=...</code>；三个复制按钮都写入剪贴板，页面无脚本错误；中英文标签都能切换。</li>
+    </ul>
   </section>
 
   <section class="entry">
