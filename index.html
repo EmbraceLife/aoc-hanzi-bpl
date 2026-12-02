@@ -640,6 +640,7 @@
   .lineCommentResize::after{content:'';position:absolute;right:4px;bottom:4px;width:10px;height:10px;
     border-right:2px solid #8e8068;border-bottom:2px solid #8e8068;border-radius:0 0 3px 0;opacity:.9}
   .lineCommentPop.resizing{cursor:ns-resize;user-select:none}
+  .lineCommentPop:focus{outline:none}
   .lineCommentPop[hidden]{display:none}
   .lineCommentPopHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;
     border-bottom:1px solid #4a4131;background:#332d24;color:#f0e2c8;font:11px/1.3 var(--mono)}
@@ -1561,8 +1562,8 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.117"></script>
-<script src="kb/step_lang.js?v=0.1.117"></script>
+<script src="kb/bpl_lite.js?v=0.1.118"></script>
+<script src="kb/step_lang.js?v=0.1.118"></script>
 <script src="kb/step_panel.js?v=0.1.130"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -8858,15 +8859,15 @@ function addRow(opts = {}){
           <div class="lineNums" aria-hidden="true"><div class="lineNumsInner"></div></div>
           <textarea class="code" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="${LANG_META[l].ph}"></textarea>
           <div class="multiCaretLayer" aria-hidden="true"></div>
-          <div class="lineCommentPop" data-lang="${l}" hidden>
+          <div class="lineCommentPop" data-lang="${l}" hidden tabindex="-1">
             <div class="lineCommentPopHead">
               <span class="lineCommentTitle"></span>
-              <button type="button" class="lineCommentRenderBtn" title="在编辑与 Markdown 渲染之间切换">编辑</button>
+              <button type="button" class="lineCommentRenderBtn" title="在编辑与 Markdown 渲染之间切换（⌘↵）">编辑</button>
               <button type="button" class="lineCommentClose" title="关闭这一行的注释">×</button>
             </div>
             <textarea class="lineCommentText" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="写这一行的注释；支持 Markdown，可直接粘贴图片（⌘V）"></textarea>
             <div class="lineCommentPreview" hidden></div>
-            <div class="lineCommentPopFoot">自动保存 · ⌘V 粘图 · 默认渲染 · 右上角“编辑”改注释 · 右下角可拖高</div>
+            <div class="lineCommentPopFoot">自动保存 · ⌘V 粘图 · ⌘↵ 渲染 ↔ 编辑 · 右下角可拖高</div>
             <div class="lineCommentResize" title="拖动改变注释框高度"></div>
           </div>
         </div>
@@ -10283,7 +10284,7 @@ function renderLineCommentPreview(rec, lang){
   const math = extractLineCommentMath(raw);
   let html = '';
   if(!raw.trim()){
-    html = '<p style="color:#8e8068">这一行还没有注释。点“编辑”开始写，支持 Markdown、公式和粘贴图片。</p>';
+    html = '<p style="color:#8e8068">这一行还没有注释。点“编辑”或按 ⌘↵ 开始写，支持 Markdown、公式和粘贴图片。</p>';
   }else if(window.marked && typeof window.marked.parse === 'function'){
     try{ html = window.marked.parse(math.src, { gfm:true, breaks:true }); }catch(_){ html = ''; }
   }
@@ -10309,10 +10310,13 @@ function setLineCommentMode(rec, lang, previewMode){
   const preview = pop && pop.querySelector('.lineCommentPreview');
   const btn = pop && pop.querySelector('.lineCommentRenderBtn');
   if(!pop || !preview || !btn) return;
+  // 切换显示/编辑会让 textarea 失焦；给这次程序性切换一个短保护期，别被 blur 当成“点到外面”把面板关掉。
+  pop._modeChangeAt = Date.now();
   if(previewMode){
     renderLineCommentPreview(rec, lang);
     preview.hidden = false;
     pop.classList.add('preview');
+    pop.dataset.mode = 'preview';
     // 预览高度贴合内容：短注释保持小框，长注释/图片最多长到 420px，再长就在框里滚。
     const desired = Math.min(420, Math.max(154, preview.scrollHeight + 62));
     if(desired > (pop.offsetHeight || 0) + 1){
@@ -10320,13 +10324,23 @@ function setLineCommentMode(rec, lang, previewMode){
       pop.style.height = Math.max(154, Math.min(desired, window.innerHeight - top - 6)).toFixed(1) + 'px';
     }
     btn.textContent = '编辑';
-    btn.title = '回到 Markdown 编辑';
+    btn.title = '回到 Markdown 编辑（⌘↵）';
   }else{
     pop.classList.remove('preview');
+    pop.dataset.mode = 'edit';
     preview.hidden = true;
     btn.textContent = '渲染';
-    btn.title = '按 Markdown 渲染这一行的注释';
+    btn.title = '按 Markdown 渲染这一行的注释（⌘↵）';
   }
+}
+function toggleLineCommentMode(rec, lang){
+  const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
+  const lcta = rec.lineCommentTas && rec.lineCommentTas[lang];
+  if(!pop || !lcta) return false;
+  const previewMode = !pop.classList.contains('preview');
+  setLineCommentMode(rec, lang, previewMode);
+  if(!previewMode) lcta.focus();
+  return previewMode;
 }
 function lineCommentSelection(ta){
   const start = Number.isInteger(ta.selectionStart) ? ta.selectionStart : String(ta.value || '').length;
@@ -10432,16 +10446,24 @@ function openLineComment(rec, lang, n, focus){
     title.title = codeLine || `第 ${line} 行`;
   }
   lcta.value = String(rec.lineComments[lang][String(line)] || '');
+  const hasNote = !!lcta.value.trim();
   pop.hidden = false;
-  // 默认先给“已渲染”的只读视图；想改注释时才点右上角“编辑”，避免一打开就误改。
-  setLineCommentMode(rec, lang, true);
+  // 空注释没有内容可看，直接进编辑；已有注释默认渲染，按 ⌘↵ 或“编辑”再改。
+  setLineCommentMode(rec, lang, hasNote);
   positionLineComment(rec, lang, line);
   if(!pop._onViewport){
     pop._onViewport = () => positionLineComment(rec, lang, Number(pop.dataset.line || line));
     window.addEventListener('scroll', pop._onViewport, true);
     window.addEventListener('resize', pop._onViewport);
   }
-  if(focus) lcta.focus();
+  if(focus){
+    if(hasNote){
+      const btn = pop.querySelector('.lineCommentRenderBtn');
+      if(btn) btn.focus({ preventScroll:true });
+    }else{
+      lcta.focus();
+    }
+  }
 }
 function wireLineComments(rec, l){
   const pane = rec.panes && rec.panes[l];
@@ -10451,9 +10473,12 @@ function wireLineComments(rec, l){
   const lcta = rec.lineCommentTas && rec.lineCommentTas[l];
   if(!editor || !gutter || !pop || !lcta || editor.dataset.lineCommentsWired === '1') return;
   editor.dataset.lineCommentsWired = '1';
+  pop._rec = rec; pop._lang = l;
   gutter.addEventListener('pointerover', e => {
     const b = e.target.closest && e.target.closest('.lineCommentMark');
     if(!b) return;
+    // 输入注释会重建行号栏；同一行重开会让弹层从编辑跳回渲染，并抢走正在输入的焦点。
+    if(!pop.hidden && String(pop.dataset.line || '') === String(b.dataset.line || '')) return;
     openLineComment(rec, l, Number(b.dataset.line), false);
   });
   gutter.addEventListener('pointerout', e => {
@@ -10494,11 +10519,16 @@ function wireLineComments(rec, l){
     window.addEventListener('pointercancel', up);
   });
   const renderBtn = pop.querySelector('.lineCommentRenderBtn');
-  if(renderBtn) renderBtn.addEventListener('click', () => {
-    const previewMode = !pop.classList.contains('preview');
-    setLineCommentMode(rec, l, previewMode);
-    if(!previewMode) lcta.focus();
-  });
+  if(renderBtn) renderBtn.addEventListener('click', () => { toggleLineCommentMode(rec, l); });
+  const preview = pop.querySelector('.lineCommentPreview');
+  if(preview){
+    preview.addEventListener('pointerdown', e => {
+      if(pop.classList.contains('preview') && !e.target.closest('a') && renderBtn) renderBtn.focus({ preventScroll:true });
+    });
+    preview.addEventListener('dblclick', e => {
+      if(pop.classList.contains('preview') && !e.target.closest('a')){ e.preventDefault(); setLineCommentMode(rec, l, false); lcta.focus(); }
+    });
+  }
   const close = pop.querySelector('.lineCommentClose');
   if(close) close.addEventListener('click', () => { lcta.blur(); hideLineComment(rec, l); });
   lcta.addEventListener('paste', e => handleLineCommentPaste(rec, l, e));
@@ -10517,6 +10547,8 @@ function wireLineComments(rec, l){
   lcta.addEventListener('blur', () => {
     setTimeout(() => {
       if(pop.hidden) return;
+      // 刚切换模式：失焦是程序造成的，别把面板关掉。
+      if(Date.now() - (pop._modeChangeAt || 0) < 350) return;
       if(pop.contains(document.activeElement)) return;
       hideLineComment(rec, l);
     }, 0);
@@ -11084,6 +11116,16 @@ async function boot(){
       e.preventDefault();
       saveAllLocal();
     }
+  });
+  // 行注释面板的 ⌘↵：只在面板打开时接管，编辑 ↔ 渲染来回切；不依赖焦点落在哪个子元素上。
+  document.addEventListener('keydown', e => {
+    if(!((e.metaKey || e.ctrlKey) && !e.altKey && e.key === 'Enter')) return;
+    // 焦点在代码编辑器时，⌘↵ 仍然交给“运行”，别被旁边开着的注释预览抢走。
+    if(document.activeElement && document.activeElement.matches && document.activeElement.matches('textarea.code')) return;
+    const pop = Array.from(document.querySelectorAll('.lineCommentPop')).find(p => !p.hidden);
+    if(!pop || !pop._rec || !pop._lang) return;
+    e.preventDefault(); e.stopPropagation();
+    toggleLineCommentMode(pop._rec, pop._lang);
   });
   document.addEventListener('keydown', handleShortcut);
   syncChromeH();

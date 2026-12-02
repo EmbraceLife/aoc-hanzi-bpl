@@ -526,5 +526,11 @@
   "另一个代码框里已经有代码。翻译会覆盖它，继续吗？": "The other code box already has code. Translation will overwrite it. Continue?",
   "已翻译成符号 BPL，并切到符号 BPL 代码框。": "Translated to Symbolic BPL and switched to the Symbolic BPL code box.",
   "已翻译成汉字 BPL，并切到汉字 BPL 代码框。": "Translated to Hanzi BPL and switched to the Hanzi BPL code box.",
-  "独立站日志 40 条": "Standalone log 40 entries"
+  "独立站日志 40 条": "Standalone log 40 entries",
+  "自动保存 · ⌘V 粘图 · ⌘↵ 渲染 ↔ 编辑 · 右下角可拖高": "Auto-saved · ⌘V paste image · ⌘↵ render ↔ edit · drag bottom-right to resize",
+  "在编辑与 Markdown 渲染之间切换（⌘↵）": "Toggle between Edit and Markdown render (⌘↵)",
+  "回到 Markdown 编辑（⌘↵）": "Back to Markdown edit (⌘↵)",
+  "按 Markdown 渲染这一行的注释（⌘↵）": "Render this line's note as Markdown (⌘↵)",
+  "这一行还没有注释。点“编辑”或按 ⌘↵ 开始写，支持 Markdown、公式和粘贴图片。": "No note on this line yet. Click Edit or press ⌘↵ to start; Markdown, formulas and pasted images are supported.",
+  "独立站日志 41 条": "Standalone log 41 entries"
 }
