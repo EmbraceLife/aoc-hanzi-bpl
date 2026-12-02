@@ -1568,12 +1568,12 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.128"></script>
+<script src="kb/hanzi_data.js?v=0.1.129"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.128"></script>
-<script src="kb/step_lang.js?v=0.1.128"></script>
+<script src="kb/bpl_lite.js?v=0.1.129"></script>
+<script src="kb/step_lang.js?v=0.1.129"></script>
 <script src="kb/step_panel.js?v=0.1.131"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -9421,8 +9421,15 @@ function ensureResultLineMetadata(rec){
     }
   });
 }
+function muteResultScrollSync(rec, ms = 220){
+  if(!rec) return;
+  rec._muteResultScrollUntil = Date.now() + ms;
+}
 function paintResultLayout(rec){
   if(!rec || rec.displayFolded) return;
+  // 排版会改结果卡高度、把结果框 scrollTop 夹回 0；这属于程序滚动，
+  // 不能反过来把正在编辑的代码框也拖回顶部。
+  muteResultScrollSync(rec);
   syncResultCardHeight(rec);
   ensureResultLineMetadata(rec);
   wireResultDetails(rec);
@@ -9439,10 +9446,15 @@ function wireResultSync(rec){
   });
   // 反向也同步：在结果框里滚动时，对应的代码行跟着走；两边最大滚动量已对齐，不会打架。
   rec.resBody.addEventListener('scroll', () => {
+    if(Date.now() < (rec._muteResultScrollUntil || 0)) return;
     const ta = resultActiveTa(rec);
     if(!ta || ta.scrollHeight <= ta.clientHeight + 1) return;
     if(Math.abs(ta.scrollTop - rec.resBody.scrollTop) > 1) ta.scrollTop = rec.resBody.scrollTop;
   }, { passive:true });
+  // 用户自己滚结果框时立刻接管，不被刚发生的程序排版挡住。
+  ['wheel','pointerdown','touchstart','keydown'].forEach(type => {
+    rec.resBody.addEventListener(type, () => { rec._muteResultScrollUntil = 0; }, { passive:true });
+  });
   const codeCard = rec.row && rec.row.querySelector('.codeCard');
   if(codeCard && window.ResizeObserver){
     let raf = 0;
@@ -11358,6 +11370,7 @@ function hydrateRestoredStep(rec, lang){
   if(html) body.insertAdjacentHTML('afterbegin', html);
 }
 function applyResult(rec, r, lang){
+  muteResultScrollSync(rec);
   rec.resHead.className = r.headClass || 'resHead';
   const strong = rec.resHead.querySelector('strong');
   if(strong) strong.textContent = r.title || '结果';
@@ -11371,6 +11384,7 @@ function applyResult(rec, r, lang){
   if(I18N_LOCALE === 'en') translateRowChrome();
 }
 function renderResultForLang(rec, lang){
+  muteResultScrollSync(rec);
   const r = rec.results && rec.results[lang];
   if(r){ applyResult(rec, r, lang); return; }
   const meta = LANG_META[lang] || LANG_META.bpl;

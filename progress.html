@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 51 条">独立站日志 <b>51</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 52 条">独立站日志 <b>52</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.129：长代码框按回车或退格不再跳回顶部</span></h2>
+    <p>长 Experiment / Study 代码框内部有滚动条时，编辑到第 25 行、视野只能看到第 15–31 行；按回车或退格后，代码框会突然跳回顶部，正在编辑的行跑出视野，必须重新往下滚。</p>
+    <ul>
+      <li>根因不在 textarea 本身，而在右侧结果卡和代码框的滚动联动：输入后结果卡重排，程序把结果框的 <code>scrollTop</code> 夹回 0；结果框的 <code>scroll</code> 事件又反向把代码框的 <code>scrollTop</code> 设成 0。</li>
+      <li>现在程序排版结果卡时，会临时屏蔽“结果框 → 代码框”的反向滚动同步；只是重排、不是用户滚动，就不会再拖动代码框。</li>
+      <li>用户自己滚结果框时，滚轮、拖动、触摸和键盘操作会立即重新接管联动，代码框仍会跟着结果框走。</li>
+      <li>回车、退格在长代码框的多个滚动位置都做了回归：第 11、21、26、31、36 行输入后，代码框保持原来的滚动位置；只有光标真的会被挡在视口外时，才允许向下多滚一点。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.128：Experiment 第二次保存自动覆盖同一个文件</span></h2>
