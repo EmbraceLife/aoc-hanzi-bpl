@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 42 条">独立站日志 <b>42</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 44 条">独立站日志 <b>44</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.120：补上漏掉的汉字“单”</span></h2>
+    <p>代码着色只认 <code>HZMAP</code> 里的字；<code>单</code> 虽然在键盘和详情表里，却不在 <code>HZMAP</code>，所以敲出来是白字。补齐映射，并顺手核对了全部 128 个键盘汉字。</p>
+    <ul>
+      <li><code>HZMAP</code> 增加 <code>单</code> / <code>單</code> → <code>ᵘ</code>（上标 u，单目运算符）。</li>
+      <li><code>HZBOOK</code> 补上 <code>ᵘ</code> 的读音、说明和官方字形 ID，Option 悬停也能认。</li>
+      <li>核对结果：<code>kb/hanzi_index.json</code> 的 128 个键盘字符，补齐后缺失归零；另外把组合字 <code>出入</code> → <code>⎕</code> 也写进表里，长词先匹配，不拆成“出 + 入”。</li>
+      <li><code>kb/hanzi_data.js</code> 的缓存版本同步升到 0.1.120，避免旧字表继续被浏览器缓存。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.119：快捷键面板与 README 补上 ⌘↵</span></h2>
@@ -162,6 +173,19 @@
       <li>符号 / 汉字切换只换表达式文字，不重算、不碰训练参数；两种写法共用同一份追踪数值。</li>
       <li>发现一个真实的会话隔离问题：同一台引擎里后建的 <code>Session</code> 会带偏先建的主训练会话，200 步 loss 从 <code>0.076557529</code> 变成 <code>0.076528760</code>。修法是追踪草稿先在主训练会话之前算一次并缓存，主会话随后新建，之后不再开草稿。</li>
       <li>边界：只改 <code>training.html</code> 和 <code>tests/training_smoke.py</code>；训练冒烟加了 6 行追踪断言，25 个逐步基线全部通过。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>阶段 6C：独立训练实验室，可改代码、跑一次、逐句看</span></h2>
+    <p>训练页的代码块还不能改，6 个动作也只是总览。这一刀单独开一页 <code>training_lab.html</code>：左边直接改 BPL，右边每一句执行结果；改完点运行，只跑一次，不继承上次状态。它和训练页、主页面逐步栈都分开，改坏了退回示例即可。</p>
+    <ul>
+      <li>左边是可编辑代码 + 行号 + 当前行高亮，支持中文输入法；<code>⌘/Ctrl + Enter</code> 直接运行。</li>
+      <li>右边按顶层语句显示结果：赋值显示变量值，函数定义显示“函数已定义”，字典显示 <code>{ w:16 · b:16 · v:16 · c:0 }</code>，坏语句停住并标错。</li>
+      <li>三个预设：Carlo 固定点求导符号版、汉字版、训练 sin3x 一步。Carlo 四个导数 <code>0.35173371 / 0.52041864 / -0.47119719 / 0.93040165</code> 与 Discord 截图逐位一致。</li>
+      <li>语法关键：正确符号是 <code>⍣∞</code>，不是 <code>*∞</code>；汉字别名可写 <code>次 ∞</code>（<code>次</code> 也可写 <code>止</code>），<code>ω</code> 是 <code>乙</code>，<code>∂</code> 是 <code>导</code>。</li>
+      <li>第一版只到句级；<code>⍣∞</code> 内部循环、函数体内部、算子级子表达式还没展开。下一步在独立页里做折叠循环 + 行内展开，仍不碰主页面 <code>step_panel.js</code>。</li>
+      <li>边界：新增 <code>training_lab.html</code> 和 <code>tests/training_lab_smoke.py</code>；<code>training.html</code>、<code>index.html</code>、<code>kb/step_panel.js</code>、<code>kb/bpl_lite.js</code>、<code>kb/step_lang.js</code> 未动，25 个逐步基线全部通过。</li>
     </ul>
   </section>
 
