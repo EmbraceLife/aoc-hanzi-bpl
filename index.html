@@ -4276,6 +4276,10 @@ async function createExperimentGist(){
 }
 async function downloadUserDoc(doc, opts = {}){
   if(!doc) return false;
+  if(doc.expOnly){
+    toast('这是一篇独立 Experiment；请点该代码格里的“保存”导出 .exp.md。', true);
+    return false;
+  }
   let animPkg;
   try{ animPkg = await ensureDocAnimRecords(doc, true); }
   catch(e){ toast('导出失败：' + (e.message || e), true); return false; }
@@ -4360,7 +4364,7 @@ async function openUserDoc(doc, opts = {}){
   setSummaryValue(doc.summary || '', false);
   S.studySummaryDirty = false;
   updateSummaryMeta();
-  const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = false;
+  const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = !!doc.expOnly;
   $('#studyHead').hidden = !!doc.expOnly;
   syncStudyActionButtons();
   const shareBar = $('#studyShareBar');
@@ -4842,6 +4846,10 @@ function renderShareProviderUI(){
   try{ localStorage.setItem(SHARE_PROVIDER_KEY, provider); }catch(e){}
 }
 function openShareModal(opts){
+  if(S.problem && S.problem.isExperiment){
+    toast('这是一篇独立 Experiment；请点这一格代码上的“分享”。', true);
+    return;
+  }
   if(S.demoActive || !S.currentDocId){
     toast('先打开一篇“我的关卡”，再分享。', true);
     return;
