@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 52 条">独立站日志 <b>52</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 53 条">独立站日志 <b>53</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.130：行注释加号悬停 1 秒才弹窗</span></h2>
+    <p>行号栏的注释加号原来一碰到鼠标就弹编辑窗：鼠标只是横向扫过、根本没打算写注释，窗口也会跳出来，挡代码、抢注意力。</p>
+    <ul>
+      <li>现在同一个加号要停够 <strong>1 秒</strong> 才打开注释窗；1 秒内扫过、离开或移到另一个行号，计时都会取消。</li>
+      <li>点一下加号仍然立即打开编辑窗，不需要等 1 秒；已有注释的行也照常可以点开。</li>
+      <li>弹窗打开后，鼠标移进弹窗会取消自动关闭；移出加号或弹窗后仍按原来的延迟收起。</li>
+      <li>加了回归：悬停 280ms 不弹、离开后等 1.2s 不弹、悬停 1.15s 才弹；从第 1 行移到第 3 行时，旧计时会清零，新的 1 秒到后才弹第 3 行。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.129：长代码框按回车或退格不再跳回顶部</span></h2>

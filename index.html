@@ -1568,12 +1568,12 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.129"></script>
+<script src="kb/hanzi_data.js?v=0.1.130"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.129"></script>
-<script src="kb/step_lang.js?v=0.1.129"></script>
+<script src="kb/bpl_lite.js?v=0.1.130"></script>
+<script src="kb/step_lang.js?v=0.1.130"></script>
 <script src="kb/step_panel.js?v=0.1.131"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -11148,20 +11148,36 @@ function wireLineComments(rec, l){
   if(!editor || !gutter || !pop || !lcta || editor.dataset.lineCommentsWired === '1') return;
   editor.dataset.lineCommentsWired = '1';
   pop._rec = rec; pop._lang = l;
+  let hoverTimer = null;
+  const clearHoverTimer = () => {
+    if(hoverTimer) clearTimeout(hoverTimer);
+    hoverTimer = null;
+  };
+  // 鼠标扫过行号栏时不要立刻弹窗：停在同一行 1 秒后才打开。
   gutter.addEventListener('pointerover', e => {
     const b = e.target.closest && e.target.closest('.lineCommentMark');
-    if(!b) return;
+    if(!b){ clearHoverTimer(); return; }
     // 输入注释会重建行号栏；同一行重开会让弹层从编辑跳回渲染，并抢走正在输入的焦点。
     if(!pop.hidden && String(pop.dataset.line || '') === String(b.dataset.line || '')) return;
-    openLineComment(rec, l, Number(b.dataset.line), false);
+    clearHoverTimer();
+    const line = Number(b.dataset.line);
+    hoverTimer = setTimeout(() => {
+      hoverTimer = null;
+      if(!b.isConnected || !b.matches(':hover')) return;
+      if(!pop.hidden && String(pop.dataset.line || '') === String(b.dataset.line || '')) return;
+      openLineComment(rec, l, line, false);
+    }, 1000);
   });
   gutter.addEventListener('pointerout', e => {
     const b = e.target.closest && e.target.closest('.lineCommentMark');
-    if(b) scheduleLineCommentClose(rec, l);
+    if(!b) return;
+    clearHoverTimer();
+    scheduleLineCommentClose(rec, l);
   });
   gutter.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.lineCommentMark');
     if(!b) return;
+    clearHoverTimer();
     e.preventDefault();
     e.stopPropagation();
     openLineComment(rec, l, Number(b.dataset.line), true);
