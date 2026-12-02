@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 48 条">独立站日志 <b>48</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 49 条">独立站日志 <b>49</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.126：Experiment 代码格可以单独导入 .exp.md</span></h2>
+    <p>原来的“导入 MD”是整篇关卡入口：选一个 <code>.aoc.md</code>，会替换整个工作台。Experiment 没有自己的导入入口，只能先开一篇关卡再手动粘代码。现在每个 Experiment 代码格独立带一个“导入”，只换这一格。</p>
+    <ul>
+      <li>Experiment 工具栏在“边敲边运行”后面、“保存”前面新增“导入”按钮；它只出现在 Experiment 格，不进入题目数据格和 Study 格。</li>
+      <li>点“导入”选择独立的 <code>.exp.md</code>，只把这一格的代码、行注释和名字换掉；不新增代码行，不动题目、数据、Study 或整篇关卡。</li>
+      <li>如果这一格已经有代码，会先确认是否覆盖；空代码格直接导入。</li>
+      <li>只接受带 <code>exp_user_doc: 1</code> 的 <code>.exp.md</code>；选错文件会提示，不会污染工作台。</li>
+      <li>导入后可以马上“运行”或“边敲边运行”；保存和分享仍然只处理当前这一格。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.125：Experiment 分享进入分享库，支持 Gist 和 Gitee</span></h2>

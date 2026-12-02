@@ -65,6 +65,7 @@ Hover the note marker in the gutter (`＋` when the line has no note) to open a 
 The bottom code-block group is **Experiment**. Each block there is usually a standalone BPL idea, not necessarily tied to an Advent of Code puzzle. Every Experiment block has two extra buttons:
 
 - **Save** downloads only that block as one `xxx.exp.md` file. The file contains the block's Symbol BPL code, Hanzi BPL code, and line notes; it contains no AoC year, day, problem statement, sample, input, or Study.
+- **Import** opens a file picker for one `xxx.exp.md` and replaces only that Experiment block's code, line notes, and name. It does not add a new block or touch the AoC problem, data, Study, or whole-level files.
 - **Share** publishes only that `xxx.exp.md` to a new public Gist, or to a new public Gitee repo. Choose the provider in the share dialog. Opening the share link loads a single Experiment block; the problem, data, and Study areas stay empty.
 - The **Share Library** lists Experiment shares together with whole-level shares. Every record can be renamed, opened, and copied; opening an existing Experiment share link also adds it to the library.
 

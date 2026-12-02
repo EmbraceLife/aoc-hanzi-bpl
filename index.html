@@ -578,6 +578,9 @@
   .autoRun.on{border-color:#c96a42;background:#b4522a;color:#fff5e8;box-shadow:0 0 0 2px rgba(180,82,42,.18)}
   .expBtn{border:1px solid #6b6250;background:#332f28;color:#e8dcc6;border-radius:7px;padding:3px 7px;font-size:10px;line-height:1.35;font-family:inherit;cursor:pointer;white-space:nowrap}
   .expBtn:hover{background:#443d31;border-color:#8a7d63}
+.codeBar.expBar{gap:3px}
+.expBar .expBtn,.expBar .autoRun{padding-left:5px;padding-right:5px}
+.expBar .run{padding-left:6px;padding-right:6px}
   .expShare{border-color:#8a5a3e;color:#ffd9bf}
   .expShare:hover{background:#4b3327;border-color:#c96a42}
   .displayToggle{display:inline-flex;align-items:center;gap:4px;border:1px solid #3d3830;background:#26231e;color:#8d877b;
@@ -1213,6 +1216,7 @@
         <button type="button" class="miniBtn" id="docDelete" disabled>删除</button>
         <button type="button" class="miniBtn" id="docImport">导入 MD</button>
         <input type="file" id="docFile" accept=".md,.aoc.md,text/markdown,text/plain" multiple hidden>
+        <input type="file" id="expFile" accept=".exp.md,.md,text/markdown,text/plain" hidden>
         <span class="docStatus" id="docStatus">新关卡先存在浏览器草稿里；导出后才写成 MD 文件。</span>
       </div>
       <div class="problemBar docBar studyBar">
@@ -1564,12 +1568,12 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.125"></script>
+<script src="kb/hanzi_data.js?v=0.1.126"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.125"></script>
-<script src="kb/step_lang.js?v=0.1.125"></script>
+<script src="kb/bpl_lite.js?v=0.1.126"></script>
+<script src="kb/step_lang.js?v=0.1.126"></script>
 <script src="kb/step_panel.js?v=0.1.131"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -2396,6 +2400,7 @@ const SHARE_FILE_LIMIT = 1_000_000;
 const SHARE_ANIMS = new Map();
 let SHARE_GIST_ID = '';
 let SHARE_EXP_REC = null;
+let EXP_IMPORT_REC = null;
 let SHARE_LIBRARY_SELECTED = '';
 let userDocTimer = null;
 const USER_DOC_CACHE = new Map();
@@ -4168,6 +4173,68 @@ function downloadTextFile(name, text, type = 'text/markdown;charset=utf-8'){
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+function openExperimentImport(rec){
+  if(!rec){ toast('先选中一个 Experiment 代码格。', true); return false; }
+  const input = $('#expFile');
+  if(!input){ toast('导入控件没有加载好；刷新页面再试。', true); return false; }
+  EXP_IMPORT_REC = rec;
+  input.value = '';
+  input.click();
+  return true;
+}
+function applyExperimentToRow(rec, exp, fileName){
+  if(!rec || !exp || !exp.row) return false;
+  const hasCode = !!(String(fullCode(rec, 'bpl') || '').trim() || String(fullCode(rec, 'zh') || '').trim());
+  if(hasCode && !confirm(`“${rec.tag || '这一格 Experiment'}”里已经有代码。\n\n导入“${fileName}”会覆盖这一格的代码、行注释和名字。继续吗？`)) return false;
+  // 先把打开的行注释收起来；hideLineComment 会把旧内容写回 rec.lineComments，
+  // 所以必须放在替换 lineComments 之前。
+  ['bpl','zh'].forEach(l => hideLineComment(rec, l));
+  rec.lineComments = normalizeLineComments(exp.row.lineComments);
+  rec.section = exp.row.section || 'Experiment';
+  rec.tag = String(exp.tag || exp.title || 'Experiment').trim();
+  if(rec.tagEl){
+    rec.tagEl.textContent = rec.tag;
+    rec.tagEl.__aocI18nZh = rec.tag;
+  }
+  ['bpl','zh'].forEach(l => {
+    const parts = splitCodeComments(String(exp.row.code[l] || ''), l);
+    rec.comments[l] = parts.comments;
+    rec.beforeComments[l] = parts.before;
+    rec.afterComments[l] = parts.after;
+    rec.tas[l].value = parts.body;
+    rec.tas[l]._lineSyncValue = parts.body;
+    const ct = rec.commentTas[l];
+    if(ct) ct.value = parts.comments;
+    rec.codes[l] = fullCode(rec, l);
+    rec.results[l] = null;
+    fitCode(rec.tas[l]);
+    syncCommentPanel(rec, l);
+  });
+  setActiveLang(rec, exp.row.lang === 'bpl' ? 'bpl' : 'zh');
+  refreshBplFuncs();
+  paintResultLayout(rec);
+  updateCodeHint(rec);
+  syncTranslateBtn(rec);
+  scheduleWorkspaceSave();
+  toast(`已把 ${fileName} 导入到“${rec.tag}”这一格；只带 Experiment，不带题目、数据或 Study。`, false);
+  return true;
+}
+async function importExperimentFile(file){
+  const rec = EXP_IMPORT_REC;
+  EXP_IMPORT_REC = null;
+  if(!rec || !file) return false;
+  try{
+    if(!/\.exp\.md$/i.test(file.name || '')) throw new Error('请选择 .exp.md 文件。');
+    if(file.size > 5 * 1024 * 1024) throw new Error('这一格实验超过 5MB，先精简后再导入。');
+    const text = await readTextFile(file);
+    if(!/exp_user_doc:\s*1/.test(text)) throw new Error('这个文件不是 Experiment 文档；请选 .exp.md。');
+    const exp = parseExperimentDoc(text);
+    return applyExperimentToRow(rec, exp, file.name);
+  }catch(e){
+    toast(`导入 ${file.name || 'Experiment'} 失败：` + (e && (e.message || e) || '未知错误'), true);
+    return false;
+  }
 }
 function saveExperimentFile(rec){
   if(!rec) return false;
@@ -9221,6 +9288,7 @@ function addRow(opts = {}){
     : ((readLocaleStart() === 'en' && codes.bpl) ? 'bpl' : (codes.zh ? 'zh' : 'bpl'));
   const tag = opts.tag || '';
   const study = !!opts.study;
+  const experimentRow = !study && !AOC_DATA_TAGS.has(tag);
   const container = opts.container || (study ? $('#studyRows') : $('#labRows'));
   const row = document.createElement('div');
   row.className = 'labrow';
@@ -9265,7 +9333,7 @@ function addRow(opts = {}){
       <div class="resBody"><div class="placeholder">点右侧“运行”，结果会出现在这里。</div></div>
     </div>
     <div class="codeCard">
-      <div class="codeBar">
+      <div class="codeBar${experimentRow ? ' expBar' : ''}">
         <button type="button" class="displayToggle" aria-pressed="false" title="标记为展示：打开「仅展示」后，这一格会保持展开"><span class="eyeGlyph">${EYE_SVG}</span><span class="dtLabel">展示</span></button>
         <span class="codeNo"></span>
         <span class="stepTag${AOC_DATA_TAGS.has(tag) ? ' dataTag' : ''}" contenteditable="true" spellcheck="false" title="${AOC_DATA_TAGS.has(tag) ? '数据格也能改名；改名后会当普通代码格保存' : '点一下就能改这一格的名字'}">${escapeHtml(tag)}</span>
@@ -9279,7 +9347,8 @@ function addRow(opts = {}){
         <button type="button" class="translate" title="把当前代码翻译成另一种 BPL 写法" aria-label="把当前代码翻译成另一种 BPL 写法">翻译</button>
         <button type="button" class="run">运行 · ${LANG_META[lang] ? LANG_META[lang].short : '符号'}</button>
         <button type="button" class="autoRun" aria-pressed="false" title="打开后，输入停顿约 0.3 秒就自动运行">边敲边运行</button>
-        ${(!study && !AOC_DATA_TAGS.has(tag)) ? `
+        ${experimentRow ? `
+        <button type="button" class="expBtn expImport" title="选择一个独立的 .exp.md，只导入到这一格；不带题目、数据或 Study">导入</button>
         <button type="button" class="expBtn expSave" title="只保存这一格实验为独立的 .exp.md，不带 AoC 题目、数据或 Study">保存</button>
         <button type="button" class="expBtn expShare" title="只把这一格实验发布到 Gist；打开链接只加载这一个 Experiment">分享</button>` : ''}
         <div class="barActions">
@@ -9344,6 +9413,7 @@ function addRow(opts = {}){
     autoBtn: row.querySelector('.autoRun'),
     runBtn: row.querySelector('.run'),
     translateBtn: row.querySelector('.translate'),
+    expImportBtn: row.querySelector('.expImport'),
     expSaveBtn: row.querySelector('.expSave'),
     expShareBtn: row.querySelector('.expShare'),
   };
@@ -9520,6 +9590,7 @@ function addRow(opts = {}){
   rec.langSel.addEventListener('change', e => setActiveLang(rec, e.target.value));
   rec.translateBtn.addEventListener('click', () => translateRowCode(rec));
   rec.runBtn.addEventListener('click', () => runCard(rec));
+  if(rec.expImportBtn) rec.expImportBtn.addEventListener('click', () => openExperimentImport(rec));
   if(rec.expSaveBtn) rec.expSaveBtn.addEventListener('click', () => saveExperimentFile(rec));
   if(rec.expShareBtn) rec.expShareBtn.addEventListener('click', () => openExperimentShare(rec));
   rec.displayBtn.addEventListener('click', () => toggleDisplayRow(rec));
@@ -11466,6 +11537,11 @@ async function boot(){
     const files = e.target.files ? [...e.target.files] : [];
     if(files.length) await importUserDocFiles(files);
     e.target.value = '';
+  });
+  $('#expFile').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(file) await importExperimentFile(file);
   });
   $('#problemModalClose').addEventListener('click', closeProblemModal);
   $('#problemModalCancel').addEventListener('click', closeProblemModal);
