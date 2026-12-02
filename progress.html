@@ -137,7 +137,7 @@
     <ul>
       <li><code>HZMAP</code> 增加 <code>单</code> / <code>單</code> → <code>ᵘ</code>（上标 u，单目运算符）。</li>
       <li><code>HZBOOK</code> 补上 <code>ᵘ</code> 的读音、说明和官方字形 ID，Option 悬停也能认。</li>
-      <li>核对结果：<code>kb/hanzi_index.json</code> 的 128 个键盘字符，补齐后缺失归零；另外把组合字 <code>出入</code> → <code>⎕</code> 也写进表里，长词先匹配，不拆成“出 + 入”。</li>
+      <li>核对 128 个键盘条目时，误把“出入”当成一个组合词写进表；0.1.121 已撤销，拆回独立的“出”和“入”。</li>
       <li><code>kb/hanzi_data.js</code> 的缓存版本同步升到 0.1.120，避免旧字表继续被浏览器缓存。</li>
     </ul>
   </section>
