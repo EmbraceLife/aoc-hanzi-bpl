@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 54 条">独立站日志 <b>54</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 55 条">独立站日志 <b>55</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.131</span></h2>
+    <p>这一轮没有加新玩法，主要是在真实使用里找那些“每天都要别扭一下”的地方：保存、分享、滚动、悬停、打包。下面按用户会碰到的顺序，把这一批改动串起来；每条细节仍在各自的日志里。</p>
+    <ul>
+      <li><strong>保存不再重复选文件</strong>：第一次选一次 <code>.exp.md</code>，之后同一个 Experiment 再保存直接覆盖；刷新后最多多一次写入权限确认。详见 0.1.128。</li>
+      <li><strong>分享不再越分享越多</strong>：Experiment 有稳定的 <code>uid</code>，再分享是更新同一个 Gist / Gitee 仓库，链接不变，旧版本留在 revision / commit 历史里。详见 0.1.127。</li>
+      <li><strong>长代码框不跳回顶部</strong>：按回车、退格、删除都保持当前滚动位置；只有光标真要跑出视口时才轻微下移。详见 0.1.129。</li>
+      <li><strong>行注释加号不误弹</strong>：鼠标停满 1 秒才开窗；扫过、离开、换行都会取消计时；单击仍然立即打开。详见 0.1.130。</li>
+      <li><strong>结果卡不往上窜</strong>：大量注释、逐行结果、展开浮层都不再把视野拉回顶部。详见 0.1.124。</li>
+      <li><strong>云端 zip 不再堆积</strong>：每次只留根目录一个最新包，<code>dist/</code> 历史快照清掉；打包失败保留旧包。详见 0.1.131。</li>
+    </ul>
+    <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.131：云端 zip 只保留最新一个</span></h2>
