@@ -1519,7 +1519,7 @@
       <button type="button" id="historyClose" aria-label="关闭">×</button>
     </div>
     <div class="modalBody">
-      <p class="shareLead">这是同一个 Gist 的 revision 历史。点任意一版，会打开当时的关卡、总结和动画，用来回看实验过程。</p>
+      <p class="shareLead">这是同一个分享的版本历史。点任意一版，会打开当时分享的内容，用来回看修改过程。</p>
       <div class="shareStatus" id="shareHistoryStatus">正在读取历史…</div>
       <div class="shareHistoryList" id="shareHistoryList"></div>
     </div>
@@ -1568,12 +1568,12 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.126"></script>
+<script src="kb/hanzi_data.js?v=0.1.127"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.126"></script>
-<script src="kb/step_lang.js?v=0.1.126"></script>
+<script src="kb/bpl_lite.js?v=0.1.127"></script>
+<script src="kb/step_lang.js?v=0.1.127"></script>
 <script src="kb/step_panel.js?v=0.1.131"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -2614,9 +2614,51 @@ function buildUserDoc(doc){
 function experimentTitle(rec){
   return String(rec && rec.tag || '').trim() || 'Experiment';
 }
-function experimentId(rec){
+function experimentContentId(rec){
   const seed = [experimentTitle(rec), fullCode(rec, 'bpl'), fullCode(rec, 'zh'), JSON.stringify(lineCommentSnapshot(rec))].join('\n');
   return 'exp-' + quickHash(seed).slice(0, 12);
+}
+function experimentUid(rec){
+  if(!rec) return 'exp-unknown';
+  if(rec.expUid) return String(rec.expUid);
+  // 旧版 Experiment 分享用“内容哈希”当 docId；第一次再分享时先认领旧记录，
+  // 这样改过代码以后仍然能找到原来那条 Gist/Gitee，而不是另起一份。
+  let base = '';
+  try{
+    const title = experimentTitle(rec);
+    const legacy = shareLibraryRead().filter(x =>
+      shareEntryKind(x) === 'experiment'
+      && String(x.title || '').replace(/\s+/g, ' ').trim() === title
+      && /^exp:/.test(String(x.docId || ''))
+    );
+    if(legacy.length === 1) base = String(legacy[0].docId || '').replace(/^exp:/, '');
+  }catch(e){}
+  if(!base) base = experimentContentId(rec);
+  const used = new Set((S.rows || []).filter(r => r !== rec && r.expUid).map(r => String(r.expUid)));
+  if(used.has(base)) base = base + '-' + Math.random().toString(36).slice(2, 6);
+  rec.expUid = base;
+  return base;
+}
+function experimentId(rec){
+  return experimentUid(rec);
+}
+function experimentShareDocId(rec){
+  return 'exp:' + experimentUid(rec);
+}
+function experimentShareEntry(rec, provider){
+  if(!rec) return null;
+  const p = provider || activeShareProvider();
+  const exact = shareEntryFor(experimentShareDocId(rec), p);
+  if(exact) return exact;
+  // 兼容旧版：旧记录可能用内容哈希，或打开分享时自动入库的 exp-share: 键。
+  // 同一个标题只有一条时，就认作这一格的旧分享；下一次更新会把它迁移到稳定 uid。
+  const title = experimentTitle(rec);
+  const candidates = shareLibraryRead().filter(x =>
+    shareEntryKind(x) === 'experiment'
+    && String(x.provider || 'github') === p
+    && String(x.title || '').replace(/\s+/g, ' ').trim() === title
+  );
+  return candidates.length === 1 ? candidates[0] : null;
 }
 function experimentFileName(rec){
   return `${docSlug(experimentTitle(rec))}.exp.md`;
@@ -2627,6 +2669,7 @@ function buildExperimentDoc(rec){
   const front = [
     'exp_user_doc: 1',
     `id: ${docFrontScalar(id)}`,
+    `uid: ${docFrontScalar(experimentUid(rec))}`,
     `title: ${docFrontScalar(title)}`,
     `tag: ${docFrontScalar(title)}`,
     `lang: ${docFrontScalar(rec.lang || 'zh')}`,
@@ -2647,6 +2690,8 @@ function parseExperimentDoc(text){
   }
   const id = String(meta.id || '').trim() || ('exp-' + Date.now().toString(36));
   if(!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('Experiment id 不合法；只允许字母、数字、下划线和短横线。');
+  const uidRaw = String(meta.uid || '').trim();
+  const uid = /^[A-Za-z0-9_-]{1,80}$/.test(uidRaw) ? uidRaw : id;
   const titleMatch = md.slice(fm[0].length).match(/^#\s+([^\n]+)/m);
   const title = String(meta.title || (titleMatch && titleMatch[1]) || 'Experiment').trim();
   const body = docSection(md, 'EXP:STEP') || md;
@@ -2658,6 +2703,7 @@ function parseExperimentDoc(text){
     study:false,
     section:'Experiment',
     display:false,
+    expUid:uid,
     tag:String(meta.tag || st.tag || title).trim(),
     lang,
     code:{ bpl:st.code || '', zh:st.zhCode || '' },
@@ -2665,7 +2711,7 @@ function parseExperimentDoc(text){
     en:'',
   };
   return {
-    id, title,
+    id, uid, title,
     tag:row.tag,
     lang,
     row,
@@ -4193,6 +4239,7 @@ function applyExperimentToRow(rec, exp, fileName){
   rec.lineComments = normalizeLineComments(exp.row.lineComments);
   rec.section = exp.row.section || 'Experiment';
   rec.tag = String(exp.tag || exp.title || 'Experiment').trim();
+  rec.expUid = String(exp.uid || exp.id || rec.expUid || '');
   if(rec.tagEl){
     rec.tagEl.textContent = rec.tag;
     rec.tagEl.__aocI18nZh = rec.tag;
@@ -4236,11 +4283,30 @@ async function importExperimentFile(file){
     return false;
   }
 }
-function saveExperimentFile(rec){
+async function saveExperimentFile(rec){
   if(!rec) return false;
+  const name = experimentFileName(rec);
   try{
-    downloadTextFile(experimentFileName(rec), buildExperimentDoc(rec));
-    toast('已保存当前 Experiment 为 ' + experimentFileName(rec) + '（不含题目、数据、Study）。', false);
+    const text = buildExperimentDoc(rec);
+    // 能选路径的浏览器就让用户选同一个 .exp.md 覆盖；旧浏览器仍退回普通下载。
+    if(typeof window.showSaveFilePicker === 'function'){
+      try{
+        const handle = await window.showSaveFilePicker({
+          suggestedName: name,
+          types: [{ description: 'Experiment Markdown', accept: { 'text/markdown': ['.md'] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(text);
+        await writable.close();
+        toast('已保存当前 Experiment 到 ' + (handle.name || name) + '（同名文件会被覆盖；不含题目、数据、Study）。', false);
+        return true;
+      }catch(e){
+        if(e && e.name === 'AbortError') return false;
+        // 选择框不可用或被策略拦截时，继续走下载，不让“保存”失效。
+      }
+    }
+    downloadTextFile(name, text);
+    toast('已保存当前 Experiment 为 ' + name + '（不含题目、数据、Study）。', false);
     return true;
   }catch(e){
     toast('保存 Experiment 失败：' + (e && (e.message || e) || '未知错误'), true);
@@ -4264,21 +4330,36 @@ function openExperimentShare(rec){
   const lead = modal.querySelector('.shareLead');
   if(lead) lead.innerHTML = '只发布当前这一格的 <b>.exp.md</b>：代码、行注释和两种 BPL 写法。它不带 AoC 题目、数据或 Study；别人打开链接时，只会加载这一个 Experiment 代码格。';
   const result = $('#shareResult');
-  if(result) result.hidden = true;
   const newBtn = $('#shareNew');
   if(newBtn) newBtn.hidden = true;
   const histBtn = $('#shareHistoryBtn');
-  if(histBtn) histBtn.hidden = true;
   const create = $('#shareCreate');
   if(create) create.disabled = false;
   renderShareProviderUI();
+  const provider = activeShareProvider();
+  const existing = experimentShareEntry(rec, provider);
+  const input = $('#shareUrl');
+  if(existing){
+    SHARE_GIST_ID = existing.id;
+    if(input) input.value = sharePageUrl(existing.id, '', provider);
+    if(result) result.hidden = false;
+    showShareGistLink(existing.id, existing.gistUrl, provider);
+    if(create) create.textContent = '更新这个分享';
+    if(histBtn) histBtn.hidden = provider !== 'github';
+    setShareStatus(`这个 Experiment 已经有一个 ${shareProviderLabel(provider)} 分享${existing.name ? `「${existing.name}」` : ''}；点“更新这个分享”会在同一个地方新增一版，链接不会变。`);
+  }else{
+    SHARE_GIST_ID = '';
+    if(result) result.hidden = true;
+    if(histBtn) histBtn.hidden = true;
+    const gistLink = $('#shareGistLink');
+    if(gistLink) gistLink.textContent = '';
+    setShareStatus(`准备发布：${experimentFileName(rec)} → ${provider === 'gitee' ? 'Gitee 公开代码仓' : 'GitHub Gist'}（只含这一个 Experiment）。`);
+  }
   const token = $('#shareToken');
   if(token){
     token.value = shareTokenFromSession(activeShareProvider());
     setTimeout(() => { try{ token.focus(); }catch(e){} }, 60);
   }
-  const dest = activeShareProvider() === 'gitee' ? 'Gitee 公开代码仓' : 'GitHub Gist';
-  setShareStatus(`准备发布：${experimentFileName(rec)} → ${dest}（只含这一个 Experiment）。`);
   modal.classList.add('on');
   modal.setAttribute('aria-hidden', 'false');
   scheduleI18n();
@@ -4294,43 +4375,67 @@ async function createExperimentGitee(){
     return false;
   }
   const btn = $('#shareCreate');
-  if(btn){ btn.disabled = true; btn.textContent = '正在发布…'; }
   const name = experimentFileName(rec);
   let stage = '准备实验文件';
+  let action = 'new';
   try{
     const content = buildExperimentDoc(rec);
     if(shareByteSize(content) > SHARE_FILE_LIMIT) throw new Error('这一格实验超过 1MB，先精简后再分享。');
-    stage = '创建 Gitee 仓库';
-    setShareStatus('正在 Gitee 创建公开代码仓…');
-    const created = await giteeCreateRepo(token, { title: experimentTitle(rec) });
-    const repo = String(created.full_name || '');
-    const branch = String(created.default_branch || 'master');
-    if(!repo) throw new Error('Gitee 没有返回仓库 full_name。');
+    const existing = experimentShareEntry(rec, 'gitee');
+    action = existing && existing.id ? 'update' : 'new';
+    const repo = action === 'update' ? String(existing.id) : '';
+    let branch = 'master';
+    let htmlUrl = action === 'update' ? ('https://gitee.com/' + repo) : '';
+    if(action === 'update'){
+      stage = '读取旧 Gitee 仓库';
+      setShareStatus(`正在读取 Gitee 仓库 ${repo} 的文件列表…`);
+      const root = await giteeContents(repo, '');
+      branch = String((root && root[0] && root[0].branch) || 'master');
+    }else{
+      stage = '创建 Gitee 仓库';
+      setShareStatus('正在 Gitee 创建公开代码仓…');
+      const created = await giteeCreateRepo(token, { title: experimentTitle(rec) });
+      const newRepo = String(created.full_name || '');
+      branch = String(created.default_branch || 'master');
+      if(!newRepo) throw new Error('Gitee 没有返回仓库 full_name。');
+      htmlUrl = String(created.html_url || ('https://gitee.com/' + newRepo));
+    }
+    const targetRepo = action === 'update' ? repo : String(htmlUrl && htmlUrl.replace(/^https:\/\/gitee\.com\//, ''));
+    if(!targetRepo) throw new Error('没有拿到 Gitee 仓库名。');
+    if(!htmlUrl) htmlUrl = 'https://gitee.com/' + targetRepo;
     stage = '写入 Gitee 文件';
-    setShareStatus(`正在把 ${name} 写入 Gitee（首次发布）…`);
-    await giteeSyncFiles(token, repo, branch, { [name]: { content } }, `BPL Experiment · ${experimentTitle(rec)} · ${docNow()}`);
-    stage = '把仓库设为公开';
-    setShareStatus('文件已写入，正在把 Gitee 仓库设为公开…');
-    await giteeSetRepoPublic(token, repo);
-    const htmlUrl = String(created.html_url || ('https://gitee.com/' + repo));
+    setShareStatus(action === 'update'
+      ? `正在把 ${name} 写回同一个 Gitee 仓库（旧版本留在 commit 历史里）…`
+      : `正在把 ${name} 写入 Gitee（首次发布）…`);
+    await giteeSyncFiles(token, targetRepo, branch, { [name]: { content } }, `BPL Experiment · ${experimentTitle(rec)} · ${docNow()}`);
+    if(action !== 'update'){
+      stage = '把仓库设为公开';
+      setShareStatus('文件已写入，正在把 Gitee 仓库设为公开…');
+      await giteeSetRepoPublic(token, targetRepo);
+    }
     shareRememberToken(token, 'gitee');
-    shareRememberEntry('exp:' + experimentId(rec), { id:repo, html_url:htmlUrl }, [name], { title: experimentTitle(rec), provider:'gitee', kind:'experiment' });
-    SHARE_GIST_ID = repo;
-    const url = sharePageUrl(repo, '', 'gitee');
+    shareRememberEntry(experimentShareDocId(rec), { id:targetRepo, html_url:htmlUrl }, [name], { title: experimentTitle(rec), provider:'gitee', kind:'experiment' });
+    scheduleWorkspaceSave();
+    SHARE_GIST_ID = targetRepo;
+    const url = sharePageUrl(targetRepo, '', 'gitee');
     const input = $('#shareUrl');
     if(input) input.value = url;
     const result = $('#shareResult');
     if(result) result.hidden = false;
-    showShareGistLink(repo, htmlUrl, 'gitee');
-    setShareStatus(`已在 Gitee 发布 ${name}。这个链接只加载一个 Experiment，没有题目、数据或 Study。`);
-    if(btn){ btn.disabled = false; btn.textContent = '再分享一次'; }
-    toast('Experiment 的 Gitee 分享链接已生成。', false);
+    showShareGistLink(targetRepo, htmlUrl, 'gitee');
+    const histBtn = $('#shareHistoryBtn');
+    if(histBtn) histBtn.hidden = true;
+    setShareStatus(action === 'update'
+      ? `已更新同一个 Gitee 仓库（${name}）。链接不变，旧版本留在 commit 历史里。`
+      : `已在 Gitee 发布 ${name}。这个链接只加载一个 Experiment，没有题目、数据或 Study。`);
+    if(btn){ btn.disabled = false; btn.textContent = '更新这个分享'; }
+    toast(action === 'update' ? 'Experiment 分享已更新，同一个 Gitee 仓库里多了一次 commit。' : 'Experiment 的 Gitee 分享链接已生成。', false);
     return true;
   }catch(e){
     console.error('Experiment Gitee 分享失败：', e);
     const reason = giteeExplainError(e && (e.message || e) || '未知错误');
     setShareStatus('Experiment Gitee 分享失败（' + stage + '）：' + reason, true);
-    if(btn){ btn.disabled = false; btn.textContent = '重试实验分享'; }
+    if(btn){ btn.disabled = false; btn.textContent = action === 'update' ? '重试更新这个分享' : '重试实验分享'; }
     return false;
   }
 }
@@ -4344,14 +4449,41 @@ async function createExperimentGist(){
     return false;
   }
   const btn = $('#shareCreate');
-  if(btn){ btn.disabled = true; btn.textContent = '正在发布…'; }
   const name = experimentFileName(rec);
-  setShareStatus(`正在把 ${name} 发布到 GitHub Gist…`);
+  let action = 'new';
   try{
     const content = buildExperimentDoc(rec);
     if(shareByteSize(content) > SHARE_FILE_LIMIT) throw new Error('这一格实验超过 1MB，先精简后再分享。');
-    const res = await fetch(SHARE_GIST_API, {
-      method: 'POST',
+    const existing = experimentShareEntry(rec, 'github');
+    action = existing && existing.id ? 'update' : 'new';
+    if(btn){ btn.disabled = true; btn.textContent = action === 'update' ? '正在更新…' : '正在发布…'; }
+    setShareStatus(action === 'update'
+      ? `正在准备在同一个 Gist 上新增一版 ${name}…`
+      : `正在把 ${name} 发布到 GitHub Gist…`);
+    const files = { [name]: { content } };
+    if(action === 'update'){
+      const oldRes = await fetch(SHARE_GIST_API + '/' + encodeURIComponent(existing.id), {
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': 'Bearer ' + token,
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+        cache: 'no-store',
+      });
+      let oldData = null;
+      try{ oldData = await oldRes.json(); }catch(e){}
+      if(!oldRes.ok){
+        const msg = oldData && oldData.message ? oldData.message : ('HTTP ' + oldRes.status);
+        throw new Error(`旧分享 Gist 读取失败：${msg}`);
+      }
+      const oldNames = oldData && oldData.files && typeof oldData.files === 'object' ? Object.keys(oldData.files) : [];
+      for(const oldName of oldNames){
+        if(shareOldFileName(oldName) && !(oldName in files)) files[oldName] = null;
+      }
+      setShareStatus(`正在更新同一个 Gist：旧版会留在 revision 历史里，链接不变…`);
+    }
+    const res = await fetch(action === 'update' ? (SHARE_GIST_API + '/' + encodeURIComponent(existing.id)) : SHARE_GIST_API, {
+      method: action === 'update' ? 'PATCH' : 'POST',
       headers: {
         'Accept': 'application/vnd.github+json',
         'Authorization': 'Bearer ' + token,
@@ -4361,19 +4493,20 @@ async function createExperimentGist(){
       body: JSON.stringify({
         description: `BPL Experiment · ${experimentTitle(rec)} · ${docNow()}`,
         public: true,
-        files: { [name]: { content } },
+        files,
       }),
     });
     let data = null;
     try{ data = await res.json(); }catch(e){}
     if(!res.ok){
       const msg = data && data.message ? data.message : ('HTTP ' + res.status);
-      throw new Error(`GitHub 拒绝了这次发布：${msg}`);
+      throw new Error(`GitHub 拒绝了这次${action === 'update' ? '更新' : '发布'}：${msg}`);
     }
     if(!data || !data.id) throw new Error('GitHub 没有返回 Gist id。');
     SHARE_GIST_ID = String(data.id);
     shareRememberToken(token, 'github');
-    shareRememberEntry('exp:' + experimentId(rec), data, [name], { title: experimentTitle(rec), provider:'github', kind:'experiment' });
+    shareRememberEntry(experimentShareDocId(rec), data, [name], { title: experimentTitle(rec), provider:'github', kind:'experiment' });
+    scheduleWorkspaceSave();
     const url = sharePageUrl(SHARE_GIST_ID);
     const input = $('#shareUrl');
     if(input) input.value = url;
@@ -4383,15 +4516,17 @@ async function createExperimentGist(){
     const newBtn = $('#shareNew');
     if(newBtn) newBtn.hidden = true;
     const histBtn = $('#shareHistoryBtn');
-    if(histBtn) histBtn.hidden = true;
-    setShareStatus(`已发布 ${name}。这个链接只加载一个 Experiment，没有题目、数据或 Study。`);
-    if(btn){ btn.disabled = false; btn.textContent = '再分享一次'; }
-    toast('Experiment 分享链接已生成，点“复制”发给别人。', false);
+    if(histBtn) histBtn.hidden = false;
+    setShareStatus(action === 'update'
+      ? `已更新同一个 Gist（${name}）。链接不变，旧版本保留在 revision 历史里。`
+      : `已发布 ${name}。这个链接只加载一个 Experiment，没有题目、数据或 Study。`);
+    if(btn){ btn.disabled = false; btn.textContent = '更新这个分享'; }
+    toast(action === 'update' ? 'Experiment 分享已更新，同一个 Gist 里多了一版。' : 'Experiment 分享链接已生成，点“复制”发给别人。', false);
     return true;
   }catch(e){
     console.error('Experiment 分享失败：', e);
-    setShareStatus('Experiment 分享失败：' + (e && (e.message || e) || '未知错误'), true);
-    if(btn){ btn.disabled = false; btn.textContent = '重试实验分享'; }
+    setShareStatus('Experiment 分享失败（' + (action === 'update' ? '更新同一个 Gist' : '发布') + '）：' + (e && (e.message || e) || '未知错误'), true);
+    if(btn){ btn.disabled = false; btn.textContent = action === 'update' ? '重试更新这个分享' : '重试实验分享'; }
     return false;
   }
 }
@@ -4473,6 +4608,7 @@ async function openUserDoc(doc, opts = {}){
       section:item.section || '',
       display:!!item.display,
       tag:item.tag || '',
+      expUid:item.expUid || '',
       bpl:(item.code && item.code.bpl) || '',
       zh:(item.code && item.code.zh) || '',
       lineComments:item.lineComments || null,
@@ -4960,7 +5096,7 @@ function renderShareProviderUI(){
   const manage = $('#shareTokenManage');
   if(provider === 'gitee'){
     if(note) note.innerHTML = expMode
-      ? 'Gitee 公开代码仓：国内访问更稳；每次分享会创建一个公开仓库，里面只放这一格的 <b>.exp.md</b>。需要 Gitee 账号和 <b>projects</b> 权限的私人令牌。'
+      ? 'Gitee 公开代码仓：国内访问更稳；第一次分享会创建一个公开仓库，里面只放这一格的 <b>.exp.md</b>。之后修改再分享，会更新同一个仓库，旧版本留在 commit 历史里。需要 Gitee 账号和 <b>projects</b> 权限的私人令牌。'
       : 'Gitee 公开代码仓：国内访问更稳；每次分享会创建一个公开仓库，里面放同样的三份文件。需要 Gitee 账号和 <b>projects</b> 权限的私人令牌。';
     if(label) label.textContent = 'Gitee 私人令牌（至少 projects 权限）';
     if(token) token.placeholder = '粘贴 Gitee 私人令牌';
@@ -4971,14 +5107,16 @@ function renderShareProviderUI(){
       : 'Token 只在当前标签页的 sessionStorage 里记住，只发给 gitee.com。公开仓库会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。';
     if(cta){ cta.textContent = '去 Gitee 创建令牌 ↗'; cta.href = 'https://gitee.com/profile/personal_access_tokens'; }
     if(manage){ manage.textContent = '管理已有令牌'; manage.href = 'https://gitee.com/profile/personal_access_tokens'; }
-    if(create && !create.disabled) create.textContent = expMode ? '创建实验仓库' : (shareEntryFor(S.currentDocId, 'gitee') ? '更新这个分享' : '创建 Gitee 分享');
+    if(create && !create.disabled) create.textContent = expMode
+      ? (experimentShareEntry(SHARE_EXP_REC, 'gitee') ? '更新这个分享' : '创建实验仓库')
+      : (shareEntryFor(S.currentDocId, 'gitee') ? '更新这个分享' : '创建 Gitee 分享');
     const foot = $('#shareFootNote');
     if(foot) foot.innerHTML = expMode
-      ? '每次点“分享”都会新建一个独立 Gitee 仓库；旧的 Experiment 分享不会被覆盖。'
+      ? '同一个 Experiment 再次分享时，默认更新同一个 Gitee 仓库，<b>链接不变</b>，旧版本会留在 commit 历史里。'
       : '同一个关卡再次分享时，默认更新同一个 Gitee 仓库，<b>链接不变</b>，旧版本会留在仓库的 commit 历史里。想另起一份快照，可以点“新建一个分享链接”。';
   }else{
     if(note) note.innerHTML = expMode
-      ? 'GitHub Gist：国外访问最稳；每次分享会创建一个公开 Gist，里面只放这一格的 <b>.exp.md</b>。需要 GitHub 账号和 <b>gist</b> 权限的 Token。'
+      ? 'GitHub Gist：国外访问最稳；第一次分享会创建一个公开 Gist，里面只放这一格的 <b>.exp.md</b>。之后修改再分享，会更新同一个 Gist，旧版本留在 revision 历史里。需要 GitHub 账号和 <b>gist</b> 权限的 Token。'
       : 'GitHub Gist：国外访问最稳；需要 GitHub 账号和 <b>gist</b> 权限的 Token。';
     if(label) label.textContent = 'GitHub Token（只需要 gist 权限）';
     if(token) token.placeholder = 'ghp_… 或 github_pat_…';
@@ -4989,10 +5127,12 @@ function renderShareProviderUI(){
       : 'Token 只在当前标签页的 sessionStorage 里记住，不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。';
     if(cta){ cta.textContent = '去 GitHub 创建 Token ↗'; cta.href = 'https://github.com/settings/tokens/new?scopes=gist&description=AoC%20Experiment%20Share'; }
     if(manage){ manage.textContent = '管理已有 Token'; manage.href = 'https://github.com/settings/tokens'; }
-    if(create && !create.disabled) create.textContent = expMode ? '创建实验 Gist' : (shareEntryFor(S.currentDocId, 'github') ? '更新这个分享' : '创建公开 Gist');
+    if(create && !create.disabled) create.textContent = expMode
+      ? (experimentShareEntry(SHARE_EXP_REC, 'github') ? '更新这个分享' : '创建实验 Gist')
+      : (shareEntryFor(S.currentDocId, 'github') ? '更新这个分享' : '创建公开 Gist');
     const foot = $('#shareFootNote');
     if(foot) foot.innerHTML = expMode
-      ? '每次点“分享”都会新建一个独立 Gist；旧的 Experiment 分享不会被覆盖。'
+      ? '同一个 Experiment 再次分享时，默认更新同一个 Gist，<b>链接不变</b>，旧版本会留在 Gist 的 revision 历史里。'
       : '同一个关卡再次分享时，默认更新同一个 Gist，<b>链接不变</b>，旧版本会留在 Gist 的 revision 历史里。想另起一份快照，可以点“新建一个分享链接”。';
   }
   try{ localStorage.setItem(SHARE_PROVIDER_KEY, provider); }catch(e){}
@@ -5093,7 +5233,7 @@ async function gistFileText(file){
   throw new Error('Gist 文件既没有 content，也没有 raw_url。');
 }
 function shareOldFileName(name){
-  return /\.aoc\.md$/i.test(name) || /\.summary\.md$/i.test(name) || /\.aoc-anim\.html$/i.test(name);
+  return /\.aoc\.md$/i.test(name) || /\.summary\.md$/i.test(name) || /\.aoc-anim\.html$/i.test(name) || /\.exp\.md$/i.test(name);
 }
 async function createShareGitee(mode){
   if(S.demoActive || !S.currentDocId){
@@ -5638,7 +5778,7 @@ async function loadShareHistory(gistId, provider){
         + `<span class="histBadge">${changes}</span></button>`;
     }).join('');
     if(list) list.innerHTML = html;
-    setShareHistoryStatus(`共 ${commits.length} 个版本；点任意一版，会把当时的 .aoc.md、.summary.md 和动画一起打开。`);
+    setShareHistoryStatus(`共 ${commits.length} 个版本；点任意一版会打开当时的分享内容。`);
     return true;
   }catch(e){
     console.error('历史读取失败：', e);
@@ -5674,7 +5814,7 @@ async function loadShareGiteeHistory(repoId){
         + `<span class="histBadge">查看这一版</span></button>`;
     }).join('');
     if(list) list.innerHTML = html;
-    setShareHistoryStatus(`共 ${rows.length} 个版本；点任意一版，会把当时的 .aoc.md、.summary.md 和动画一起打开。`);
+    setShareHistoryStatus(`共 ${rows.length} 个版本；点任意一版会打开当时的分享内容。`);
     return true;
   }catch(e){
     console.error('Gitee 历史读取失败：', e);
@@ -7594,6 +7734,7 @@ function workspaceRowSnapshot(rec){
     display:!!rec.display,
     tag:rec.tag || '',
     lang:rec.lang || 'zh',
+    expUid:rec.expUid || '',
     code,
     lineComments:lineCommentSnapshot(rec),
     en:rec.en || '',
@@ -7666,6 +7807,7 @@ function restoreWorkspaceRows(rows){
       section:item.section || '',
       display:!!item.display,
       tag:item.tag || '',
+      expUid:item.expUid || '',
       bpl:(item.code && item.code.bpl) || '',
       zh:(item.code && item.code.zh) || '',
       lineComments:item.lineComments || null,
@@ -9368,6 +9510,7 @@ function addRow(opts = {}){
     </div>`;
   const rec = {
     row, lang, tag, section:opts.section || '', code:codes[lang], codes, en:opts.en || '', study,
+    expUid:String(opts.expUid || ''),
     autoRun:!!S.autoAll, display:!!opts.display, displayFolded:false,
     autoTimer:null, composing:false, running:false, autoPending:false, lastAutoCode:null,
     comments:{ bpl:'', zh:'' },

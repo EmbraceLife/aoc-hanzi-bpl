@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 49 条">独立站日志 <b>49</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 50 条">独立站日志 <b>50</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,19 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.127：Experiment 再分享会更新同一个 Gist / Gitee 仓库</span></h2>
+    <p>0.1.126 的 Experiment 分享每次都会新建一个 Gist 或 Gitee 仓库：改过代码再点“分享”，旧链接和新链接各是一份，既找不到原来的 Gist，也无法在同一处回看不同版本。根因是分享记录的 <code>docId</code> 由内容哈希生成，代码一改就换了身份。</p>
+    <ul>
+      <li>每个 Experiment 代码格现在有稳定的 <code>expUid</code>：第一次分享时确定，之后改代码、改名字都不变；工作区快照和 <code>.exp.md</code> 的 front matter 都会保存它。</li>
+      <li>Experiment 的“保存”改用系统另存对话框；再次选择同一个 <code>.exp.md</code> 文件名时，浏览器会提示覆盖。文件里的 <code>uid</code> 保持不变，所以保存和分享能对上同一个 Experiment。</li>
+      <li>第一次分享照常创建公开 Gist / Gitee 仓库；之后再点“分享”，默认用 <code>PATCH</code> 更新同一个 Gist，或往同一个 Gitee 仓库再写一次 commit。链接不变，旧版本留在 revision / commit 历史里。</li>
+      <li>如果只改了实验名字，更新时会删掉 Gist 里的旧 <code>.exp.md</code> 文件名，只留新名字这一份。</li>
+      <li>旧版用内容哈希记录的 Experiment 分享也能认领：同一个标题只有一条旧记录时，再分享会直接更新那条旧 Gist / 仓库，并把它迁移到稳定 <code>expUid</code>。</li>
+      <li>分享弹窗会提前显示“更新这个分享”，并给出旧分享的名字；Gist 更新后可以点“查看这个分享的版本历史”。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.126：Experiment 代码格可以单独导入 .exp.md</span></h2>
@@ -246,7 +259,8 @@
       <li>三个预设：Carlo 固定点求导符号版、汉字版、训练 sin3x 一步。Carlo 四个导数 <code>0.35173371 / 0.52041864 / -0.47119719 / 0.93040165</code> 与 Discord 截图逐位一致。</li>
       <li>语法关键：正确符号是 <code>⍣∞</code>，不是 <code>*∞</code>；汉字别名可写 <code>次 ∞</code>（<code>次</code> 也可写 <code>止</code>），<code>ω</code> 是 <code>乙</code>，<code>∂</code> 是 <code>导</code>。</li>
       <li><code>⍣∞</code> 固定点循环现在可以二级折叠：点开 <code>f 0.5</code> 这一句，再点“固定点循环”，能看到第 0–27 次的中间值。做法是用同一台引擎把 <code>⍣∞</code> 换成 <code>⍣0</code>…<code>⍣27</code> 各跑一次，不是 JS 近似。</li>
-      <li>新增“固定点 · 一行拆步”预设：仍是一行 <code>0.5×*-0</code>；鼠标悬停结果行，右侧列出内部 3 步：<code>-0 → 0</code>、<code>*-0 → 1</code>、<code>0.5×*-0 → 0.5</code>。结构由 <code>BPL_LITE.planCalls</code> 只负责拆，每一步的值仍由同一台 0.1.98 引擎现算；换成 <code>2×*-0</code> 也按新数重算成 <code>2</code>。</li>
+      <li>新增“固定点 · 一轮”预设：仍是一行 <code>0.5×*-0</code>；鼠标悬停结果行，右侧列出内部 3 步：<code>-0 → 0</code>、<code>*-0 → 1</code>、<code>0.5×*-0 → 0.5</code>。结构由 <code>BPL_LITE.planCalls</code> 只负责拆，每一步的值仍由同一台 0.1.98 引擎现算；换成 <code>2×*-0</code> 也按新数重算成 <code>2</code>。</li>
+      <li>新增“固定点 · 两轮”预设：一行 <code>0.5×*-(0.5×*-0)</code> 把 <code>g(y)=0.5·e^{-y}</code> 套两次，悬停后列出 6 步：内层 <code>0.5</code>，再 <code>-0.5 → 0.60653066 → 0.30326533</code>。多一轮就是再套一层。</li>
       <li>第一版只到句级；函数体内部、算子级子表达式还没展开。下一步在独立页里做行内展开，仍不碰主页面 <code>step_panel.js</code>。</li>
       <li>边界：新增 <code>training_lab.html</code> 和 <code>tests/training_lab_smoke.py</code>；<code>training.html</code>、<code>index.html</code>、<code>kb/step_panel.js</code>、<code>kb/bpl_lite.js</code>、<code>kb/step_lang.js</code> 未动，25 个逐步基线全部通过。</li>
     </ul>
