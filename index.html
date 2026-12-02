@@ -1568,12 +1568,12 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.127"></script>
+<script src="kb/hanzi_data.js?v=0.1.128"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.127"></script>
-<script src="kb/step_lang.js?v=0.1.127"></script>
+<script src="kb/bpl_lite.js?v=0.1.128"></script>
+<script src="kb/step_lang.js?v=0.1.128"></script>
 <script src="kb/step_panel.js?v=0.1.131"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -4239,7 +4239,9 @@ function applyExperimentToRow(rec, exp, fileName){
   rec.lineComments = normalizeLineComments(exp.row.lineComments);
   rec.section = exp.row.section || 'Experiment';
   rec.tag = String(exp.tag || exp.title || 'Experiment').trim();
-  rec.expUid = String(exp.uid || exp.id || rec.expUid || '');
+  const nextExpUid = String(exp.uid || exp.id || rec.expUid || '');
+  if(rec.expUid && nextExpUid && rec.expUid !== nextExpUid) rec.expFileHandle = null;
+  rec.expUid = nextExpUid;
   if(rec.tagEl){
     rec.tagEl.textContent = rec.tag;
     rec.tagEl.__aocI18nZh = rec.tag;
@@ -4283,22 +4285,75 @@ async function importExperimentFile(file){
     return false;
   }
 }
+async function experimentFileWritePermission(handle){
+  if(!handle || typeof handle.createWritable !== 'function') return false;
+  let state = 'granted';
+  try{
+    if(typeof handle.queryPermission === 'function') state = await handle.queryPermission({ mode:'readwrite' });
+  }catch(e){
+    state = 'prompt';
+  }
+  if(state === 'granted') return true;
+  try{
+    if(typeof handle.requestPermission === 'function') state = await handle.requestPermission({ mode:'readwrite' });
+  }catch(e){
+    return false;
+  }
+  return state === 'granted';
+}
+async function writeExperimentFileHandle(handle, text){
+  if(!(await experimentFileWritePermission(handle))) return false;
+  const writable = await handle.createWritable();
+  try{
+    await writable.write(String(text || ''));
+  }finally{
+    await writable.close();
+  }
+  return true;
+}
 async function saveExperimentFile(rec){
   if(!rec) return false;
   const name = experimentFileName(rec);
   try{
     const text = buildExperimentDoc(rec);
-    // 能选路径的浏览器就让用户选同一个 .exp.md 覆盖；旧浏览器仍退回普通下载。
+    const key = 'expFile:' + experimentUid(rec);
+    let handle = rec.expFileHandle || null;
+    if(!handle){
+      try{ handle = await aocIdbGet(key); }catch(e){}
+    }
+    if(handle){
+      // 已经保存过：直接用上次的 FileSystemFileHandle 覆盖，不再弹“选择文件 + Replace”。
+      try{
+        const wrote = await writeExperimentFileHandle(handle, text);
+        if(!wrote){
+          toast('没有写入权限，这次没有覆盖；请重新点“保存”并选择一次文件。', true);
+          return false;
+        }
+        rec.expFileHandle = handle;
+        toast('已覆盖 ' + (handle.name || name) + '（同一个文件，不含题目、数据、Study）。', false);
+        return true;
+      }catch(e){
+        if(e && e.name === 'NotFoundError'){
+          rec.expFileHandle = null;
+          try{ await aocIdbPut(key, null); }catch(err){}
+        }else{
+          toast('覆盖 Experiment 失败：' + (e && (e.message || e) || '未知错误'), true);
+          return false;
+        }
+      }
+    }
+    // 第一次保存：让用户选一次路径，之后把它记在 IndexedDB 里复用。
     if(typeof window.showSaveFilePicker === 'function'){
       try{
-        const handle = await window.showSaveFilePicker({
+        const picked = await window.showSaveFilePicker({
           suggestedName: name,
           types: [{ description: 'Experiment Markdown', accept: { 'text/markdown': ['.md'] } }],
         });
-        const writable = await handle.createWritable();
-        await writable.write(text);
-        await writable.close();
-        toast('已保存当前 Experiment 到 ' + (handle.name || name) + '（同名文件会被覆盖；不含题目、数据、Study）。', false);
+        const wrote = await writeExperimentFileHandle(picked, text);
+        if(!wrote) throw new Error('没有拿到文件写入权限。');
+        rec.expFileHandle = picked;
+        try{ await aocIdbPut(key, picked); }catch(e){ console.warn('Experiment 文件句柄保存失败：', e); }
+        toast('已保存当前 Experiment 到 ' + (picked.name || name) + '（下次会直接覆盖这个文件）。', false);
         return true;
       }catch(e){
         if(e && e.name === 'AbortError') return false;

@@ -64,7 +64,7 @@ Hover the note marker in the gutter (`＋` when the line has no note) to open a 
 
 The bottom code-block group is **Experiment**. Each block there is usually a standalone BPL idea, not necessarily tied to an Advent of Code puzzle. Every Experiment block has three extra buttons:
 
-- **Save** opens the system save dialog for one `xxx.exp.md` file. Choosing the same filename again overwrites it, and the file keeps the block's stable `uid`. The file contains the block's Symbol BPL code, Hanzi BPL code, and line notes; it contains no AoC year, day, problem statement, sample, input, or Study.
+- **Save** opens the system save dialog once for one `xxx.exp.md` file, then remembers the file handle by the block's stable `uid` in IndexedDB. Later saves write straight back to the same file without asking you to pick it again or confirm Replace. The file contains the block's Symbol BPL code, Hanzi BPL code, and line notes; it contains no AoC year, day, problem statement, sample, input, or Study.
 - **Import** opens a file picker for one `xxx.exp.md` and replaces only that Experiment block's code, line notes, and name. It does not add a new block or touch the AoC problem, data, Study, or whole-level files.
 - **Share** publishes only that `xxx.exp.md`. The first share creates a public Gist or Gitee repo; later shares update the same one, keeping the link unchanged and leaving the old versions in the Gist revision / Gitee commit history. Opening the share link loads a single Experiment block; the problem, data, and Study areas stay empty.
 - The **Share Library** lists Experiment shares together with whole-level shares. Every record can be renamed, opened, and copied; opening an existing Experiment share link also adds it to the library.

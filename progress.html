@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 50 条">独立站日志 <b>50</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 51 条">独立站日志 <b>51</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.128：Experiment 第二次保存自动覆盖同一个文件</span></h2>
+    <p>0.1.127 的“保存”每次都会重新打开系统另存对话框；已经保存过的 Experiment 改完再保存，仍要再选一次文件、再确认 Replace。现在第一次保存时把文件句柄记下来，之后直接写回同一个文件。</p>
+    <ul>
+      <li>第一次保存仍然只选一次 <code>.exp.md</code> 路径；选完后把 <code>FileSystemFileHandle</code> 按稳定的 <code>expUid</code> 存进 IndexedDB。</li>
+      <li>之后在同一个 Experiment 里改代码、改名字再保存，直接通过这个句柄 <code>createWritable()</code> 覆盖，不再弹出“选择文件”和“Replace”两步。</li>
+      <li>刷新页面后仍会从 IndexedDB 取回句柄；如果浏览器需要重新确认写入权限，只会多一次权限确认，不会再让用户重选文件。</li>
+      <li>如果文件被移走或删除，失效句柄会被清掉，下一次保存退回一次选择；不支持 File System Access 的浏览器仍退回普通下载。</li>
+      <li>导入另一份 <code>.exp.md</code> 时，如果 <code>uid</code> 变了，旧文件句柄会解除，避免把新实验误写进旧文件。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.127：Experiment 再分享会更新同一个 Gist / Gitee 仓库</span></h2>
