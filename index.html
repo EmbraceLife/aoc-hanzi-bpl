@@ -1564,12 +1564,12 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.123"></script>
+<script src="kb/hanzi_data.js?v=0.1.124"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.123"></script>
-<script src="kb/step_lang.js?v=0.1.123"></script>
+<script src="kb/bpl_lite.js?v=0.1.124"></script>
+<script src="kb/step_lang.js?v=0.1.124"></script>
 <script src="kb/step_panel.js?v=0.1.131"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -9010,8 +9010,16 @@ function layoutResultLines(rec){
     it.style.position = 'absolute';
     it.style.left = '0';
     it.style.right = '0';
+    it.style.minHeight = '';
     it.style.top = (target - headOffset).toFixed(2) + 'px';
     it.style.marginTop = '0';
+    // 展开的结果是浮层，会盖住下面几行。内容高度通常不是行高的整数倍，
+    // 如果正好停在下一行中间，下面那行的“展开”会露半截，看起来像叠坏了。
+    // 把浮层补到整行边界，盖就盖完整，行头坐标也不会变。
+    if(it.open){
+      const gap = ((it.offsetHeight - headOffset) % lineH + lineH) % lineH;
+      if(gap > 0.5) it.style.minHeight = (it.offsetHeight + lineH - gap).toFixed(2) + 'px';
+    }
     maxBottom = Math.max(maxBottom, target + it.offsetHeight);
     // 错误结果默认展开；它不是浮层，而是把后面的结果整体往下推一行。
     // 这里按“错误卡实际高度 - 它本来占的一行高度”累计偏移，避免下面的行叠上来。
