@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 44 条">独立站日志 <b>44</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 45 条">独立站日志 <b>45</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.121：出入是两个独立汉字，不合并</span></h2>
+    <p>撤销 0.1.120 里把“出入”当成一个词的写法。它们虽然都对应 <code>⎕</code>，但用途不同：<code>出</code> 是打印，<code>入</code> 是从外面读数据进来；对应同一个符号，不等于可以拼成一个词。</p>
+    <ul>
+      <li>从 <code>HZMAP</code> 移除 <code>“出入” → ⎕</code>，保留 <code>出 → ⎕</code> 和 <code>入 → ⎕</code> 两条独立记录。</li>
+      <li>代码框里 <code>出入</code> 会被着色成两个独立的红字，不再合成一个 token。</li>
+      <li>键盘面板里的“出入”只是 <code>⎕</code> 的说明标签，不是可以写进代码的合成词。</li>
+      <li>128 个键盘条目按每个独立汉字重新核对：单字缺失 0；<code>转₀</code> 这种带下标的名字整体保留。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.120：补上漏掉的汉字“单”</span></h2>
@@ -184,7 +195,8 @@
       <li>右边按顶层语句显示结果：赋值显示变量值，函数定义显示“函数已定义”，字典显示 <code>{ w:16 · b:16 · v:16 · c:0 }</code>，坏语句停住并标错。</li>
       <li>三个预设：Carlo 固定点求导符号版、汉字版、训练 sin3x 一步。Carlo 四个导数 <code>0.35173371 / 0.52041864 / -0.47119719 / 0.93040165</code> 与 Discord 截图逐位一致。</li>
       <li>语法关键：正确符号是 <code>⍣∞</code>，不是 <code>*∞</code>；汉字别名可写 <code>次 ∞</code>（<code>次</code> 也可写 <code>止</code>），<code>ω</code> 是 <code>乙</code>，<code>∂</code> 是 <code>导</code>。</li>
-      <li>第一版只到句级；<code>⍣∞</code> 内部循环、函数体内部、算子级子表达式还没展开。下一步在独立页里做折叠循环 + 行内展开，仍不碰主页面 <code>step_panel.js</code>。</li>
+      <li><code>⍣∞</code> 固定点循环现在可以二级折叠：点开 <code>f 0.5</code> 这一句，再点“固定点循环”，能看到第 0–27 次的中间值。做法是用同一台引擎把 <code>⍣∞</code> 换成 <code>⍣0</code>…<code>⍣27</code> 各跑一次，不是 JS 近似。</li>
+      <li>第一版只到句级；函数体内部、算子级子表达式还没展开。下一步在独立页里做行内展开，仍不碰主页面 <code>step_panel.js</code>。</li>
       <li>边界：新增 <code>training_lab.html</code> 和 <code>tests/training_lab_smoke.py</code>；<code>training.html</code>、<code>index.html</code>、<code>kb/step_panel.js</code>、<code>kb/bpl_lite.js</code>、<code>kb/step_lang.js</code> 未动，25 个逐步基线全部通过。</li>
     </ul>
   </section>
