@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 53 条">独立站日志 <b>53</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 54 条">独立站日志 <b>54</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.131：云端 zip 只保留最新一个</span></h2>
+    <p><code>start.sh</code> 每次启动都会重新打一个 <code>aoc_cloud_YYYYMMDD_HHMMSS.zip</code>，但旧脚本只加新包、不删旧包；再加上早期在 <code>dist/</code> 里留下的历史快照，时间一长就堆出一排内容几乎相同的 zip。</p>
+    <ul>
+      <li>新增 <code>deploy/pack_cloud.py</code>：重建 <code>dist/cloud</code>、生成新 zip、成功落盘后再删旧包。</li>
+      <li><code>start.sh</code> 改为调用它；每次只保留根目录一个最新的 <code>aoc_cloud_*.zip</code>，<code>dist/</code> 里不再保存 zip 快照。</li>
+      <li>打包失败时旧包保留，不会出现“新包没写完、旧包已经删了”的空档。</li>
+      <li>清理了现有的根目录旧包与 <code>dist/</code> 历史包；生成的 zip 也加入 <code>.gitignore</code>，避免把 7MB 快照误提交。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.130：行注释加号悬停 1 秒才弹窗</span></h2>
