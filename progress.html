@@ -33,6 +33,8 @@
   .langToggle button:focus-visible{outline:2px solid #cd8f58;outline-offset:-2px}
   .back{padding:7px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:rgba(255,255,255,.72)}
   .back:hover{color:var(--ink);border-color:rgba(180,82,42,.5);text-decoration:none}
+  .back.shareBack{color:var(--accent);border-color:rgba(180,82,42,.45);background:#fff6ea}
+  .back.shareBack:hover{background:#fdeede;color:#8f3f1f}
   .ghLink{display:inline-flex;align-items:center;justify-content:center;width:29px;height:29px;
     border:1px solid var(--line);border-radius:999px;color:var(--ink);background:rgba(255,255,255,.72);
     flex:0 0 auto}
@@ -92,6 +94,7 @@
         <button type="button" data-lang="en" aria-pressed="false">EN</button>
       </div>
       <a class="ghLink" href="https://github.com/EmbraceLife/aoc-hanzi-bpl" target="_blank" rel="noopener noreferrer" title="GitHub · EmbraceLife/aoc-hanzi-bpl" aria-label="GitHub public repository"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.08-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.32.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.9 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <a class="back shareBack" href="share.html" data-en="My share library">我的分享库</a>
       <a class="back" href="index.html" data-i18n="返回 AoC 解题">返回 AoC 解题</a>
     </div>
   </div>
@@ -102,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 60 条">独立站日志 <b>60</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 61 条">独立站日志 <b>61</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -121,7 +124,20 @@
   <div class="rule"></div>
 
   <section class="entry">
-    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.136</span></h2>
+    <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.137：分享库单独成页，按 AoC 分组</span></h2>
+    <p>分享库原来只活在解题页的弹窗里、只存在这台浏览器；别人进站看不到，换台机器也翻不全。现在它多了一个安静的落点：<a href="share.html">我的分享库</a>。</p>
+    <ul>
+      <li>一篇 Advent of Code 是一个 section：标题链到这篇关卡的分享，下面挂着我在这篇里分享出去的 Experiment 代码块；点实验名字只打开那一格代码，不加载整篇。</li>
+      <li>每条实验都写清它隶属于谁，例如“隶属 AoC 2025 Day 2 · 礼品商店”；右边的 Gist / Gitee 是源文件，方便直接看 diff。</li>
+      <li>分享记录里新增 <code>aoc</code> 字段（id / 标题 / 路径 / 序号）：以后再分享 Experiment，会自动记下它属于哪篇关卡；老记录没有这个字段，就拿 <code>expUid</code> 去 <code>.aoc.md</code> 里找。</li>
+      <li>页面是按 JSON 生成的：<code>deploy/build_share_page.py</code> 读分享库备份，分组后写出 <code>share.html</code>。分享库更新后重跑一次就好，不用手改页面。</li>
+      <li>三条入口不用复制三份：页面里的链接跟着“你是从哪个站打开的”自动换（本地 / GitHub Pages / 阿里云），也能在页面上手动指定；同一个 <code>?share=</code>，同一份内容。</li>
+      <li>这一页挂在进展日志里，不进解题页的主流程，所以别人正常用站时不会先撞见我的个人分享。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.137</span></h2>
     <p>这一轮没有加新玩法，主要是在真实使用里找那些“每天都要别扭一下”的地方：保存、分享、滚动、悬停、打包。下面按用户会碰到的顺序，把这一批改动串起来；每条细节仍在各自的日志里。</p>
     <ul>
       <li><strong>保存不再重复选文件</strong>：第一次选一次 <code>.exp.md</code>，之后同一个 Experiment 再保存直接覆盖；刷新后最多多一次写入权限确认。详见 0.1.128。</li>
@@ -135,6 +151,7 @@
       <li><strong>当前 Experiment 一键导出</strong>：光标放进任意 Experiment 代码格，按 <code>⌥⌘S</code> 直接存成这一格的 <code>.exp.md</code>；和格内“保存”同一个文件，不导出整篇。详见 0.1.134。</li>
       <li><strong>同一次分享给三条链接</strong>：分享弹窗同时列出本地 localhost、GitHub Pages、阿里云／国内三个入口，复制哪个都能打开同一份 Gist / Gitee 内容；不是复制三份。详见 0.1.135。</li>
       <li><strong>注释不再变成代码</strong>：“＋注释”里写的 markdown，存进 <code>.exp.md</code> 或刷新后不会掉进代码正文；导出时统一补 <code>注</code> / <code>⍝</code> 前缀，读回时统一去掉，段落空行也保住了。详见 0.1.136。</li>
+      <li><strong>分享库单独成一页</strong>：按 AoC 分组列出分享出去的 Experiment，从进展日志进；链接跟着当前站点自动切换，内容仍是同一份。详见 0.1.137。</li>
     </ul>
     <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本、<code>数 单组 出是标</code> 的“第 0 步 · 先看看”、<code>⌥⌘S</code> 的当前 Experiment 导出，以及分享弹窗三条链接的生成与复制。</p>
   </section>

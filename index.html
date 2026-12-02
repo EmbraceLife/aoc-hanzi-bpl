@@ -1581,13 +1581,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.136"></script>
+<script src="kb/hanzi_data.js?v=0.1.137"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.136"></script>
-<script src="kb/step_lang.js?v=0.1.136"></script>
-<script src="kb/step_panel.js?v=0.1.136"></script>
+<script src="kb/bpl_lite.js?v=0.1.137"></script>
+<script src="kb/step_lang.js?v=0.1.137"></script>
+<script src="kb/step_panel.js?v=0.1.137"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2681,6 +2681,23 @@ function experimentId(rec){
 }
 function experimentShareDocId(rec){
   return 'exp:' + experimentUid(rec);
+}
+/* 这一格 Experiment 挂在哪篇 AoC 关卡下。分享库靠它把实验归到对应的 AoC 里，
+   分享页也靠它分组；拿不到（比如单独打开别人的分享）就返回 null，保留旧记录里的归属。 */
+function currentAoCRef(){
+  try{
+    if(!S.currentDocId) return null;
+    const doc = (S.userDocs || []).find(x => x.id === S.currentDocId);
+    if(!doc) return null;
+    const title = String(doc.title || (doc.problem && doc.problem.title) || '').replace(/\s+/g, ' ').trim();
+    if(!title) return null;
+    return {
+      id: String(doc.id || ''),
+      title,
+      slug: docSlug(title || docFileName(doc)),
+      no: String(doc.no || ''),
+    };
+  }catch(e){ return null; }
 }
 function experimentShareEntry(rec, provider){
   if(!rec) return null;
@@ -4505,7 +4522,7 @@ async function createExperimentGitee(){
       await giteeSetRepoPublic(token, targetRepo);
     }
     shareRememberToken(token, 'gitee');
-    shareRememberEntry(experimentShareDocId(rec), { id:targetRepo, html_url:htmlUrl }, [name], { title: experimentTitle(rec), provider:'gitee', kind:'experiment' });
+    shareRememberEntry(experimentShareDocId(rec), { id:targetRepo, html_url:htmlUrl }, [name], { title: experimentTitle(rec), provider:'gitee', kind:'experiment', aoc: currentAoCRef() });
     scheduleWorkspaceSave();
     SHARE_GIST_ID = targetRepo;
     paintShareUrls(targetRepo, '', 'gitee');
@@ -4594,7 +4611,7 @@ async function createExperimentGist(){
     if(!data || !data.id) throw new Error('GitHub 没有返回 Gist id。');
     SHARE_GIST_ID = String(data.id);
     shareRememberToken(token, 'github');
-    shareRememberEntry(experimentShareDocId(rec), data, [name], { title: experimentTitle(rec), provider:'github', kind:'experiment' });
+    shareRememberEntry(experimentShareDocId(rec), data, [name], { title: experimentTitle(rec), provider:'github', kind:'experiment', aoc: currentAoCRef() });
     scheduleWorkspaceSave();
     paintShareUrls(SHARE_GIST_ID);
     const result = $('#shareResult');
@@ -4913,6 +4930,20 @@ function shareLibraryEntry(id){
   const sid = String(id || '');
   return shareLibraryRead().find(x => String(x.id) === sid) || null;
 }
+/* 分享记录里的 AoC 归属：{id, title, slug, no}。老记录没有这个字段，返回 null，
+   分享页会用 expUid 去关卡文件里补，补不上就归到“未归属”。 */
+function shareAoCRefClean(raw){
+  if(!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const title = String(raw.title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const id = String(raw.id || '').trim().slice(0, 120);
+  if(!title && !id) return null;
+  return {
+    id,
+    title: title || id,
+    slug: String(raw.slug || '').trim().slice(0, 80),
+    no: String(raw.no || '').trim().slice(0, 8),
+  };
+}
 const SHARE_LIBRARY_SCHEMA = 'aoc.shareLibrary.v1';
 const SHARE_LIBRARY_MAX_BYTES = 2 * 1024 * 1024;
 function shareLibraryTime(value){
@@ -4942,6 +4973,7 @@ function shareLibraryExportPayload(){
       url: sharePageUrl(x.id, '', x.provider || 'github'),
       gistUrl: String(x.gistUrl || ''),
       provider: String(x.provider || 'github'),
+      ...(x.aoc ? { aoc: { id: String(x.aoc.id || ''), title: String(x.aoc.title || ''), slug: String(x.aoc.slug || ''), no: String(x.aoc.no || '') } } : {}),
     })),
   };
 }
@@ -4991,6 +5023,7 @@ function shareLibraryNormalizeEntry(raw, index){
     url: sharePageUrl(id, '', provider),
     gistUrl: String(raw.gistUrl || ''),
     provider,
+    ...(shareAoCRefClean(raw.aoc) ? { aoc: shareAoCRefClean(raw.aoc) } : {}),
   };
 }
 function shareLibraryMergeEntries(entries){
@@ -5028,6 +5061,7 @@ function shareLibraryMergeEntries(entries){
       cur.url = entry.url || cur.url || '';
       cur.gistUrl = entry.gistUrl || cur.gistUrl || '';
       cur.provider = entry.provider || cur.provider || 'github';
+      if(entry.aoc) cur.aoc = entry.aoc;
       cur.updated = incomingUpdated;
     }else{
       if(!cur.docId) cur.docId = entry.docId || '';
@@ -5037,6 +5071,7 @@ function shareLibraryMergeEntries(entries){
       if(!cur.url) cur.url = entry.url || '';
       if(!cur.gistUrl) cur.gistUrl = entry.gistUrl || '';
       if(!cur.provider) cur.provider = entry.provider || 'github';
+      if(!cur.aoc && entry.aoc) cur.aoc = entry.aoc;
       if(!currentUpdated && incomingUpdated) cur.updated = incomingUpdated;
     }
     if(!cur.created || (entry.created && entry.created < cur.created)) cur.created = entry.created || cur.created;
@@ -5106,9 +5141,11 @@ function shareRememberEntry(docId, data, fileNames, meta){
   const lib = shareLibraryRead();
   let entry = lib.find(x => String(x.id) === id && String(x.provider || 'github') === provider);
   const docTitle = String((meta && meta.title) || '').replace(/\s+/g, ' ').trim();
+  const aocRef = shareAoCRefClean(meta && meta.aoc);
   if(entry){
     entry.docId = String(docId);
     if(docTitle) entry.title = docTitle;
+    if(aocRef) entry.aoc = aocRef;
     entry.updated = when;
     entry.files = Array.isArray(fileNames) ? fileNames.slice() : [];
     entry.kind = String((meta && meta.kind) || entry.kind || shareKindFromFiles(entry.files));
@@ -5132,6 +5169,7 @@ function shareRememberEntry(docId, data, fileNames, meta){
       gistUrl:data.html_url || '',
       provider,
     };
+    if(aocRef) entry.aoc = aocRef;
     lib.unshift(entry);
   }
   shareLibraryWrite(lib);
@@ -5766,7 +5804,7 @@ function renderShareLibrary(){
     list.innerHTML = filtered.map(x => {
       const selected = String(x.id) === String(SHARE_LIBRARY_SELECTED);
       const p = String(x.provider || 'github');
-      const meta = [shareKindLabel(x), x.title || '未记录标题', shareTimeText(x.updated || x.created), (p === 'gitee' ? 'Gitee ' : 'Gist ') + (p === 'gitee' ? String(x.id) : shareShortId(x.id))]
+      const meta = [shareKindLabel(x), x.title || '未记录标题', (x.aoc && x.aoc.title) ? ('归属 ' + x.aoc.title) : '', shareTimeText(x.updated || x.created), (p === 'gitee' ? 'Gitee ' : 'Gist ') + (p === 'gitee' ? String(x.id) : shareShortId(x.id))]
         .filter(Boolean).join(' · ');
       return `<button type="button" class="shareLibItem${selected ? ' sel' : ''}" data-id="${escapeHtml(String(x.id))}">`
         + `<div class="shareLibItemName">${escapeHtml(x.name || '未命名分享')}</div>`
