@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 59 条">独立站日志 <b>59</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 60 条">独立站日志 <b>60</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -121,7 +121,7 @@
   <div class="rule"></div>
 
   <section class="entry">
-    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.135</span></h2>
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.136</span></h2>
     <p>这一轮没有加新玩法，主要是在真实使用里找那些“每天都要别扭一下”的地方：保存、分享、滚动、悬停、打包。下面按用户会碰到的顺序，把这一批改动串起来；每条细节仍在各自的日志里。</p>
     <ul>
       <li><strong>保存不再重复选文件</strong>：第一次选一次 <code>.exp.md</code>，之后同一个 Experiment 再保存直接覆盖；刷新后最多多一次写入权限确认。详见 0.1.128。</li>
@@ -134,8 +134,21 @@
       <li><strong>“第 0 步 · 先看看”不再丢</strong>：<code>单组</code> 里的 <code>ᵘ</code> 不再让逐步规划器误判；<code>出是</code> 贴在变量前时，先显示变量值，再算这一步。详见 0.1.133。</li>
       <li><strong>当前 Experiment 一键导出</strong>：光标放进任意 Experiment 代码格，按 <code>⌥⌘S</code> 直接存成这一格的 <code>.exp.md</code>；和格内“保存”同一个文件，不导出整篇。详见 0.1.134。</li>
       <li><strong>同一次分享给三条链接</strong>：分享弹窗同时列出本地 localhost、GitHub Pages、阿里云／国内三个入口，复制哪个都能打开同一份 Gist / Gitee 内容；不是复制三份。详见 0.1.135。</li>
+      <li><strong>注释不再变成代码</strong>：“＋注释”里写的 markdown，存进 <code>.exp.md</code> 或刷新后不会掉进代码正文；导出时统一补 <code>注</code> / <code>⍝</code> 前缀，读回时统一去掉，段落空行也保住了。详见 0.1.136。</li>
     </ul>
     <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本、<code>数 单组 出是标</code> 的“第 0 步 · 先看看”、<code>⌥⌘S</code> 的当前 Experiment 导出，以及分享弹窗三条链接的生成与复制。</p>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.136：注释不再被当成代码</span></h2>
+    <p>把一格 Experiment 存成 <code>.exp.md</code> 再导入，或者只是刷新一下页面，写在“＋注释”面板里的那段话就跑进了代码正文，前面又没有 <code>注</code>；一运行整格都是语法错。</p>
+    <ul>
+      <li>根因不在 md 的读写，而在“拼回一整段代码”的那一步：注释面板里存的是干净的 markdown，拼成可保存的代码时没有补 <code>注</code>（汉字）／<code>⍝</code>（符号）前缀。下次读回来，这些行长得和普通代码一样，于是被当成代码。</li>
+      <li>工作区快照、单格 <code>.exp.md</code>、整篇 <code>.aoc.md</code> 走的都是同一条拼接路径，所以刷新、导入、导出三处一起出问题；不是某一种格式单独坏了。</li>
+      <li>现在拼接时统一补前缀，读回时统一去前缀：面板里始终是干净的 markdown，文件里始终是合规的注释行。来回几遍内容不变，已经带前缀的老内容也不会被加第二层。</li>
+      <li>顺带修了注释块里的空行：原来导出会把段落之间的空行吃掉，markdown 挤成一坨；现在只去首尾空行，中间照原样保留。</li>
+      <li>回归：在 <code>＋注释</code> 写四段 markdown，保存 → 刷新 → 再导入到新的一格，代码仍是原来的两行，注释仍在注释面板、段落空行完整；整篇 AoC.md 存回文件夹后，<code>注</code> 行与原文件逐行一致。</li>
+    </ul>
   </section>
 
   <section class="entry">
@@ -368,6 +381,7 @@
       <li><code>⍣∞</code> 固定点循环现在可以二级折叠：点开 <code>f 0.5</code> 这一句，再点“固定点循环”，能看到第 0–27 次的中间值。做法是用同一台引擎把 <code>⍣∞</code> 换成 <code>⍣0</code>…<code>⍣27</code> 各跑一次，不是 JS 近似。</li>
       <li>新增“固定点 · 一轮”预设：仍是一行 <code>0.5×*-0</code>；鼠标悬停结果行，右侧列出内部 3 步：<code>-0 → 0</code>、<code>*-0 → 1</code>、<code>0.5×*-0 → 0.5</code>。结构由 <code>BPL_LITE.planCalls</code> 只负责拆，每一步的值仍由同一台 0.1.98 引擎现算；换成 <code>2×*-0</code> 也按新数重算成 <code>2</code>。</li>
       <li>新增“固定点 · 两轮”预设：一行 <code>0.5×*-(0.5×*-0)</code> 把 <code>g(y)=0.5·e^{-y}</code> 套两次，悬停后列出 6 步：内层 <code>0.5</code>，再 <code>-0.5 → 0.60653066 → 0.30326533</code>。多一轮就是再套一层。</li>
+      <li>固定点迭代表改成“次 / 上一步 / 代入算式 / 本轮值”四列：第 0 行标种子，第 1 行起显示 <code>0.5×*-(上一轮 y)</code>，例如 <code>0.5×*-(0)</code> → <code>0.5</code>。表上方补 27 步求解说明，表下说明 <code>f</code> 与 <code>f 导</code> 共享同一个 <code>y*</code>，导数不在表里另起循环。</li>
       <li>第一版只到句级；函数体内部、算子级子表达式还没展开。下一步在独立页里做行内展开，仍不碰主页面 <code>step_panel.js</code>。</li>
       <li>边界：新增 <code>training_lab.html</code> 和 <code>tests/training_lab_smoke.py</code>；<code>training.html</code>、<code>index.html</code>、<code>kb/step_panel.js</code>、<code>kb/bpl_lite.js</code>、<code>kb/step_lang.js</code> 未动，25 个逐步基线全部通过。</li>
     </ul>

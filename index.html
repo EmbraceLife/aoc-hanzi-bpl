@@ -1581,13 +1581,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.135"></script>
+<script src="kb/hanzi_data.js?v=0.1.136"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.135"></script>
-<script src="kb/step_lang.js?v=0.1.135"></script>
-<script src="kb/step_panel.js?v=0.1.135"></script>
+<script src="kb/bpl_lite.js?v=0.1.136"></script>
+<script src="kb/step_lang.js?v=0.1.136"></script>
+<script src="kb/step_panel.js?v=0.1.136"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -9018,14 +9018,42 @@ function isCommentLine(line, lang){
   if(lang === 'zh') return /^注(?:\s|$)/.test(s);
   return s.startsWith('⍝');
 }
+function commentLineToken(lang){ return lang === 'zh' ? '注' : '⍝'; }
+/* 注释面板里存的是“干净”的注释文字，不带 注 / ⍝ 前缀；
+   写进代码文本、md 之前必须补上前缀，否则重新载入时就分不清注释和代码。 */
+function stripCommentPrefix(line, lang){
+  const s = String(line == null ? '' : line);
+  if(lang === 'zh'){
+    const m = s.match(/^[ \t]*注(?:[ \t]+|$)/);
+    return m ? s.slice(m[0].length) : s;
+  }
+  const m = s.match(/^[ \t]*⍝[ \t]?/);
+  return m ? s.slice(m[0].length) : s;
+}
+function prefixCommentBlock(text, lang){
+  const token = commentLineToken(lang);
+  const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+  return lines.map(line => {
+    const clean = stripCommentPrefix(line, lang).replace(/[ \t]+$/, '');
+    return clean.trim() ? `${token} ${clean}` : '';
+  }).join('\n').replace(/^\n+/, '').replace(/\s+$/, '');
+}
 function splitCodeComments(text, lang){
   const norm = String(text || '').replace(/\r\n?/g, '\n');
   const lines = norm.split('\n');
+  const isBlank = s => !String(s == null ? '' : s).trim();
   let i = 0, j = lines.length;
-  while(i < lines.length && (isCommentLine(lines[i], lang) || !lines[i].trim())) i++;
-  while(j > i && (isCommentLine(lines[j - 1], lang) || !lines[j - 1].trim())) j--;
-  const before = lines.slice(0, i).filter(x => x.trim()).join('\n').replace(/\s+$/,'');
-  const after = lines.slice(j).filter(x => x.trim()).join('\n').replace(/\s+$/,'');
+  while(i < lines.length && (isCommentLine(lines[i], lang) || isBlank(lines[i]))) i++;
+  while(j > i && (isCommentLine(lines[j - 1], lang) || isBlank(lines[j - 1]))) j--;
+  // 面板里要保持 markdown 的段落空行，所以只去掉首尾空行，中间的原样留下。
+  const blockText = arr => {
+    const texts = arr.map(line => isBlank(line) ? '' : stripCommentPrefix(line, lang).replace(/[ \t]+$/, ''));
+    while(texts.length && !texts[0].trim()) texts.shift();
+    while(texts.length && !texts[texts.length - 1].trim()) texts.pop();
+    return texts.join('\n');
+  };
+  const before = blockText(lines.slice(0, i));
+  const after = blockText(lines.slice(j));
   let body = lines.slice(i, j).join('\n').replace(/^\n+/, '').replace(/\s+$/,'');
   return {
     before,
@@ -9035,8 +9063,8 @@ function splitCodeComments(text, lang){
   };
 }
 function fullCode(rec, lang){
-  const before = rec.beforeComments && rec.beforeComments[lang] || '';
-  const after = rec.afterComments && rec.afterComments[lang] || '';
+  const before = prefixCommentBlock(rec.beforeComments && rec.beforeComments[lang] || '', lang);
+  const after = prefixCommentBlock(rec.afterComments && rec.afterComments[lang] || '', lang);
   const body = rec.tas && rec.tas[lang] && rec.tas[lang].value || '';
   return [before, body, after].filter(Boolean).join('\n');
 }
