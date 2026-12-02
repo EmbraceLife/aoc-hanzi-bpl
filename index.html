@@ -359,7 +359,8 @@
   .labrow.displayFolded .langSel,
   .labrow.displayFolded .run,
   .labrow.displayFolded .translate,
-  .labrow.displayFolded .autoRun{display:none}
+  .labrow.displayFolded .autoRun,
+  .labrow.displayFolded .expBtn{display:none}
   .labrow.displayFolded .foldBadge{display:inline-block}
   .labrow.displayFolded .foldHint{display:inline-block}
   .labrow.displayFolded .del{display:inline-flex;align-items:center}
@@ -575,6 +576,10 @@
   .autoRun{border:1px solid #4d4537;background:#2d2923;color:#d8cdb8;border-radius:7px;padding:3px 7px;font-size:10px;line-height:1.35;font-family:inherit;cursor:pointer;white-space:nowrap}
   .autoRun:hover{background:#393329}
   .autoRun.on{border-color:#c96a42;background:#b4522a;color:#fff5e8;box-shadow:0 0 0 2px rgba(180,82,42,.18)}
+  .expBtn{border:1px solid #6b6250;background:#332f28;color:#e8dcc6;border-radius:7px;padding:3px 7px;font-size:10px;line-height:1.35;font-family:inherit;cursor:pointer;white-space:nowrap}
+  .expBtn:hover{background:#443d31;border-color:#8a7d63}
+  .expShare{border-color:#8a5a3e;color:#ffd9bf}
+  .expShare:hover{background:#4b3327;border-color:#c96a42}
   .displayToggle{display:inline-flex;align-items:center;gap:4px;border:1px solid #3d3830;background:#26231e;color:#8d877b;
     border-radius:999px;padding:2px 7px 2px 6px;font:10px/1.35 inherit;cursor:pointer;white-space:nowrap}
   .displayToggle:hover{border-color:#8a7656;color:#e6d7bb;background:#393329}
@@ -1121,7 +1126,7 @@
             <span class="keysTypesHead">三种代码块 <i>＋ 只加同类</i></span>
             <span class="keysTypeK">数据</span><span class="keysTypeV">题目样例 / 输入 · R 一起跑</span>
             <span class="keysTypeK">Study</span><span class="keysTypeV">正式步骤 · R 全部重跑</span>
-            <span class="keysTypeK">表格 / 数列</span><span class="keysTypeV">自由实验 · 单独点跑</span>
+            <span class="keysTypeK">Experiment</span><span class="keysTypeV">独立知识点 · 单独点跑</span>
           </span>
           <span class="keysGrid">
             <span class="keysK">M</span><span>总结</span>
@@ -1312,7 +1317,7 @@
   <div class="rows" id="studyRows"></div>
 
   <div class="labhead">
-    <div>结果 · 表格 / 数列</div>
+    <div>结果 · Experiment</div>
     <div>代码 · 从上往下共享变量</div>
   </div>
   <div class="rows" id="labRows"></div>
@@ -1559,12 +1564,12 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.121"></script>
+<script src="kb/hanzi_data.js?v=0.1.122"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.121"></script>
-<script src="kb/step_lang.js?v=0.1.121"></script>
+<script src="kb/bpl_lite.js?v=0.1.122"></script>
+<script src="kb/step_lang.js?v=0.1.122"></script>
 <script src="kb/step_panel.js?v=0.1.130"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
@@ -1734,7 +1739,7 @@ function translatePaneHints(){
     while((n = w.nextNode())) translateTextNode(n);
   });
 }
-const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.translate,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.resHead strong,.commentAdd > span:last-child,.foldLabel';
+const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.translate,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.expBtn,.resHead strong,.commentAdd > span:last-child,.foldLabel';
 function translateRowChrome(){
   document.querySelectorAll(I18N_ROW_CHROME).forEach(el => {
     if(I18N_LOCALE === 'zh'){
@@ -2390,6 +2395,7 @@ const SHARE_LIBRARY_KEY = 'aoc:v1:shareLibrary';
 const SHARE_FILE_LIMIT = 1_000_000;
 const SHARE_ANIMS = new Map();
 let SHARE_GIST_ID = '';
+let SHARE_EXP_REC = null;
 let SHARE_LIBRARY_SELECTED = '';
 let userDocTimer = null;
 const USER_DOC_CACHE = new Map();
@@ -2599,6 +2605,94 @@ function buildUserDoc(doc){
     ? `\n## 动画\n\n<!-- AOC:ANIMATIONS -->\n${JSON.stringify(anims, null, 2)}\n<!-- /AOC:ANIMATIONS -->\n`
     : '';
   return `---\n${front}\n---\n\n# ${title}\n\n## 题目\n\n<!-- AOC:PROBLEM -->\n${p.statement || ''}\n<!-- /AOC:PROBLEM -->\n\n## 第二问题面\n\n<!-- AOC:PROBLEM2 -->\n${p.statement2 || ''}\n<!-- /AOC:PROBLEM2 -->\n\n## 样例数据（${p.sample_var || 's'}）\n\n<!-- AOC:SAMPLE -->\n${sampleFence}text\n${p.sample || ''}\n${sampleFence}\n<!-- /AOC:SAMPLE -->\n\n## 完整输入（${p.input_var || 'd'}）\n\n<!-- AOC:INPUT -->\n${inputFence}text\n${p.input || ''}\n${inputFence}\n<!-- /AOC:INPUT -->\n\n## Study\n\n<!-- AOC:STUDY -->\n${studyText}\n<!-- /AOC:STUDY -->\n${labText}${animText}\n## 总结\n\n<!-- AOC:SUMMARY -->\n${doc.summary || ''}\n<!-- /AOC:SUMMARY -->\n`;
+}
+function experimentTitle(rec){
+  return String(rec && rec.tag || '').trim() || 'Experiment';
+}
+function experimentId(rec){
+  const seed = [experimentTitle(rec), fullCode(rec, 'bpl'), fullCode(rec, 'zh'), JSON.stringify(lineCommentSnapshot(rec))].join('\n');
+  return 'exp-' + quickHash(seed).slice(0, 12);
+}
+function experimentFileName(rec){
+  return `${docSlug(experimentTitle(rec))}.exp.md`;
+}
+function buildExperimentDoc(rec){
+  const title = experimentTitle(rec);
+  const id = experimentId(rec);
+  const front = [
+    'exp_user_doc: 1',
+    `id: ${docFrontScalar(id)}`,
+    `title: ${docFrontScalar(title)}`,
+    `tag: ${docFrontScalar(title)}`,
+    `lang: ${docFrontScalar(rec.lang || 'zh')}`,
+    `created: ${docFrontScalar(docNow())}`,
+    `updated: ${docFrontScalar(docNow())}`,
+  ].join('\n');
+  return `---\n${front}\n---\n\n# ${title}\n\n## Experiment\n\n<!-- EXP:STEP -->\n${docStepBlock(rec)}\n<!-- /EXP:STEP -->\n`;
+}
+function parseExperimentDoc(text){
+  const md = String(text || '').replace(/\r\n?/g, '\n');
+  const fm = md.match(/^---\n([\s\S]*?)\n---\n/);
+  if(!fm) throw new Error('缺少 front matter（文件开头要有 --- 包起来）。');
+  const meta = {};
+  for(const line of fm[1].split('\n')){
+    const i = line.indexOf(':');
+    if(i < 0) continue;
+    meta[line.slice(0, i).trim()] = docFrontValue(line.slice(i + 1));
+  }
+  const id = String(meta.id || '').trim() || ('exp-' + Date.now().toString(36));
+  if(!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('Experiment id 不合法；只允许字母、数字、下划线和短横线。');
+  const titleMatch = md.slice(fm[0].length).match(/^#\s+([^\n]+)/m);
+  const title = String(meta.title || (titleMatch && titleMatch[1]) || 'Experiment').trim();
+  const body = docSection(md, 'EXP:STEP') || md;
+  const steps = parseStudyMD(body);
+  if(!steps.length) throw new Error('这个 exp.md 里没有找到 <!-- STEP --> 代码块。');
+  const st = steps[0];
+  const lang = (meta.lang === 'bpl' || st.lang === 'bpl') ? 'bpl' : 'zh';
+  const row = {
+    study:false,
+    section:'Experiment',
+    display:false,
+    tag:String(meta.tag || st.tag || title).trim(),
+    lang,
+    code:{ bpl:st.code || '', zh:st.zhCode || '' },
+    lineComments:st.lineComments || null,
+    en:'',
+  };
+  return {
+    id, title,
+    tag:row.tag,
+    lang,
+    row,
+    created:String(meta.created || ''),
+    updated:String(meta.updated || ''),
+  };
+}
+function experimentDocFromParsed(exp, no){
+  const problem = {
+    year:0, day:0, url:'', title:exp.title, isExperiment:true,
+    statement:'', statement2:'',
+    sample:'', sample_var:'s', sample_mode:'lines', sample_answer:'',
+    input:'', input_var:'d', input_mode:'lines', input_answer:'',
+    code:[],
+  };
+  const doc = {
+    v:1,
+    id:exp.id,
+    no:no || nextUserDocNo(),
+    title:exp.title,
+    problem,
+    rows:[exp.row],
+    summary:'',
+    animations:[],
+    expOnly:true,
+    created:exp.created || docNow(),
+    updated:exp.updated || docNow(),
+    hash:'',
+    exportedHash:'',
+  };
+  doc.hash = docContentHash(doc);
+  return doc;
 }
 function parseUserDoc(text){
   const md = String(text || '').replace(/\r\n?/g, '\n');
@@ -2926,7 +3020,7 @@ function snapshotCurrentDoc(){
     no:old.no || nextUserDocNo(),
     title:String(p.title || old.title || `AoC ${p.year || ''} Day ${p.day || ''}`).trim(),
     problem:{
-      year:Number(p.year), day:Number(p.day), url:String(p.url || ''),
+      year:Number(p.year), day:Number(p.day), url:String(p.url || ''), isExperiment:!!p.isExperiment,
       title:String(p.title || ''), statement:String(p.statement || ''), statement2:String(p.statement2 || ''),
       sample:String(p.sample || ''), sample_var:String(p.sample_var || 's'), sample_mode:String(p.sample_mode || 'lines'), sample_answer:String(p.sample_answer || ''),
       input:String(p.input || ''), input_var:String(p.input_var || 'd'), input_mode:String(p.input_mode || 'lines'), input_answer:String(p.input_answer || ''),
@@ -2935,6 +3029,7 @@ function snapshotCurrentDoc(){
     rows:S.rows.filter(r => !AOC_DATA_TAGS.has(r.tag || '')).map(docRowSnapshot),
     summary:String(S.studySummary || ''),
     animations:(S.docAnimations || old.animations || []).map(x => Object.assign({}, x)),
+    expOnly:!!old.expOnly,
     created:old.created || docNow(),
     updated:docNow(),
     hash:'',
@@ -4074,6 +4169,111 @@ function downloadTextFile(name, text, type = 'text/markdown;charset=utf-8'){
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
+function saveExperimentFile(rec){
+  if(!rec) return false;
+  try{
+    downloadTextFile(experimentFileName(rec), buildExperimentDoc(rec));
+    toast('已保存当前 Experiment 为 ' + experimentFileName(rec) + '（不含题目、数据、Study）。', false);
+    return true;
+  }catch(e){
+    toast('保存 Experiment 失败：' + (e && (e.message || e) || '未知错误'), true);
+    return false;
+  }
+}
+function openExperimentShare(rec){
+  if(!rec){ toast('先选中一个 Experiment 代码格。', true); return false; }
+  SHARE_EXP_REC = rec;
+  const modal = $('#shareModal');
+  if(!modal) return false;
+  const providerSel = $('#shareProvider');
+  if(providerSel){ providerSel.value = 'github'; providerSel.disabled = true; }
+  const title = $('#shareTitle');
+  if(title) title.textContent = `分享 Experiment · ${experimentTitle(rec)}`;
+  const lead = modal.querySelector('.shareLead');
+  if(lead) lead.innerHTML = '只发布当前这一格的 <b>.exp.md</b>：代码、行注释和两种 BPL 写法。它不带 AoC 题目、数据或 Study；别人打开链接时，只会加载这一个 Experiment 代码格。';
+  const result = $('#shareResult');
+  if(result) result.hidden = true;
+  const newBtn = $('#shareNew');
+  if(newBtn) newBtn.hidden = true;
+  const histBtn = $('#shareHistoryBtn');
+  if(histBtn) histBtn.hidden = true;
+  const create = $('#shareCreate');
+  if(create){ create.disabled = false; create.textContent = '创建实验 Gist'; }
+  const foot = $('#shareFootNote');
+  if(foot) foot.innerHTML = '每次点“分享”都会新建一个独立 Gist；旧的 Experiment 分享不会被覆盖。';
+  renderShareProviderUI();
+  if(create) create.textContent = '创建实验 Gist';
+  const token = $('#shareToken');
+  if(token){
+    token.value = shareTokenFromSession('github');
+    setTimeout(() => { try{ token.focus(); }catch(e){} }, 60);
+  }
+  setShareStatus(`准备发布：${experimentFileName(rec)} → GitHub Gist（只含这一个 Experiment）。`);
+  modal.classList.add('on');
+  modal.setAttribute('aria-hidden', 'false');
+  scheduleI18n();
+  return true;
+}
+async function createExperimentGist(){
+  const rec = SHARE_EXP_REC;
+  if(!rec) return false;
+  const token = String(($('#shareToken') && $('#shareToken').value) || '').trim();
+  if(!token){
+    setShareStatus('请先粘贴 GitHub Token；Token 需要 gist 权限。', true);
+    try{ $('#shareToken').focus(); }catch(e){}
+    return false;
+  }
+  const btn = $('#shareCreate');
+  if(btn){ btn.disabled = true; btn.textContent = '正在发布…'; }
+  const name = experimentFileName(rec);
+  setShareStatus(`正在把 ${name} 发布到 GitHub Gist…`);
+  try{
+    const content = buildExperimentDoc(rec);
+    if(shareByteSize(content) > SHARE_FILE_LIMIT) throw new Error('这一格实验超过 1MB，先精简后再分享。');
+    const res = await fetch(SHARE_GIST_API, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify({
+        description: `BPL Experiment · ${experimentTitle(rec)} · ${docNow()}`,
+        public: true,
+        files: { [name]: { content } },
+      }),
+    });
+    let data = null;
+    try{ data = await res.json(); }catch(e){}
+    if(!res.ok){
+      const msg = data && data.message ? data.message : ('HTTP ' + res.status);
+      throw new Error(`GitHub 拒绝了这次发布：${msg}`);
+    }
+    if(!data || !data.id) throw new Error('GitHub 没有返回 Gist id。');
+    SHARE_GIST_ID = String(data.id);
+    shareRememberToken(token, 'github');
+    const url = sharePageUrl(SHARE_GIST_ID);
+    const input = $('#shareUrl');
+    if(input) input.value = url;
+    const result = $('#shareResult');
+    if(result) result.hidden = false;
+    showShareGistLink(SHARE_GIST_ID, data.html_url, 'github');
+    const newBtn = $('#shareNew');
+    if(newBtn) newBtn.hidden = true;
+    const histBtn = $('#shareHistoryBtn');
+    if(histBtn) histBtn.hidden = true;
+    setShareStatus(`已发布 ${name}。这个链接只加载一个 Experiment，没有题目、数据或 Study。`);
+    if(btn){ btn.disabled = false; btn.textContent = '再分享一次'; }
+    toast('Experiment 分享链接已生成，点“复制”发给别人。', false);
+    return true;
+  }catch(e){
+    console.error('Experiment 分享失败：', e);
+    setShareStatus('Experiment 分享失败：' + (e && (e.message || e) || '未知错误'), true);
+    if(btn){ btn.disabled = false; btn.textContent = '重试实验分享'; }
+    return false;
+  }
+}
 async function downloadUserDoc(doc, opts = {}){
   if(!doc) return false;
   let animPkg;
@@ -4161,12 +4361,14 @@ async function openUserDoc(doc, opts = {}){
   S.studySummaryDirty = false;
   updateSummaryMeta();
   const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = false;
-  $('#studyHead').hidden = false;
+  $('#studyHead').hidden = !!doc.expOnly;
   syncStudyActionButtons();
   const shareBar = $('#studyShareBar');
   if(shareBar) shareBar.hidden = !(isDemo && doc.sharedGistId);
   const status = $('#studyStatus');
-  if(status){
+  if(status && doc.expOnly){
+    status.textContent = `独立 Experiment · ${doc.title} · ${S.rows.length} 个代码格；没有 AoC 题目、数据或 Study。`;
+  }else if(status){
     if(isDemo){
       const shareLabel = doc.sharedGistId
         ? `分享实验${doc.sharedRev ? ' · 历史版 ' + String(doc.sharedRev).slice(0, 7) : ''}`
@@ -4646,7 +4848,15 @@ function openShareModal(opts){
   }
   const modal = $('#shareModal');
   if(!modal) return;
+  SHARE_EXP_REC = null;
   const providerSel = $('#shareProvider');
+  if(providerSel) providerSel.disabled = false;
+  const title = $('#shareTitle');
+  if(title) title.textContent = '分享这篇实验';
+  const lead = modal.querySelector('.shareLead');
+  if(lead) lead.innerHTML = '把当前关卡的三样东西一起发布到一个<b>公开分享空间</b>：<b>.aoc.md</b> 关卡正文、<b>.summary.md</b> 总结、以及挂在这篇关卡上的 <b>.aoc-anim.html</b> 动画。别人打开分享链接时，页面会读回这三样东西，在自己的浏览器里运行；代码可以临时改着玩，但不会保存到你的版本里。';
+  const histBtn = $('#shareHistoryBtn');
+  if(histBtn) histBtn.hidden = false;
   if(providerSel && !(opts && opts.keepProvider)){
     let saved = 'github';
     try{ saved = localStorage.getItem(SHARE_PROVIDER_KEY) || 'github'; }catch(e){}
@@ -4693,6 +4903,9 @@ function closeShareModal(){
   if(!modal) return;
   modal.classList.remove('on');
   modal.setAttribute('aria-hidden', 'true');
+  SHARE_EXP_REC = null;
+  const providerSel = $('#shareProvider');
+  if(providerSel) providerSel.disabled = false;
 }
 function shareIdFromQuery(){
   let raw = '';
@@ -4939,6 +5152,7 @@ async function giteeSyncFiles(token, id, branch, files, message){
   }
 }
 async function createShareGist(mode){
+  if(SHARE_EXP_REC) return createExperimentGist();
   if(activeShareProvider() === 'gitee') return createShareGitee(mode);
   if(S.demoActive || !S.currentDocId){
     toast('先打开一篇“我的关卡”，再分享。', true);
@@ -5332,6 +5546,25 @@ async function loadSharedGitee(id, rev){
   const root = await giteeContents(id, '', rev);
   if(!Array.isArray(root)) throw new Error('Gitee 仓库根目录读取失败。');
   const names = root.filter(x => x && x.type === 'file').map(x => x.name);
+  const expName = names.find(n => /\.exp\.md$/i.test(n));
+  if(expName){
+    const exp = parseExperimentDoc(await giteeFileText(id, expName, rev));
+    const doc = experimentDocFromParsed(exp);
+    doc.isPublic = true;
+    doc.sharedProvider = 'gitee';
+    doc.sharedFrom = 'https://gitee.com/' + id;
+    doc.sharedGistId = id;
+    doc.sharedRev = String(rev || '');
+    S.demoDoc = doc;
+    SHARE_GIST_ID = id;
+    await openUserDoc(doc, { demo:true, sandbox:true, autoRun:false });
+    const status = $('#studyStatus');
+    if(status) status.textContent = `分享 Experiment · ${doc.title} · ${rev ? ('历史版 ' + String(rev).slice(0,7)) : '最新版'}；没有 AoC 题目、数据或 Study。`;
+    const hist = $('#docHistory');
+    if(hist){ hist.hidden = true; hist.disabled = true; }
+    setPanelOpen('study', false, false);
+    return doc;
+  }
   const mdName = names.find(n => /\.aoc\.md$/i.test(n)) || names.find(n => /\.md$/i.test(n));
   if(!mdName) throw new Error('这个 Gitee 仓库里没有 .aoc.md 或 .md 文件。');
   const doc = parseUserDoc(await giteeFileText(id, mdName, rev));
@@ -5398,6 +5631,25 @@ async function loadSharedGist(id, rev, provider){
   }
   const files = gist && gist.files && typeof gist.files === 'object' ? gist.files : {};
   const names = Object.keys(files).filter(n => files[n]);
+  const expName = names.find(n => /\.exp\.md$/i.test(n));
+  if(expName){
+    const exp = parseExperimentDoc(await gistFileText(files[expName]));
+    const doc = experimentDocFromParsed(exp);
+    doc.isPublic = true;
+    doc.sharedProvider = 'github';
+    doc.sharedFrom = gist.html_url || ('https://gist.github.com/' + id);
+    doc.sharedGistId = id;
+    doc.sharedRev = sha;
+    S.demoDoc = doc;
+    SHARE_GIST_ID = id;
+    await openUserDoc(doc, { demo:true, sandbox:true, autoRun:false });
+    const status = $('#studyStatus');
+    if(status) status.textContent = `分享 Experiment · ${doc.title} · ${sha ? ('历史版 ' + sha.slice(0,7)) : '最新版'}；没有 AoC 题目、数据或 Study。`;
+    const hist = $('#docHistory');
+    if(hist){ hist.hidden = true; hist.disabled = true; }
+    setPanelOpen('study', false, false);
+    return doc;
+  }
   const mdName = names.find(n => /\.aoc\.md$/i.test(n)) || names.find(n => /\.md$/i.test(n));
   if(!mdName) throw new Error('这个 Gist 里没有 .aoc.md 或 .md 文件。');
   const doc = parseUserDoc(await gistFileText(files[mdName]));
@@ -5603,6 +5855,7 @@ async function copyDemoToUserDoc(){
     rows,
     summary,
     animations:[],
+    expOnly:!!src.expOnly,
     created:docNow(),
     updated:docNow(),
     hash:'',
@@ -5665,7 +5918,9 @@ async function importUserDocFiles(files){
       continue;
     }
     try{
-      const doc = parseUserDoc(await readTextFile(file));
+      const text = await readTextFile(file);
+      const isExp = /\.exp\.md$/i.test(file.name) || /^---\n[\s\S]*?\nexp_user_doc:\s*1/m.test(text);
+      const doc = isExp ? experimentDocFromParsed(parseExperimentDoc(text)) : parseUserDoc(text);
       const existing = await readUserDocAsync(doc.id);
       let asCopy = false;
       if(existing){
@@ -5932,6 +6187,21 @@ function renderProblemPanel(){
   const p = S.problem;
   $('#problemEdit').disabled = !p;
   $('#problemSaveInline').disabled = !p;
+  if(p && p.isExperiment){
+    $('#problemEdit').disabled = true;
+    $('#problemSaveInline').disabled = true;
+    $('#problemMeta').innerHTML = `<b>Experiment</b> · ${escapeHtml(p.title || '独立知识点')}`;
+    $('#problemStatement').hidden = true;
+    $('#problemStatement').innerHTML = '';
+    $('#problemDataStrip').hidden = true;
+    $('#problemDataStrip').innerHTML = '';
+    $('#problemSelect').value = '';
+    $('#problemStatus').textContent = '独立 Experiment · 不含 AoC 题目、数据或 Study';
+    renderDataPreview();
+    renderChips();
+    scheduleI18n();
+    return;
+  }
   if(!p){
     $('#problemMeta').textContent = '还没有题目。先新建一道，粘贴官方 URL、中文题面、sample 和 input。';
     $('#problemStatement').hidden = true;
@@ -8894,6 +9164,9 @@ function addRow(opts = {}){
         <button type="button" class="translate" title="把当前代码翻译成另一种 BPL 写法" aria-label="把当前代码翻译成另一种 BPL 写法">翻译</button>
         <button type="button" class="run">运行 · ${LANG_META[lang] ? LANG_META[lang].short : '符号'}</button>
         <button type="button" class="autoRun" aria-pressed="false" title="打开后，输入停顿约 0.3 秒就自动运行">边敲边运行</button>
+        ${(!study && !AOC_DATA_TAGS.has(tag)) ? `
+        <button type="button" class="expBtn expSave" title="只保存这一格实验为独立的 .exp.md，不带 AoC 题目、数据或 Study">保存</button>
+        <button type="button" class="expBtn expShare" title="只把这一格实验发布到 Gist；打开链接只加载这一个 Experiment">分享</button>` : ''}
         <div class="barActions">
           <button type="button" class="plus barPlus addAbove" title="在这一格上面插入一个新的代码框" aria-label="在上面插入一个新的代码框">＋</button>
           <button type="button" class="del" title="删除这一格">删</button>
@@ -8956,6 +9229,8 @@ function addRow(opts = {}){
     autoBtn: row.querySelector('.autoRun'),
     runBtn: row.querySelector('.run'),
     translateBtn: row.querySelector('.translate'),
+    expSaveBtn: row.querySelector('.expSave'),
+    expShareBtn: row.querySelector('.expShare'),
   };
   rec.ta = rec.tas.bpl;
   Object.values(rec.tas).forEach(ta => { ta._lineRec = rec; });
@@ -9130,6 +9405,8 @@ function addRow(opts = {}){
   rec.langSel.addEventListener('change', e => setActiveLang(rec, e.target.value));
   rec.translateBtn.addEventListener('click', () => translateRowCode(rec));
   rec.runBtn.addEventListener('click', () => runCard(rec));
+  if(rec.expSaveBtn) rec.expSaveBtn.addEventListener('click', () => saveExperimentFile(rec));
+  if(rec.expShareBtn) rec.expShareBtn.addEventListener('click', () => openExperimentShare(rec));
   rec.displayBtn.addEventListener('click', () => toggleDisplayRow(rec));
   syncDisplayRow(rec);
   const tagEl = row.querySelector('.stepTag');

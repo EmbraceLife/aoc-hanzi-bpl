@@ -27,7 +27,7 @@ Then open <http://localhost:8792/>.
 
 On Windows, use `python` instead of `python3` if needed.
 
-Your levels and experiments stay in the browser. Use **Export** to save a level as `.aoc.md`; animations, when present, are saved beside it as `.aoc-anim.html`.
+Your levels and experiments stay in the browser. Use **Export** to save a whole level as `.aoc.md`; animations, when present, are saved beside it as `.aoc-anim.html`. A single Experiment block can also be saved on its own as `.exp.md`.
 
 ## Keyboard shortcuts
 
@@ -59,6 +59,15 @@ Shortcuts work when you are not typing in a code or text field. On macOS use `�
 ### Line notes
 
 Hover the note marker in the gutter (`＋` when the line has no note) to open a note for that line. An empty note opens directly in edit mode; an existing note opens rendered. Press `⌘↵` (`Ctrl+Enter`) to render it, then press the same shortcut again to go back to editing. Double-clicking the rendered text also returns to edit mode. `⌘V` (`Ctrl+V`) pastes an image into the note.
+
+### Experiments
+
+The bottom code-block group is **Experiment**. Each block there is usually a standalone BPL idea, not necessarily tied to an Advent of Code puzzle. Every Experiment block has two extra buttons:
+
+- **Save** downloads only that block as one `xxx.exp.md` file. The file contains the block's Symbol BPL code, Hanzi BPL code, and line notes; it contains no AoC year, day, problem statement, sample, input, or Study.
+- **Share** publishes only that `xxx.exp.md` to a new public Gist. Opening the share link loads a single Experiment block; the problem, data, and Study areas stay empty.
+
+To load an Experiment, use the normal import button and choose an `.exp.md` file. The page creates one Experiment block and leaves the AoC problem, data, and Study sections empty. A shared Experiment can be copied into your own levels with the usual “copy” button.
 
 ## Progress log
 

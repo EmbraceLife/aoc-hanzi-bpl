@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 45 条">独立站日志 <b>45</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 46 条">独立站日志 <b>46</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.122：Experiment 可以单独保存、分享和加载</span></h2>
+    <p>把原来的“表格 / 数列”改名为 <code>Experiment</code>。这里的每一格通常是一个独立知识点，不必依附 AoC 题目；因此每一格现在都有自己的“保存”和“分享”按钮。</p>
+    <ul>
+      <li>“保存”只把当前这一格的代码、两种 BPL 写法和行注释导出为 <code>xxx.exp.md</code>；文件里没有 year / day / 题目 / 数据 / Study。</li>
+      <li>“分享”只把这一格的 <code>.exp.md</code> 发布到一个新的公开 Gist；打开分享链接时也只加载这一个 Experiment 代码格。</li>
+      <li>导入 <code>.exp.md</code> 时，题目、数据、Study 都保持空白，只创建一个 Experiment 代码格；不会生成 AoC 数据格。</li>
+      <li>Experiment-only 文档的题目面板显示为“Experiment · 名字”，不再显示 AoC 的 year / day；Study 结果头自动收起。</li>
+      <li>页面缓存版本升到 0.1.122，避免旧的 <code>HZMAP</code> / 翻译脚本继续被浏览器缓存。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.121：出入是两个独立汉字，不合并</span></h2>

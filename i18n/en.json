@@ -106,7 +106,7 @@
   "数据 · 样例 s / 输入 d": "Data · sample s / input d",
   "结果 · Study 对话": "Results · Study",
   "代码 · 官方 notebook 逐格": "Code · notebook, block by block",
-  "结果 · 表格 / 数列": "Results · table / sequence",
+  "结果 · Experiment": "Results · Experiment",
   "代码 · 从上往下共享变量": "Code · variables shared top to bottom",
   "在末尾继续写一格": "Add another block at the end",
   "＋ 新建代码格": "+ New code block",
@@ -516,8 +516,8 @@
   "＋ 只加同类": "＋ same kind only",
   "题目样例 / 输入 · R 一起跑": "Problem sample / input · R runs along",
   "正式步骤 · R 全部重跑": "Official steps · R reruns all",
-  "表格 / 数列": "Table/Series",
-  "自由实验 · 单独点跑": "Free experiment · run this cell alone",
+  "Experiment": "Experiment",
+  "独立知识点 · 单独点跑": "Standalone experiment · run this block alone",
   "独立站日志 39 条": "Standalone log 39 entries",
   "翻译": "Translate",
   "把当前代码翻译成另一种 BPL 写法": "Translate the current code into the other BPL notation",
@@ -538,5 +538,7 @@
   "保存到浏览器": "Save the current level to the browser",
   "分享到 Gist": "Share the current level to Gist",
   "独立站日志 44 条": "Standalone log 44 entries",
-  "独立站日志 45 条": "Standalone log 45 entries"
+  "独立站日志 45 条": "Standalone log 45 entries",
+  "独立站日志 46 条": "Standalone log 46 entries",
+  "分享": "Share"
 }
