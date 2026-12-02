@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 57 条">独立站日志 <b>57</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 58 条">独立站日志 <b>58</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -121,7 +121,7 @@
   <div class="rule"></div>
 
   <section class="entry">
-    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.133</span></h2>
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.134</span></h2>
     <p>这一轮没有加新玩法，主要是在真实使用里找那些“每天都要别扭一下”的地方：保存、分享、滚动、悬停、打包。下面按用户会碰到的顺序，把这一批改动串起来；每条细节仍在各自的日志里。</p>
     <ul>
       <li><strong>保存不再重复选文件</strong>：第一次选一次 <code>.exp.md</code>，之后同一个 Experiment 再保存直接覆盖；刷新后最多多一次写入权限确认。详见 0.1.128。</li>
@@ -132,8 +132,20 @@
       <li><strong>结果卡不往上窜</strong>：大量注释、逐行结果、展开浮层都不再把视野拉回顶部。详见 0.1.124。</li>
       <li><strong>云端 zip 不再堆积</strong>：每次只留根目录一个最新包，<code>dist/</code> 历史快照清掉；打包失败保留旧包。详见 0.1.131。</li>
       <li><strong>“第 0 步 · 先看看”不再丢</strong>：<code>单组</code> 里的 <code>ᵘ</code> 不再让逐步规划器误判；<code>出是</code> 贴在变量前时，先显示变量值，再算这一步。详见 0.1.133。</li>
+      <li><strong>当前 Experiment 一键导出</strong>：光标放进任意 Experiment 代码格，按 <code>⌥⌘S</code> 直接存成这一格的 <code>.exp.md</code>；和格内“保存”同一个文件，不导出整篇。详见 0.1.134。</li>
     </ul>
-    <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本，以及 <code>数 单组 出是标</code> 的“第 0 步 · 先看看”。</p>
+    <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本，以及 <code>数 单组 出是标</code> 的“第 0 步 · 先看看”和 <code>⌥⌘S</code> 的当前 Experiment 导出。</p>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.134：⌥⌘S 导出当前 Experiment</span></h2>
+    <p>保存快捷键原来分三档：<code>S</code> 存浏览器草稿、<code>⌘S</code> 写入已绑定文件夹、<code>⌘⇧S</code> 导出整篇 AoC.md。Experiment 只能点每格里的“保存”，没有对应的键盘入口。</p>
+    <ul>
+      <li>现在把光标放进任意一个 Experiment 代码格，按 <code>⌥⌘S</code>，就导出这一格的 <code>.exp.md</code>；和格子里“保存”按钮完全同一个文件、同一套内容。</li>
+      <li>只导出当前一格，不把整篇 AoC.md 写出去，也不把多格塞进一个 <code>experiments.md</code>；不会影响现有的单格导入格式。</li>
+      <li>第一次仍然选一次保存路径；之后再按会直接覆盖同一个文件。没有焦点或当前格不是 Experiment 时，只提示，不会误导出别的格。</li>
+      <li>回归：载入 Day 2，光标放进 <code>carlo demo</code>，按 <code>⌥⌘S</code>，得到 <code>carlo-demo.exp.md</code>；快捷键浮层同步显示这一条，页面无脚本错误。</li>
+    </ul>
   </section>
 
   <section class="entry">

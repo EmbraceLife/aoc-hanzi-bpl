@@ -501,6 +501,7 @@
   "先新建或选择一篇我的关卡，再上传动画。": "Create or select a level before uploading animations.",
   "同名多光标": "Same-name multi-cursor",
   "导出当前篇（MD + 总结 + 动画）": "Export this level (MD + summary + animation)",
+  "导出当前 Experiment（.exp.md）": "Export current Experiment (.exp.md)",
   "在这一格上面插入一个新的代码框": "Insert a new code block above this block",
   "在这一格下面插入一个新的代码框": "Insert a new code block below this block",
   "下载当前关卡包： .aoc.md + .summary.md；有动画时再加 .aoc-anim.html。快捷键 ⌘⇧S / Ctrl+Shift+S（编辑器里也能用）": "Download the current level package: .aoc.md + .summary.md, plus .aoc-anim.html when present. Shortcut ⌘⇧S / Ctrl+Shift+S (works in the editor too)",
@@ -549,5 +550,6 @@
   "独立站日志 54 条": "Standalone log 54 entries",
   "独立站日志 55 条": "Standalone log 55 entries",
   "独立站日志 56 条": "Standalone log 56 entries",
-  "独立站日志 57 条": "Standalone log 57 entries"
+  "独立站日志 57 条": "Standalone log 57 entries",
+  "独立站日志 58 条": "Standalone log 58 entries"
 }

@@ -1141,6 +1141,7 @@
             <span class="keysK">S</span><span>保存到浏览器</span>
             <span class="keysK">⌘S</span><span>写入文件夹</span>
             <span class="keysK">⌘⇧S</span><span>导出当前篇（MD + 总结 + 动画）</span>
+            <span class="keysK">⌥⌘S</span><span>导出当前 Experiment（.exp.md）</span>
             <span class="keysK">G</span><span>分享到 Gist</span>
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">A</span><span>边敲边运行</span>
@@ -1568,13 +1569,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.133"></script>
+<script src="kb/hanzi_data.js?v=0.1.134"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.133"></script>
-<script src="kb/step_lang.js?v=0.1.133"></script>
-<script src="kb/step_panel.js?v=0.1.133"></script>
+<script src="kb/bpl_lite.js?v=0.1.134"></script>
+<script src="kb/step_lang.js?v=0.1.134"></script>
+<script src="kb/step_panel.js?v=0.1.134"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2041,6 +2042,11 @@ function shortcutAllowed(e){
   if(kb && !kb.hidden) return false;
   return true;
 }
+function recAtKeyboardFocus(target){
+  const active = document.activeElement && document.activeElement !== document.body ? document.activeElement : target;
+  const row = active && active.closest ? active.closest('#labRows .labrow, #aocDataRows .labrow, #studyRows .labrow') : null;
+  return row ? S.rows.find(r => r.row === row) : null;
+}
 function handleShortcut(e){
   // ⌘S / Ctrl+S 直接触发“写入文件夹”，不用先打开题目面板再找按钮。
   // 即使焦点在代码或输入框里也拦下来，避免浏览器弹出“保存网页”。
@@ -2078,6 +2084,25 @@ function handleShortcut(e){
     clearTimeout(exportBtn._flashT);
     exportBtn._flashT = setTimeout(() => exportBtn.classList.remove('flash'), 650);
     exportBtn.click();
+    return;
+  }
+  /* ⌥⌘S / Alt+Ctrl+S：只导出光标所在的那一格 Experiment，生成单个 .exp.md。
+     不导出整篇 AoC.md，也不把多格合成一个文件；这样和每格自己的“保存”完全一致。 */
+  if((e.metaKey || e.ctrlKey) && e.code === 'KeyS' && e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && !document.hidden){
+    if([...document.querySelectorAll('.modal.on')].length) return;
+    if($('#dataModal') && $('#dataModal').classList.contains('on')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rec = recAtKeyboardFocus(e.target);
+    if(!rec){ toast('先把光标放进一个 Experiment 代码格，再按 ⌥⌘S。', true); return; }
+    if(rec.study || AOC_DATA_TAGS.has(rec.tag)){ toast('这一格不是 Experiment；⌥⌘S 只导出 Experiment。', true); return; }
+    const btn = rec.expSaveBtn;
+    if(btn){
+      btn.classList.add('flash');
+      clearTimeout(btn._flashT);
+      btn._flashT = setTimeout(() => btn.classList.remove('flash'), 650);
+    }
+    saveExperimentFile(rec);
     return;
   }
   if(!shortcutAllowed(e)) return;
