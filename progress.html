@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 62 条">独立站日志 <b>62</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 63 条">独立站日志 <b>63</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,19 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.139：分享库 → 分享页 → 打包，一条命令走完</span></h2>
+    <p>以前更新分享页有三步手工活：点“下载分享库”、把 JSON 拖进 <code>user_levels/</code>、再手动跑一次生成器。现在前两步合成一步，后一步交给 <code>bash start.sh</code>。</p>
+    <ul>
+      <li>在本机（<code>localhost</code>／<code>127.0.0.1</code>）点“下载分享库”，不再落进“下载”文件夹，而是直接 <code>POST</code> 给本地服务，写成 <code>user_levels/aoc-share-library-YYYYMMDD-HHMM.json</code>；写成功后顺手把旧的同名备份删掉，所以目录里永远只留最新一份。</li>
+      <li>不在本机（GitHub Pages、阿里云）时接口不存在，按钮自动退回原来的浏览器下载，行为跟以前一样，不会报错卡住。</li>
+      <li><code>bash start.sh</code> 打包前多了一步同步：取最新那份分享库 JSON、删掉其余备份、用生成器重写 <code>share.html</code>，然后才打云端 zip。所以包里带的分享页永远对应最近的分享库；没有备份时这一步安静跳过，不影响启动。</li>
+      <li>新脚本 <code>deploy/sync_share_page.py</code> 单独也能跑，加 <code>--dry-run</code> 只报不写。</li>
+      <li>生成器多了一张手工归属表 <code>user_levels/share-library-aoc.json</code>：从旧版页面导出的记录既没有 <code>aoc</code> 字段、<code>expUid</code> 又不在任何关卡文件里，只能人工认一次归属；以后重新导出也不会丢。</li>
+      <li>验过：接口写盘后目录只剩一份、五个旧备份被清；<code>bash start.sh</code> 跑完包里的 <code>share.html</code> 是刚生成的四个实验；本机点击与“接口不可用回落下载”两条分支都试了。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.138：阿里云站点不再带端口</span></h2>

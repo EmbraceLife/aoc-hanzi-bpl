@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -45,7 +46,7 @@ AOC_STORAGE_MODE = os.environ.get("AOC_STORAGE_MODE", "local").strip().lower()
 if AOC_STORAGE_MODE not in {"local", "cloud"}:
     raise SystemExit("AOC_STORAGE_MODE 只能是 local 或 cloud，当前是：" + repr(AOC_STORAGE_MODE))
 CLOUD_MODE = AOC_STORAGE_MODE == "cloud"
-SERVER_WRITE_PATHS = {"/study/save", "/aoc/study/new", "/aoc/problem/save", "/aoc/fetch"}
+SERVER_WRITE_PATHS = {"/study/save", "/aoc/study/new", "/aoc/problem/save", "/aoc/fetch", "/aoc/share-library"}
 
 # AoC 题目库放在网页根目录之外；默认 ~/aoc_work，避免 input 被静态服务公开。
 AOC_WORK_DIR = Path(os.path.expanduser(os.environ.get("AOC_WORK_DIR", str(Path(ROOT) / "problem_library"))))
@@ -658,6 +659,49 @@ class NoStoreHandler(SimpleHTTPRequestHandler):
             value = value.split("=", 1)[1].strip()
         return value
 
+
+    def _handle_aoc_share_library(self, body):
+        """把浏览器的分享库落到 user_levels/，并且只留最新一份。
+
+        页面上的「下载分享库」在本机打开时会调这里：直接写进站点目录，
+        同时删掉更早的 aoc-share-library-*.json。云端模式已经在 do_POST 里挡掉。
+        """
+        if not isinstance(body, dict):
+            return self._json({"error": "请求体需要是分享库 JSON 对象。"}, 400)
+        entries = body.get("entries")
+        if not isinstance(entries, list) or not entries:
+            return self._json({"error": "分享库 JSON 里没有 entries 数组，或条目为空。"}, 400)
+        if len(entries) > 500:
+            return self._json({"error": f"分享库条目太多（{len(entries)} 条），不像是备份文件。"}, 400)
+        schema = str(body.get("schema") or "")
+        if schema and schema != "aoc.shareLibrary.v1":
+            return self._json({"error": f"不认识的分享库版本：{schema}"}, 400)
+        folder = Path(ROOT) / "user_levels"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d-%H%M")
+            target = folder / f"aoc-share-library-{stamp}.json"
+            payload = dict(body)
+            payload["schema"] = "aoc.shareLibrary.v1"
+            payload["savedAt"] = datetime.now().astimezone().isoformat(timespec="seconds")
+            tmp = target.with_name(target.name + ".tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            os.replace(tmp, target)
+            removed = []
+            for old in sorted(folder.glob("aoc-share-library-*.json")):
+                if old.name == target.name:
+                    continue
+                old.unlink(missing_ok=True)
+                removed.append(old.name)
+        except Exception as e:
+            return self._json({"error": f"写入分享库失败：{e}"}, 500)
+        return self._json({
+            "ok": True,
+            "file": target.relative_to(Path(ROOT)).as_posix(),
+            "removed": removed,
+            "entries": len(entries),
+        })
+
     def _handle_aoc_fetch(self, body):
         """页面只传 year/day；session 只从服务端环境变量读，不返回、不落盘。"""
         if not self._aoc_only_local():
@@ -1213,7 +1257,7 @@ class NoStoreHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if CLOUD_MODE and parsed.path in SERVER_WRITE_PATHS:
             return self._json({"error": "云端模式只读：服务器不写文件；请用浏览器草稿和导出 MD。"}, 403)
-        if parsed.path not in {"/api/duck/query", "/api/sql/plan", "/study/save", "/aoc/study/new", "/aoc/fetch", "/aoc/problem/save"}:
+        if parsed.path not in {"/api/duck/query", "/api/sql/plan", "/study/save", "/aoc/study/new", "/aoc/fetch", "/aoc/problem/save", "/aoc/share-library"}:
             return self._json({"error": "未知接口"}, 404)
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -1233,6 +1277,8 @@ class NoStoreHandler(SimpleHTTPRequestHandler):
             return self._handle_aoc_problem_save(body)
         if parsed.path == "/aoc/fetch":
             return self._handle_aoc_fetch(body)
+        if parsed.path == "/aoc/share-library":
+            return self._handle_aoc_share_library(body)
         if parsed.path == "/api/sql/plan":
             return self._handle_plan(body)
 
