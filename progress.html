@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 56 条">独立站日志 <b>56</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 57 条">独立站日志 <b>57</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -121,7 +121,7 @@
   <div class="rule"></div>
 
   <section class="entry">
-    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.132</span></h2>
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.133</span></h2>
     <p>这一轮没有加新玩法，主要是在真实使用里找那些“每天都要别扭一下”的地方：保存、分享、滚动、悬停、打包。下面按用户会碰到的顺序，把这一批改动串起来；每条细节仍在各自的日志里。</p>
     <ul>
       <li><strong>保存不再重复选文件</strong>：第一次选一次 <code>.exp.md</code>，之后同一个 Experiment 再保存直接覆盖；刷新后最多多一次写入权限确认。详见 0.1.128。</li>
@@ -131,8 +131,20 @@
       <li><strong>顶部注释条也不误弹</strong>：代码块顶部“注释 N 行”同样要停满 1 秒才展开；扫过保持收起，单击立即开关。详见 0.1.132。</li>
       <li><strong>结果卡不往上窜</strong>：大量注释、逐行结果、展开浮层都不再把视野拉回顶部。详见 0.1.124。</li>
       <li><strong>云端 zip 不再堆积</strong>：每次只留根目录一个最新包，<code>dist/</code> 历史快照清掉；打包失败保留旧包。详见 0.1.131。</li>
+      <li><strong>“第 0 步 · 先看看”不再丢</strong>：<code>单组</code> 里的 <code>ᵘ</code> 不再让逐步规划器误判；<code>出是</code> 贴在变量前时，先显示变量值，再算这一步。详见 0.1.133。</li>
     </ul>
-    <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本。</p>
+    <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本，以及 <code>数 单组 出是标</code> 的“第 0 步 · 先看看”。</p>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.133：“第 0 步 · 先看看”回来了</span></h2>
+    <p>在 <code>数 单组 出是标</code> 这类行里，逐步面板原来只显示“这一句暂时拆不开，先显示整行算出的值”，不再先摆出 <code>标</code> 的内容；但探针代码本身并没有被删。</p>
+    <ul>
+      <li>根因：<code>单</code> 译成 <code>ᵘ</code>，而 <code>kb/bpl_lite.js</code> 把 <code>ᵘ</code> 当成函数装箱上标；<code>ᵘ⌸</code>（也就是 <code>单组</code>）会让规划器报 <code>a script needs something before it</code>，整句退回 fallback，探针自然没有生成。</li>
+      <li>修复：<code>kb/step_lang.js</code> 的 <code>planCode</code> 在规划时，只把紧贴函数/算子的 <code>ᵘ</code> 抹成等长空格；span 不变，真正求值仍走原码，交给引擎处理。</li>
+      <li>效果：<code>数 单组 出是标</code> 先显示 <code>第 0 步 · 先看看 标 · 数据</code>，再显示 <code>≢ ᵘ⌸ 组</code>；<code>标 加总 单组 出是价</code> 也先看 <code>价</code>，再算每组和。</li>
+      <li>回归：Day 2 的 <code>carlo demo</code> 代码块逐行规划，所有 <code>单组</code> 行不再报语法错；探针、逐步分组、结果值都正常显示，页面无脚本错误。</li>
+    </ul>
   </section>
 
   <section class="entry">

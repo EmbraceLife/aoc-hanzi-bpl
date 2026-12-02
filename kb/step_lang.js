@@ -61,6 +61,13 @@ window.AOC_BILINGUAL = (() => {
   }
 
   const ALIAS = { '−': '-', '⍳': 'ι', '⍴': 'ρ', '⍺': 'α', '⍵': 'ω', '⍟': '⊛', '⋄': '◇' };
+  /* 「单」译成 ᵘ，是前置一元标记（ᵘ⌸ = 单组）。lite 规划器把 ᵘ
+     当成函数装箱上标，遇到「ᵘ⌸」会报 a script needs something before it，
+     于是整句退回 fallback，连“第 0 步 · 先看看”也不生成。
+     规划时只把紧贴在函数/算子前的 ᵘ 抹成空格：长度不变，span 不动；
+     真正求值仍用原码，交给引擎处理。 */
+  const UNARY_TARGETS = new Set(Array.from('+-×÷⌊⌈|*⍟π√!∨∧⊼⊽~=≠<≤>≥≡≢⍴,⍪⌽⊖⍉↑↓↕⊂⊆⊃⌷⍳↦⍸∊∪∩⍷⍋⍒#⊤⊥⊣⊢/⌿⍀¨⍨⊗⌸∘⍥↣↢⍣⍤⊘@.'));
+  UNARY_TARGETS.add('\\');
 
   /* BPL_LITE 的解释器只认 ASCII 名字；AoC 的汉字变量（步长、每步距离…）
      先换成等长 ASCII 占位名，span 才不会错位。 */
@@ -89,6 +96,11 @@ window.AOC_BILINGUAL = (() => {
       const ch = chars[i];
       if (q) { out += ch; if (ch === q) q = null; continue; }
       if (ch === '"' || ch === "'") { q = ch; out += ch; continue; }
+      if (ch === 'ᵘ') {
+        let j = i + 1;
+        while (j < chars.length && /\s/.test(chars[j])) j++;
+        if (j < chars.length && UNARY_TARGETS.has(chars[j])) { out += ' '; continue; }
+      }
       /* AoC 汉字版常把“出”当输出用，译成 ⎕←值。输出只是副作用，
          解析前把 ⎕← 抹成等长空格，保留右边的值表达式和 span。
          这里顺手记下打印标记的位置：逐步面板可以据此在真正用到
