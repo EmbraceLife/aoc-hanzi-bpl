@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 46 条">独立站日志 <b>46</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 47 条">独立站日志 <b>47</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,18 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.123：大量注释时，结果不再跳回顶部</span></h2>
+    <p>结果卡里的逐行结果靠“行号”钉在代码行上。注释很多时，滚动后把鼠标从代码框横向移到结果框，偶尔会整排结果突然往上跳，落到最上面的注释区。根因有两处：展开一条结果时，结果卡被 <code>stepOpen</code> 撑成自动高度，外层 <code>resBody</code> 的滚动位置被浏览器夹回 0；逐步面板加载完又用相对结果行的 <code>offsetTop</code> 当滚动目标，数值太小，也会把结果拉回顶部。</p>
+    <ul>
+      <li>逐行对齐时不再给结果卡加 <code>stepOpen</code>，卡片保持和代码框同高，滚动只发生在 <code>resBody</code> 内部。</li>
+      <li>逐步面板加载后改成按屏幕坐标补差：内容已经露在可视区就不动，只有超出上下边界才滚回来。</li>
+      <li>普通结果展开时不再把后面的结果整体下推，行头继续钉在各自代码行上；错误卡仍保留下推，避免错误信息盖住下一行。</li>
+      <li>鼠标落在两条结果之间的缝隙时，按纵向中心选最近的一条，不再默认选第一条；大量注释滚动后不会“跳回最上面”。</li>
+      <li><code>kb/step_panel.js</code> 缓存版本升到 0.1.131，页面脚本缓存升到 0.1.123。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.122：Experiment 可以单独保存、分享和加载</span></h2>

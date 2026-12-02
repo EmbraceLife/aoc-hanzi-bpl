@@ -1564,13 +1564,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.122"></script>
+<script src="kb/hanzi_data.js?v=0.1.123"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.122"></script>
-<script src="kb/step_lang.js?v=0.1.122"></script>
-<script src="kb/step_panel.js?v=0.1.130"></script>
+<script src="kb/bpl_lite.js?v=0.1.123"></script>
+<script src="kb/step_lang.js?v=0.1.123"></script>
+<script src="kb/step_panel.js?v=0.1.131"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -8797,9 +8797,13 @@ function wireHoverResultCard(card){
     if(y < first.top - 8 || y > last.bottom + 8) return;
     let hit = null, best = Infinity;
     heads.forEach(x => {
-      if(y >= x.r.top - 4 && y <= x.r.bottom + 4) hit = x.it;
+      if(!hit && y >= x.r.top - 4 && y <= x.r.bottom + 4) hit = x.it;
+    });
+    // 光标落在两条结果之间的缝隙时，选纵向中心最近的那条；
+    // 不能像旧写法那样在第一轮就把 hit 定成第一条，否则会“跳回最上面”。
+    if(!hit) heads.forEach(x => {
       const dist = Math.abs(y - (x.r.top + x.r.height / 2));
-      if(!hit && dist < best){ best = dist; hit = x.it; }
+      if(dist < best){ best = dist; hit = x.it; }
     });
     if(!hit) return;
     its.forEach(it => {
@@ -8955,6 +8959,9 @@ function layoutResultLines(rec){
   }
   // 结果不是按普通列表往下堆：每一条都钉在它对应的源码行的 y 坐标上。
   wrap.classList.add('lineAligned');
+  // 逐行对齐时把 stepOpen 摘掉：结果卡要保持和代码框同高，
+  // 否则展开一条结果会把卡片撑成 height:auto，滚动位置被夹回顶部。
+  if(rec.resCard) rec.resCard.classList.remove('stepOpen');
   wrap.style.display = 'block';
   wrap.style.gap = '0';
   wrap.style.position = 'relative';
@@ -9008,7 +9015,9 @@ function layoutResultLines(rec){
     maxBottom = Math.max(maxBottom, target + it.offsetHeight);
     // 错误结果默认展开；它不是浮层，而是把后面的结果整体往下推一行。
     // 这里按“错误卡实际高度 - 它本来占的一行高度”累计偏移，避免下面的行叠上来。
-    if(it.classList.contains('bad') || it.open || it.querySelector('details[open]')){
+    // 普通结果展开时不推：它本来就是钉在代码行上的浮层，推下去反而会让
+    // 后面的结果和代码行错位，鼠标横着扫过来时就会“跳行”。
+    if(it.classList.contains('bad')){
       pushDown += Math.max(0, it.offsetHeight - lineH) + 4;
     }
   });

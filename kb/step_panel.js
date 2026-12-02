@@ -699,8 +699,16 @@ window.AOC_STEP = (() => {
       lang: host.dataset.lang || 'zh',
       start: Number(host.dataset.start || 0),
     }).then(() => {
+      // host 在绝对定位的结果行里，offsetTop 是相对那一行的，不是相对 .resBody。
+      // 直接拿它当 scrollTop 会把结果框拉回顶部（注释多时看起来就是“跳回最上面”）。
+      // 这里只按屏幕坐标补差：host 已经露在可视区里就不动；露出去才滚到它。
       const body = host.closest('.resBody');
-      if(body) body.scrollTop = Math.max(0, host.offsetTop - 10);
+      if(body){
+        const br = body.getBoundingClientRect(), hr = host.getBoundingClientRect();
+        if(hr.top < br.top || hr.bottom > br.bottom){
+          body.scrollTop = Math.max(0, body.scrollTop + hr.top - br.top - 8);
+        }
+      }
     }).catch(e => {
       host.dataset.stepLoaded = '0';
       const b = host.querySelector('.stepBody');
@@ -711,9 +719,13 @@ window.AOC_STEP = (() => {
   function refreshCard(host) {
     const card = host && host.closest('.resCard');
     if (!card) return;
+    // 逐行对齐时，结果卡必须保持和代码框同高，靠里面的 .resBody 自己滚。
+    // 一旦加 stepOpen，卡片会变成 height:auto，resBody 被撑到整份内容高度，
+    // scrollTop 会被浏览器夹回 0，接着反向同步把代码也拉回顶部，整排结果就“跳走”了。
+    const lineFixed = !!card.querySelector('.diagWrap.lineAligned');
     const open = [...card.querySelectorAll('.stepFold[open]')].length
       || [...card.querySelectorAll('details.diagItem[open] .stepHost[data-auto="1"]')].length;
-    card.classList.toggle('stepOpen', !!open);
+    card.classList.toggle('stepOpen', !!open && !lineFixed);
   }
   function wire(fold) {
     if (!fold) return;
