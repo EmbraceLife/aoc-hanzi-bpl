@@ -1568,13 +1568,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.131"></script>
+<script src="kb/hanzi_data.js?v=0.1.132"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.131"></script>
-<script src="kb/step_lang.js?v=0.1.131"></script>
-<script src="kb/step_panel.js?v=0.1.131"></script>
+<script src="kb/bpl_lite.js?v=0.1.132"></script>
+<script src="kb/step_lang.js?v=0.1.132"></script>
+<script src="kb/step_panel.js?v=0.1.132"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -9234,18 +9234,34 @@ function wireHoverResultCard(card){
 function wireHoverDetails(d){
   if(!d || d.dataset.hoverWired === '1') return;
   d.dataset.hoverWired = '1';
+  let hoverTimer = null;
+  const clearHoverTimer = () => {
+    if(hoverTimer) clearTimeout(hoverTimer);
+    hoverTimer = null;
+  };
+  // 顶部注释条和行号加号用同一条规则：鼠标停满 1 秒才展开。
+  // 横向扫过、顺手经过时不该把注释面板顶出来；单击仍然立即生效。
   d.addEventListener('pointerenter', () => {
     if(d.open || d.dataset.manualOpen === '1' || d.dataset.suppressHover === '1') return;
-    d.dataset.hoverOpen = '1';
-    d.open = true;
+    clearHoverTimer();
+    hoverTimer = setTimeout(() => {
+      hoverTimer = null;
+      if(!d.isConnected || !d.matches(':hover')) return;
+      if(d.open || d.dataset.manualOpen === '1' || d.dataset.suppressHover === '1') return;
+      d.dataset.hoverOpen = '1';
+      d.open = true;
+    }, 1000);
   });
   d.addEventListener('pointerleave', () => {
+    clearHoverTimer();
     d.dataset.hoverOpen = '0';
     if(d.open && d.dataset.manualOpen !== '1') d.open = false;
     d.dataset.suppressHover = '0';
   });
+  d.addEventListener('pointerdown', clearHoverTimer);
   d.addEventListener('click', e => {
     if(!e.target.closest || !e.target.closest('summary')) return;
+    clearHoverTimer();
     setTimeout(() => {
       d.dataset.manualOpen = d.open ? '1' : '0';
       d.dataset.hoverOpen = '0';
@@ -9514,7 +9530,7 @@ function addRow(opts = {}){
             : '原始符号写法：每格注释讲解这一格的符号；用上方下拉切换并运行。'}</span></div>
         <button type="button" class="commentAdd" data-lang="${l}"${n ? ' hidden' : ''} title="写这一格的注释：点开折叠面板就能改"><span class="addPlus">＋</span><span>注释</span></button>
         <details class="commentFold" data-lang="${l}"${n ? '' : ' hidden'}>
-          <summary title="悬停自动展开；点一下收起或展开"><span class="foldArrow">▸</span><span class="foldLabel">注释 ${n} 行</span><span class="foldPreview">${escapeHtml(preview)}</span></summary>
+          <summary title="悬停 1 秒自动展开；点一下收起或展开"><span class="foldArrow">▸</span><span class="foldLabel">注释 ${n} 行</span><span class="foldPreview">${escapeHtml(preview)}</span></summary>
           <textarea class="comments" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="这一格的注释"></textarea>
         </details>
         <div class="codeEditor" data-lang="${l}">

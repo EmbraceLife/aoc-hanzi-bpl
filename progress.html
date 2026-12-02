@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 55 条">独立站日志 <b>55</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 56 条">独立站日志 <b>56</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -121,17 +121,29 @@
   <div class="rule"></div>
 
   <section class="entry">
-    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.131</span></h2>
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>体验打磨总览：0.1.124–0.1.132</span></h2>
     <p>这一轮没有加新玩法，主要是在真实使用里找那些“每天都要别扭一下”的地方：保存、分享、滚动、悬停、打包。下面按用户会碰到的顺序，把这一批改动串起来；每条细节仍在各自的日志里。</p>
     <ul>
       <li><strong>保存不再重复选文件</strong>：第一次选一次 <code>.exp.md</code>，之后同一个 Experiment 再保存直接覆盖；刷新后最多多一次写入权限确认。详见 0.1.128。</li>
       <li><strong>分享不再越分享越多</strong>：Experiment 有稳定的 <code>uid</code>，再分享是更新同一个 Gist / Gitee 仓库，链接不变，旧版本留在 revision / commit 历史里。详见 0.1.127。</li>
       <li><strong>长代码框不跳回顶部</strong>：按回车、退格、删除都保持当前滚动位置；只有光标真要跑出视口时才轻微下移。详见 0.1.129。</li>
       <li><strong>行注释加号不误弹</strong>：鼠标停满 1 秒才开窗；扫过、离开、换行都会取消计时；单击仍然立即打开。详见 0.1.130。</li>
+      <li><strong>顶部注释条也不误弹</strong>：代码块顶部“注释 N 行”同样要停满 1 秒才展开；扫过保持收起，单击立即开关。详见 0.1.132。</li>
       <li><strong>结果卡不往上窜</strong>：大量注释、逐行结果、展开浮层都不再把视野拉回顶部。详见 0.1.124。</li>
       <li><strong>云端 zip 不再堆积</strong>：每次只留根目录一个最新包，<code>dist/</code> 历史快照清掉；打包失败保留旧包。详见 0.1.131。</li>
     </ul>
     <p>这一批都做了浏览器回归：保存跨刷新、同一 Gist 的 <code>POST</code> / <code>PATCH</code>、长代码框多个行号、注释悬停的 280ms / 700ms / 1.15s、离开与跨行、zip 清理后的数量与包内版本。</p>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.132：顶部注释条也等 1 秒再展开</span></h2>
+    <p>代码块顶部那条“▸ 注释 N 行 ……”和行号旁的加号一样，原来鼠标一进入就展开；只是从代码上方扫过、想看清某一行时，整块注释也会突然顶出来。</p>
+    <ul>
+      <li>现在顶部注释条也要在鼠标停满 <strong>1 秒</strong> 后才展开；1 秒内离开、扫过或移到代码正文，计时都会取消。</li>
+      <li>单击右侧三角仍然立即展开或收起，不需要等 1 秒；点完不会在 1 秒后再被悬停计时弹开一次。</li>
+      <li>展开后鼠标移出注释条会自动收起；鼠标进入注释输入框后仍按原逻辑保持打开，方便继续编辑。</li>
+      <li>回归：停 700ms 不展开；离开后 1.2s 不展开；停 1.15s 展开；移出 350ms 收起；点击立即开、再点立即关。</li>
+    </ul>
   </section>
 
   <section class="entry">
