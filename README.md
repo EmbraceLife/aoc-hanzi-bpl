@@ -31,7 +31,7 @@ Your levels and experiments stay in the browser. Use **Export** to save a level 
 
 ## Keyboard shortcuts
 
-Shortcuts work when you are not typing in a code or text field. On macOS use `⌘`; on Windows and Linux use `Ctrl`.
+Shortcuts work when you are not typing in a code or text field. On macOS use `⌘`; on Windows and Linux use `Ctrl`. The save/export shortcuts and the line-note `⌘↵` also work while the editor or note box is focused.
 
 | Key | Action |
 | --- | --- |
@@ -48,12 +48,17 @@ Shortcuts work when you are not typing in a code or text field. On macOS use `�
 | `F` | Show only the code blocks marked for display |
 | `A` | Turn “run as you type” on or off for all code blocks |
 | `R` | Re-run all code blocks |
+| `⌘↵` / `Ctrl+Enter` | Run the current block; when a line-note panel is open, toggle between rendering and editing the note |
 | `B` | Open the keyboard shortcut panel |
 | `/` | Search levels |
 | `⌘D` / `Ctrl+D` | Add a multi-cursor at the next matching word |
 | `Esc` | Close the current panel or overlay |
 | `Option` / `Alt` | Hold and hover a red BPL symbol to open its 3D animation |
 | `Q` | Open the quick-start guide |
+
+### Line notes
+
+Hover the note marker in the gutter (`＋` when the line has no note) to open a note for that line. An empty note opens directly in edit mode; an existing note opens rendered. Press `⌘↵` (`Ctrl+Enter`) to render it, then press the same shortcut again to go back to editing. Double-clicking the rendered text also returns to edit mode. `⌘V` (`Ctrl+V`) pastes an image into the note.
 
 ## Progress log
 

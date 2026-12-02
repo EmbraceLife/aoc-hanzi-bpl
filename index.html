@@ -178,7 +178,7 @@
     border:1px solid var(--line);border-radius:10px;background:rgba(255,253,248,.99);
     box-shadow:0 12px 30px rgba(55,45,28,.18);font-size:10.5px;line-height:1.55;color:#5c5549;white-space:normal}
   .keysWrap.show .keysTip{display:block}
-  .keysTypes{display:grid;grid-template-columns:60px minmax(0,1fr);gap:2px 7px;align-items:baseline;
+  .keysTypes{display:grid;grid-template-columns:minmax(60px,max-content) minmax(0,1fr);gap:2px 10px;align-items:baseline;
     margin:0 0 7px;padding:0 0 7px;border-bottom:1px solid #e7dece}
   .keysTypesHead{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;margin-bottom:1px;
     color:#8b8272;font-size:9.5px;letter-spacing:.04em}
@@ -1137,6 +1137,7 @@
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">A</span><span>边敲边运行</span>
             <span class="keysK">R</span><span>全部重跑</span>
+            <span class="keysK">⌘↵</span><span>运行当前格；注释框渲染 ↔ 编辑</span>
             <span class="keysK">B</span><span>键盘</span>
             <span class="keysK">/</span><span>搜索</span>
             <span class="keysK">⌘D</span><span>同名多光标</span>
@@ -1562,8 +1563,8 @@
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.118"></script>
-<script src="kb/step_lang.js?v=0.1.118"></script>
+<script src="kb/bpl_lite.js?v=0.1.119"></script>
+<script src="kb/step_lang.js?v=0.1.119"></script>
 <script src="kb/step_panel.js?v=0.1.130"></script>
 <script type="module">
 const $ = s => document.querySelector(s);

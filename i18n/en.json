@@ -516,7 +516,7 @@
   "＋ 只加同类": "＋ same kind only",
   "题目样例 / 输入 · R 一起跑": "Problem sample / input · R runs along",
   "正式步骤 · R 全部重跑": "Official steps · R reruns all",
-  "表格 / 数列": "Table / Series",
+  "表格 / 数列": "Table/Series",
   "自由实验 · 单独点跑": "Free experiment · run this cell alone",
   "独立站日志 39 条": "Standalone log 39 entries",
   "翻译": "Translate",
@@ -532,5 +532,9 @@
   "回到 Markdown 编辑（⌘↵）": "Back to Markdown edit (⌘↵)",
   "按 Markdown 渲染这一行的注释（⌘↵）": "Render this line's note as Markdown (⌘↵)",
   "这一行还没有注释。点“编辑”或按 ⌘↵ 开始写，支持 Markdown、公式和粘贴图片。": "No note on this line yet. Click Edit or press ⌘↵ to start; Markdown, formulas and pasted images are supported.",
-  "独立站日志 41 条": "Standalone log 41 entries"
+  "独立站日志 41 条": "Standalone log 41 entries",
+  "运行当前格；注释框渲染 ↔ 编辑": "Run this block; in a line note, toggle render ↔ edit",
+  "独立站日志 42 条": "Standalone log 42 entries",
+  "保存到浏览器": "Save the current level to the browser",
+  "分享到 Gist": "Share the current level to Gist"
 }

@@ -102,7 +102,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 41 条">独立站日志 <b>41</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 42 条">独立站日志 <b>42</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -119,6 +119,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.119：快捷键面板与 README 补上 ⌘↵</span></h2>
+    <p>把行注释的 <code>⌘↵</code> 写进页面自己的快捷键浮层，也写进公开仓库 README；新用户不用先猜“怎么从编辑切回渲染”。</p>
+    <ul>
+      <li>快捷键浮层新增一行：<code>⌘↵</code> 运行当前格；注释框渲染 ↔ 编辑。</li>
+      <li>README 的快捷键表补上 <code>⌘↵</code> / <code>Ctrl+Enter</code>，并说明它在代码编辑器和行注释框里都能用。</li>
+      <li>README 增加“Line notes”用法：空注释直接编辑、已有注释先渲染、再按 <code>⌘↵</code> 回编辑、双击渲染区也能编辑、⌘V 粘图。</li>
+      <li>顺手补齐快捷键浮层里 S / G 两项英文，并把“表格 / 数列”缩成 Table/Series，避免长标签挤到说明文字。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-02">2026-12-02</time><span>0.1.118：空注释直接写，⌘↵ 一键渲染</span></h2>
