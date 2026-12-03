@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 64 条">独立站日志 <b>64</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 65 条">独立站日志 <b>65</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.141：一上来就是注释的格子，重开时注释不再“消失”</span></h2>
+    <p>有格子的注释写在代码正上方（“学习目标”“一句话”“单目包”那几段）。保存后再打开，代码区直接从第一行代码开始，上面那几段注释看着像被抹掉了。查下来文件里其实没丢：注释被读进了顶上那条“注释 N 行”的折叠条，而折叠条默认是收起的，只露一行摘要，所以它们只是“藏起来了”，不是“没了”。</p>
+    <ul>
+      <li>带注释的格子现在默认展开注释条，注释就摆在代码正上方，跟写的时候看到的一样；不想看随时点一下收起。</li>
+      <li>自动展开不会抢焦点：正在别的格子里打字时载入关卡，光标不会被拽走。</li>
+      <li>顺手加了一道保险：万一某条载入路径只把文字填进了注释面板、没给注释状态打标记，保存时也会把面板文字补回代码上方，不再整段丢。</li>
+      <li>验过：真实关卡载入后注释 30 行、“学习目标”在、代码仍从 <code>形 1 2 3</code> 开始；在面板里加一行再刷新，31 行全在；点开即编辑、<code>⌘↵</code> 渲染、按钮切换这些 0.1.140 的行为没被影响。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.140：顶部注释条点开就能改，⌘↵ 切换渲染</span></h2>

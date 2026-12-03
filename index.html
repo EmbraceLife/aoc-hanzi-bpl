@@ -1601,13 +1601,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.140"></script>
+<script src="kb/hanzi_data.js?v=0.1.141"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.140"></script>
-<script src="kb/step_lang.js?v=0.1.140"></script>
-<script src="kb/step_panel.js?v=0.1.140"></script>
+<script src="kb/bpl_lite.js?v=0.1.141"></script>
+<script src="kb/step_lang.js?v=0.1.141"></script>
+<script src="kb/step_panel.js?v=0.1.141"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -9163,8 +9163,16 @@ function splitCodeComments(text, lang){
   };
 }
 function fullCode(rec, lang){
-  const before = prefixCommentBlock(rec.beforeComments && rec.beforeComments[lang] || '', lang);
-  const after = prefixCommentBlock(rec.afterComments && rec.afterComments[lang] || '', lang);
+  // 兜底：注释面板里明明有字，但 before/after 两个状态位都空着（某些载入路径只设了面板文本），
+  // 这时绝不能当没注释——否则一保存就把代码上方的注释整段丢掉。
+  let beforeRaw = rec.beforeComments && rec.beforeComments[lang] || '';
+  let afterRaw = rec.afterComments && rec.afterComments[lang] || '';
+  if(!beforeRaw.trim() && !afterRaw.trim()){
+    const ta = rec.commentTas && rec.commentTas[lang];
+    if(ta && ta.value.trim()) beforeRaw = ta.value;
+  }
+  const before = prefixCommentBlock(beforeRaw, lang);
+  const after = prefixCommentBlock(afterRaw, lang);
   const body = rec.tas && rec.tas[lang] && rec.tas[lang].value || '';
   return [before, body, after].filter(Boolean).join('\n');
 }
@@ -9874,8 +9882,11 @@ function addRow(opts = {}){
         if(modeBtn) modeBtn.hidden = !wrap.open;
         if(wrap.open){
           fitComments(ct);
-          // 点开就是编辑态；悬停自动展开时不动焦点，也不改当前模式。
-          if(wrap.dataset.hoverOpen !== '1' && !wrap.classList.contains('preview')){
+          // 一开始就带注释的格子：载入时自动展开，但不能抢焦点（会打断正在输入的另一格）。
+          if(wrap.dataset.autoOpen === '1'){
+            wrap.dataset.autoOpen = '0';
+          }else if(wrap.dataset.hoverOpen !== '1' && !wrap.classList.contains('preview')){
+            // 点开就是编辑态；悬停自动展开时不动焦点，也不改当前模式。
             setCommentsMode(rec, l, false);
             ct.focus();
             try{ const len = ct.value.length; ct.setSelectionRange(len, len); }catch(_){}
@@ -9886,6 +9897,12 @@ function addRow(opts = {}){
         }
         paintResultLayout(rec);
       });
+      // 一格带注释（尤其一上来就是注释那种），注释块就住在代码正上方/正下方。
+      // 载入/重开时默认展开，否则它缩成一条「注释 N 行」的窄条，看着就像注释被抹掉了。
+      if(ct && (rec.comments[l] || '').trim()){
+        wrap.dataset.autoOpen = '1';
+        wrap.open = true;
+      }
     }
     if(add) add.addEventListener('click', () => {
       if(wrap){ wrap.hidden = false; wrap.open = true; wrap.dataset.manualOpen = '1'; }
