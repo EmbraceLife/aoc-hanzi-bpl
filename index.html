@@ -557,6 +557,26 @@
   .commentFold[open] summary{color:#d6ccba;border-bottom:1px solid #3b3528}
   .commentFold summary .foldLabel{white-space:nowrap}
   .commentFold summary .foldPreview{color:#a09582;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+  .commentFold summary .foldModeBtn{margin-left:8px;flex:0 0 auto;border:1px solid #6f6047;background:#3a3328;color:#ffd9a8;border-radius:6px;
+    font:11px/1.2 var(--mono);padding:2px 7px;cursor:pointer;white-space:nowrap}
+  .commentFold summary .foldModeBtn:hover{background:#4a4030;color:#fff}
+  .commentFold summary .foldModeBtn[hidden]{display:none}
+  .commentFold .commentsPreview{display:none;padding:9px 12px 13px;color:#d3cabb;outline:none;
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+  .commentFold.preview .commentsPreview{display:block}
+  .commentFold.preview textarea.comments{display:none}
+  .commentsPreview h1,.commentsPreview h2,.commentsPreview h3,.commentsPreview h4{margin:.6em 0 .3em;color:#ffd9a8;line-height:1.35}
+  .commentsPreview h1{font-size:1.3em}.commentsPreview h2{font-size:1.16em}.commentsPreview h3{font-size:1.06em}
+  .commentsPreview p{margin:.5em 0}
+  .commentsPreview ul,.commentsPreview ol{margin:.4em 0 .6em;padding-left:1.4em}
+  .commentsPreview blockquote{margin:.55em 0;padding:.3em .7em;border-left:3px solid #b08a52;color:#d8c8ae;background:#302a22}
+  .commentsPreview img{display:block;max-width:100%;height:auto;margin:.55em 0;border-radius:7px;border:1px solid #5c4e3a}
+  .commentsPreview code{font:13px/1.5 var(--mono);background:#1d1a16;padding:1px 4px;border-radius:4px}
+  .commentsPreview pre{white-space:pre-wrap;overflow:auto;background:#1d1a16;padding:8px 10px;border-radius:6px;border:1px solid #4b3f2f}
+  .commentsPreview table{border-collapse:collapse;margin:.5em 0;font-size:.92em}
+  .commentsPreview th,.commentsPreview td{border:1px solid #5c4e3a;padding:3px 6px;text-align:left}
+  .commentsPreview a{color:#9fd0ff}
+  .commentsPreview .mathFallback{font:13px/1.5 var(--mono);white-space:pre-wrap}
   .commentFold textarea.comments{display:block;width:100%;box-sizing:border-box;border:0;outline:none;resize:none;background:transparent;color:#d3cabb;
     font:16px/1.7 var(--mono);padding:9px 11px 10px;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;min-height:42px}
   .commentAdd{margin:7px 12px 7px;border:1px dashed #4a4234;border-radius:8px;background:transparent;color:#9c927f;
@@ -1581,13 +1601,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.139"></script>
+<script src="kb/hanzi_data.js?v=0.1.140"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.139"></script>
-<script src="kb/step_lang.js?v=0.1.139"></script>
-<script src="kb/step_panel.js?v=0.1.139"></script>
+<script src="kb/bpl_lite.js?v=0.1.140"></script>
+<script src="kb/step_lang.js?v=0.1.140"></script>
+<script src="kb/step_panel.js?v=0.1.140"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -1756,7 +1776,7 @@ function translatePaneHints(){
     while((n = w.nextNode())) translateTextNode(n);
   });
 }
-const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.translate,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.expBtn,.resHead strong,.commentAdd > span:last-child,.foldLabel';
+const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.translate,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.expBtn,.resHead strong,.commentAdd > span:last-child,.foldLabel,.foldModeBtn';
 function translateRowChrome(){
   document.querySelectorAll(I18N_ROW_CHROME).forEach(el => {
     if(I18N_LOCALE === 'zh'){
@@ -9697,7 +9717,8 @@ function addRow(opts = {}){
             : '原始符号写法：每格注释讲解这一格的符号；用上方下拉切换并运行。'}</span></div>
         <button type="button" class="commentAdd" data-lang="${l}"${n ? ' hidden' : ''} title="写这一格的注释：点开折叠面板就能改"><span class="addPlus">＋</span><span>注释</span></button>
         <details class="commentFold" data-lang="${l}"${n ? '' : ' hidden'}>
-          <summary title="悬停 1 秒自动展开；点一下收起或展开"><span class="foldArrow">▸</span><span class="foldLabel">注释 ${n} 行</span><span class="foldPreview">${escapeHtml(preview)}</span></summary>
+          <summary title="悬停 1 秒自动展开；点一下展开并直接编辑，⌘↵ 可切换渲染"><span class="foldArrow">▸</span><span class="foldLabel">注释 ${n} 行</span><span class="foldPreview">${escapeHtml(preview)}</span><button type="button" class="foldModeBtn" hidden title="按 Markdown 渲染这段注释（⌘↵）">渲染</button></summary>
+          <div class="commentsPreview" hidden tabindex="-1"></div>
           <textarea class="comments" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="这一格的注释"></textarea>
         </details>
         <div class="codeEditor" data-lang="${l}">
@@ -9831,9 +9852,38 @@ function addRow(opts = {}){
     if(wrap){
       syncCommentPanel(rec, l);
       wireHoverDetails(wrap);
+      const modeBtn = wrap.querySelector('.foldModeBtn');
+      if(modeBtn) modeBtn.hidden = !wrap.open;
+      if(modeBtn){
+        // 按钮长在 summary 里，点它不能顺手把面板收起或展开。
+        modeBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+        modeBtn.addEventListener('click', e => {
+          e.preventDefault(); e.stopPropagation();
+          if(!wrap.open){ wrap.open = true; wrap.dataset.manualOpen = '1'; }
+          toggleCommentsMode(rec, l);
+        });
+      }
+      if(ct) wrap.addEventListener('keydown', e => {
+        // 预览态焦点在预览块上，⌘↵ / Esc 同样要能切回编辑。
+        if(!wrap.classList.contains('preview')) return;
+        if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); e.stopPropagation(); toggleCommentsMode(rec, l); }
+        else if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); toggleCommentsMode(rec, l); }
+      });
       if(ct) wrap.addEventListener('toggle', () => {
-        if(wrap.open) fitComments(ct);
-        else syncCommentPanel(rec, l);
+        const modeBtn = wrap.querySelector('.foldModeBtn');
+        if(modeBtn) modeBtn.hidden = !wrap.open;
+        if(wrap.open){
+          fitComments(ct);
+          // 点开就是编辑态；悬停自动展开时不动焦点，也不改当前模式。
+          if(wrap.dataset.hoverOpen !== '1' && !wrap.classList.contains('preview')){
+            setCommentsMode(rec, l, false);
+            ct.focus();
+            try{ const len = ct.value.length; ct.setSelectionRange(len, len); }catch(_){}
+          }
+        }else{
+          setCommentsMode(rec, l, false);
+          syncCommentPanel(rec, l);
+        }
         paintResultLayout(rec);
       });
     }
@@ -9849,7 +9899,12 @@ function addRow(opts = {}){
     if(ct){
       ct.addEventListener('focus', () => setActiveLang(rec, l));
       ct.addEventListener('keydown', e => {
-        if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); ct.blur(); }
+        if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); ct.blur(); return; }
+        // 和行注释弹窗一致：⌘↵ 在编辑和 Markdown 渲染之间来回切。
+        if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){
+          e.preventDefault(); e.stopPropagation();
+          toggleCommentsMode(rec, l);
+        }
       });
       ct.addEventListener('input', () => {
         rec.comments[l] = ct.value;
@@ -11132,16 +11187,11 @@ function typesetLineCommentPreview(preview){
     run();
   }
 }
-function renderLineCommentPreview(rec, lang){
-  const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
-  const lcta = rec.lineCommentTas && rec.lineCommentTas[lang];
-  const preview = pop && pop.querySelector('.lineCommentPreview');
-  if(!pop || !lcta || !preview) return;
-  const raw = String(lcta.value || '');
-  const math = extractLineCommentMath(raw);
+function commentMarkdownHtml(raw, emptyText){
+  const math = extractLineCommentMath(String(raw || ''));
   let html = '';
-  if(!raw.trim()){
-    html = '<p style="color:#8e8068">这一行还没有注释。点“编辑”或按 ⌘↵ 开始写，支持 Markdown、公式和粘贴图片。</p>';
+  if(!String(raw || '').trim()){
+    html = '<p style="color:#8e8068">' + escapeLineCommentHtml(emptyText || '还没有注释。') + '</p>';
   }else if(window.marked && typeof window.marked.parse === 'function'){
     try{ html = window.marked.parse(math.src, { gfm:true, breaks:true }); }catch(_){ html = ''; }
   }
@@ -11157,8 +11207,15 @@ function renderLineCommentPreview(rec, lang){
       });
     }catch(_){}
   }
-  html = restoreLineCommentMath(html, math.store);
-  preview.innerHTML = html;
+  return restoreLineCommentMath(html, math.store);
+}
+function renderLineCommentPreview(rec, lang){
+  const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
+  const lcta = rec.lineCommentTas && rec.lineCommentTas[lang];
+  const preview = pop && pop.querySelector('.lineCommentPreview');
+  if(!pop || !lcta || !preview) return;
+  const raw = String(lcta.value || '');
+  preview.innerHTML = commentMarkdownHtml(raw, '这一行还没有注释。点“编辑”或按 ⌘↵ 开始写，支持 Markdown、公式和粘贴图片。');
   preview.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
   typesetLineCommentPreview(preview);
 }
@@ -11450,6 +11507,47 @@ function syncCommentPanel(rec, l){
     if(label) label.textContent = `注释 ${has ? ct.value.split('\n').length : 0} 行`;
     if(preview) preview.textContent = has ? ct.value.split('\n')[0].replace(/\s+/g,' ').slice(0,70) : '';
   }
+}
+/* 顶部注释条：点开就是编辑态；⌘↵ 在 Markdown 渲染和编辑之间切换，和行注释弹窗同一套规则。 */
+function renderCommentsPreview(rec, l){
+  const wrap = rec.commentWraps[l], ct = rec.commentTas[l];
+  const prev = wrap && wrap.querySelector('.commentsPreview');
+  if(!prev || !ct) return;
+  prev.innerHTML = commentMarkdownHtml(ct.value, '这一格还没有注释。按 ⌘↵ 回到编辑。');
+  prev.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+  typesetLineCommentPreview(prev);
+}
+function setCommentsMode(rec, l, previewMode){
+  const wrap = rec.commentWraps[l], ct = rec.commentTas[l];
+  if(!wrap || !ct) return;
+  const prev = wrap.querySelector('.commentsPreview');
+  const btn = wrap.querySelector('.foldModeBtn');
+  if(previewMode){
+    const hadFocus = wrap.contains(document.activeElement);
+    renderCommentsPreview(rec, l);
+    if(prev) prev.hidden = false;
+    wrap.classList.add('preview');
+    if(btn){ btn.textContent = '编辑'; btn.title = '回到编辑（⌘↵）'; }
+    // 预览态要留住焦点，否则再按 ⌘↵ 就落到页面上、切不回来。
+    if(hadFocus && prev) prev.focus({ preventScroll:true });
+  }else{
+    wrap.classList.remove('preview');
+    if(prev){ prev.hidden = true; prev.textContent = ''; }
+    if(btn){ btn.textContent = '渲染'; btn.title = '按 Markdown 渲染这段注释（⌘↵）'; }
+    fitComments(ct);
+  }
+  paintResultLayout(rec);
+}
+function toggleCommentsMode(rec, l){
+  const wrap = rec.commentWraps[l], ct = rec.commentTas[l];
+  if(!wrap || !ct) return false;
+  const toPreview = !wrap.classList.contains('preview');
+  setCommentsMode(rec, l, toPreview);
+  if(!toPreview){
+    ct.focus();
+    try{ const len = ct.value.length; ct.setSelectionRange(len, len); }catch(_){}
+  }
+  return toPreview;
 }
 function updateCodeHint(rec){
   const n = S.vars.size ? Array.from(S.vars.keys()).join(' · ') : tr('变量池是空的');
