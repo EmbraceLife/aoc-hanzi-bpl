@@ -1634,7 +1634,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.150"></script>
+<script src="kb/step_panel.js?v=0.1.151"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2333,8 +2333,8 @@ function bplPayloadFromRun(r, full){
      这种时候不但不能再 eval 一遍去取结构化值，文本本身也要先截短。 */
   const totalChars = texts.reduce((a, t) => a + t.length, 0);
   if(totalChars > RESULT_BIG_CHARS){
-    const head = texts.map(t => t.slice(0, 1200)).join('\n');
-    return { kind:'text', text: head + `\n…（这次打印共 ${fmt(totalChars)} 个字符，只显示开头）` };
+    /* 打印了上百万字符：只画前 5 行和后 5 行，也不再回头 eval 一遍去取结构化值。 */
+    return bplTextPreviewPayload(texts.join('\n'));
   }
   if(texts.length > 1) return { kind:'lines', lines:texts };
   const only = texts.length === 1 ? texts[0].trim() : '';
@@ -2371,43 +2371,64 @@ async function runBPLChunks(code){
        而且中间你能看见进度，而不是一个冻住的“正在算…”。 */
     await new Promise(r => setTimeout(r, 0));
     const full = PREF + c.text;
-    /* 纯赋值行（没有打印）以前要算三遍：run 一遍、没输出再 eval 一遍、再把变量打印一遍。
-       Day 2 的 `前半` 一行就是 100 万项，三遍就是十秒。这里先只算一遍，
-       看清规模——大就只报数量，小才走原来那条“打印原文”的老路。 */
-    const asg0 = bplDefinition(c.text) ? null : bplAssignment(c.text);
-    if(asg0 && !/[⎕□]←|出是/.test(c.text)){
-      const ev0 = bplEvalRaw(full);
-      if(ev0.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev0.err) }); continue; }
-      const val0 = bplEvalRaw(PREF + asg0.name);
-      const big0 = val0.err ? 0 : bplTooBig(val0.v);
-      if(big0){
-        items.push({ start:c.start, end:c.end, code:c.text, payload:bplBigNote(big0, typeof val0.v === 'string' ? '个字符' : '项') });
-        continue;
-      }
-    }
-    const r = bplRunRaw(full);
-    if(r.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(r.err) }); continue; }
-    // 赋值/定义行不打印结果，但必须留下这一行代码和“无输出”，不能整行消失。
-    if(!String(r.text || '').trim()){
-      // run 对“名字里混进保留字”这类语法错误不抛异常，只会悄悄不打印；
-      // 必须再用 eval 验一次，否则会把真正的错误误标成“无输出”。
+    const hasPrint = /[⎕□]←|出是/.test(c.text);
+    const def = bplDefinition(c.text);
+    const asg = def ? null : bplAssignment(c.text);
+    /* 一行只算一遍。没有打印就走 eval：值算出来、顺手留在会话里；
+       有打印就走 run：值算出来、打印文本也一起拿到。绝不为了同一个值再算第二遍。 */
+    if(!hasPrint){
       const ev = bplEvalRaw(full);
-      if(ev.err){
-        items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) });
-        continue;
-      }
-      const def = bplDefinition(c.text);
+      if(ev.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) }); continue; }
       if(def){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } }); continue; }
-      const assign = bplAssignment(c.text);
-      // 没有文本但有值：赋值行也要把等号右边的结果展示出来，不能只写“无输出”。
-      // 变量名本身再取一次，是为了拿到 BPL 原生的一行文本；数组/矩阵会因此显示得更像代码结果。
-      if(ev.v != null){
-        const shown = assign ? String(bplRunRaw(PREF + assign.name).text || '').trim() : '';
-        items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
+      if(ev.v == null){ items.push({ start:c.start, end:c.end, code:c.text, payload:bplNoOutputPayload(c.text) }); continue; }
+      const big = bplTooBig(ev.v);
+      if(big){
+        // 大值：前 5 项 / 后 5 项看个大概，中间不摊开
+        items.push({ start:c.start, end:c.end, code:c.text,
+          payload:bplBigPreview(ev.v) || bplBigNote(big, typeof ev.v === 'string' ? '个字符' : '项') });
         continue;
       }
-      if(assign){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'noout', name:assign.name, label:assign.label } }); continue; }
+      /* 读一次变量名，只为拿 BPL 自己的一行文本（$t/$f 着色、精确小数靠它）——
+         这是把已经算好的值打印出来，不是把右边的表达式再算一遍。 */
+      let shown = '';
+      if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
+      items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
+      continue;
+    }
+    /* 有打印的行：run 一次就够，顺便记下它花了多久。 */
+    const t0 = performance.now();
+    const r = bplRunRaw(full);
+    const ms = performance.now() - t0;
+    if(r.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(r.err) }); continue; }
+    const text = String(r.text || '');
+    if(!text.trim()){
+      // 打印了却没东西出来：算得快就再验一次真伪（很便宜），算得慢就直接记“无输出”
+      if(ms < 150){
+        const ev = bplEvalRaw(full);
+        if(ev.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) }); continue; }
+        if(def){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } }); continue; }
+        if(ev.v != null){
+          let shown = '';
+          if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
+          items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
+          continue;
+        }
+      }else if(def){
+        items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } });
+        continue;
+      }
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplNoOutputPayload(c.text) });
+      continue;
+    }
+    /* 输出大到几十万字符：前 5 行 + 后 5 行，而且不再回头 eval 一遍。 */
+    if(text.length > RESULT_BIG_CHARS){
+      items.push({ start:c.start, end:c.end, code:c.text, payload:bplTextPreviewPayload(text) });
+      continue;
+    }
+    /* 输出小、而且这行本来就不到 150 毫秒：再取一次结构化值很便宜，
+       这样数列才会显示成表格而不是一段文字。算得慢的就不算第二遍了。 */
+    if(ms >= 150){
+      items.push({ start:c.start, end:c.end, code:c.text, payload:bplFastTextPayload(text) });
       continue;
     }
     const p = bplPayloadFromRun(r, full);
@@ -8264,6 +8285,50 @@ function stepSeedItems(rowIndex, code, lang, start){
   }
   return out;
 }
+/* ── 「代码没变就不重算」的复用表 ────────────────────────────────
+   一次运行 = 从第一格到这一格的全部代码。指纹一样、而且这中间会话没被别人动过，
+   说明要算的东西一模一样，直接把这格上次画好的结果贴回来，不再跑引擎。 */
+S.stateSeq = 0;
+S.runCache = new Map();
+function bplProgramFingerprint(rec, code){
+  const idx = S.rows.indexOf(rec);
+  const parts = [];
+  S.rows.slice(0, idx + 1).forEach((r, i) => {
+    const t = String(r.tas && r.tas[r.lang] && r.tas[r.lang].value || (i === idx ? code : r.code) || '').trim();
+    parts.push(t);
+  });
+  const raw = parts.join('\u0001') + '\u0002' + S.vars.size + '·' + String(S.currentDocId || '');
+  let h = 2166136261;
+  for(let i = 0; i < raw.length; i++){ h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + ':' + raw.length;
+}
+function bplRunCacheGet(fp){
+  const e = S.runCache.get(fp);
+  if(!e) return null;
+  if(e.seq !== S.stateSeq) return null;
+  return e;
+}
+function bplRunCachePut(fp, rec, lang, payload){
+  if(!payload || !payload.kind || payload.error) return;
+  if(S.runCache.size > 40) S.runCache.clear();
+  S.runCache.set(fp, { seq:S.stateSeq, lang, payload,
+    headCls:rec.resHead.className,
+    headText:rec.resHead.querySelector('strong').textContent,
+    count:rec.resCount.textContent });
+}
+/* 缓存里存的是“画出来需要的原料”（payload），不是画好的 HTML：
+   命中时照样走 renderPayload，所以表格、逐步执行入口、坐标轴都和刚跑完一模一样。 */
+function paintCachedResult(rec, entry, lang){
+  const meta = rec.stepMetaBase || { row:S.rows.indexOf(rec), code:rec.code || '', lang, start:0 };
+  rec.resHead.className = entry.headCls;
+  rec.resHead.querySelector('strong').textContent = entry.headText;
+  rec.resBody.innerHTML = renderPayload(entry.payload, {...meta, lang});
+  rec.resCount.textContent = entry.count;
+  attachChart(rec, entry.payload);
+  wireResultScrollbars(rec.resBody);
+  paintResultLayout(rec);
+  if(I18N_LOCALE === 'en') translateRowChrome();
+}
 function seedAocData(){
   if(!S.bplReady || !S.bpl) return;
   if(dataSeedSession === S.bpl) return;
@@ -8276,7 +8341,7 @@ function seedAocData(){
   }
   // 只有真的找到数据格才记“这个会话已经灌过”，
   // 否则启动早期还没有数据格时会把标记写脏，后面 Study 第一格就跳过灌数据。
-  if(seeded) dataSeedSession = S.bpl;
+  if(seeded){ dataSeedSession = S.bpl; S.stateSeq++; S.runCache.clear(); }
 }
 /* 只在后台把代码里的变量重新放进 BPL 会话，不碰已经恢复的结果文字。
    这样刷新后直接改一格再运行，也能用到前面几格定义的变量。 */
@@ -8941,6 +9006,74 @@ function bplTooBig(v){
   if(chars > RESULT_BIG_CHARS) return chars;
   return 0;
 }
+/* 一行太长的打印文本：有换行就给前 5 行和后 5 行，没换行就给头 600 字和尾 600 字。
+   只保留能看见的那一点，剩下的照样在 BPL 会话里，随时能再取。 */
+function bplTextPreviewPayload(text){
+  const s = String(text || '');
+  const lines = s.split('\n');
+  const clip = t => t.length > 600 ? t.slice(0, 600) + '…' : t;
+  if(lines.length > RESULT_PREVIEW_HEAD + RESULT_PREVIEW_TAIL){
+    const hidden = lines.length - RESULT_PREVIEW_HEAD - RESULT_PREVIEW_TAIL;
+    const note = `…（中间省略 ${fmt(hidden)} 行；这次一共 ${fmt(s.length)} 个字符）`;
+    return { kind:'lines', lines:[...lines.slice(0, RESULT_PREVIEW_HEAD).map(clip), note, ...lines.slice(-RESULT_PREVIEW_TAIL).map(clip)] };
+  }
+  if(s.length <= 1200) return { kind:'text', text:s };
+  const note = `\n…（中间省略 ${fmt(s.length - 1200)} 个字符；这次一共 ${fmt(s.length)} 个字符）\n`;
+  return { kind:'text', text:s.slice(0, 600) + note + s.slice(-600) };
+}
+/* 一项本身可能就是几十万字（Day 2 的每个区间是一条长串）。先把它剪成一小段，
+   免得“前 5 项”加起来的字符量又把页面撑爆。 */
+const PREVIEW_CELL_CHARS = 120;
+/* 一行算得慢（超过 150 毫秒）就不回头再算第二遍；这时候结果只能靠打印文本，
+   这里把“一看就是数字/精确值”的文本还原成对应的展示形态，和重算一遍的观感一致。 */
+function bplFastTextPayload(text){
+  const t = String(text || '').trim();
+  if(t && !t.includes('\n')){
+    if(t === '$t' || t === '$f' || /[ₓᵣⱼₑ]/.test(t)) return { kind:'exact', text:t };
+    if(/^-?\d+$/.test(t) && Number.isSafeInteger(Number(t))) return { kind:'scalar', value:Number(t) };
+  }
+  return bplTextPreviewPayload(text);
+}
+function bplClipCell(x){
+  if(typeof x === 'string' && x.length > PREVIEW_CELL_CHARS){
+    return x.slice(0, PREVIEW_CELL_CHARS) + `…（这一项共 ${fmt(x.length)} 个字符）`;
+  }
+  if(x && typeof x === 'object'){
+    const n = bplItemCount(x);
+    if(n > PREVIEW_CELL_CHARS) return `[共 ${fmt(n)} 项]`;
+  }
+  return x;
+}
+/* 大值不再“只报数量”：给前 5 项 / 后 5 项（矩阵是前 5 行 / 后 5 行）。
+   只读这么几个格子，不把上百万项摊成 JS 数组，也不再往下建 DOM。 */
+function bplBigPreview(v){
+  const n = bplItemCount(v);
+  if(typeof v === 'string' && v.length > RESULT_BIG_CHARS) return bplTextPreviewPayload(v);
+  if(!v || typeof v !== 'object') return null;
+  const shape = Array.isArray(v.shape) ? Array.from(v.shape).map(Number) : null;
+  let raw = null;
+  if(Array.isArray(v)) raw = v;
+  else if(ArrayBuffer.isView(v)) raw = v;
+  const flat = shape ? (bplDataArray(v) || raw) : raw;
+  if(shape && shape.length === 2 && flat){
+    const rows = shape[0], colsN = shape[1];
+    const rowOf = i => Array.from({length:colsN}, (_, j) => bplClipCell(bplCell(flat[i*colsN + j])));
+    const hn = Math.min(RESULT_PREVIEW_HEAD, rows), tn = Math.min(RESULT_PREVIEW_TAIL, Math.max(0, rows - hn));
+    const out = [];
+    for(let i = 0; i < hn; i++) out.push(rowOf(i));
+    for(let i = rows - tn; i < rows; i++) out.push(rowOf(i));
+    const cols = Array.from({length:colsN}, (_, j) => ({ name:'c' + (j+1), type:bplTypeInfo(out.map(r => r[j])).text }));
+    return { kind:'table', preset:true, rows:out, row_count:rows, columns:cols };
+  }
+  if(flat && n > 1){
+    const hn = Math.min(RESULT_PREVIEW_HEAD, n), tn = Math.min(RESULT_PREVIEW_TAIL, Math.max(0, n - hn));
+    const items = [];
+    for(let i = 0; i < hn; i++) items.push(bplClipCell(bplCell(flat[i])));
+    for(let i = n - tn; i < n; i++) items.push(bplClipCell(bplCell(flat[i])));
+    return { kind:'series', preset:true, items, row_count:n };
+  }
+  return null;
+}
 function bplBigNote(n, unit){
   return { kind:'text', text:`${fmt(n)} ${unit || '项'}（太大，结果卡先只给数量；想看清结构就展开右边的逐步执行）` };
 }
@@ -9045,7 +9178,7 @@ function bplValuePayload(v, bplText){
   if(v === undefined || v === null) return { kind:'text', text:'已执行，没有返回值（变量已写入会话）' };
   /* 大值只报数量：再往下走会把它整份摊成数组、逐格建 DOM，几百万项时页面就假死了。 */
   const big = bplTooBig(v);
-  if(big) return bplBigNote(big, typeof v === 'string' || (v && typeof v.data === 'string') ? '个字符' : '项');
+  if(big) return bplBigPreview(v) || bplBigNote(big, typeof v === 'string' || (v && typeof v.data === 'string') ? '个字符' : '项');
   if(typeof v === 'number' || typeof v === 'bigint') return { kind:'scalar', value:Number(v) };
   if(typeof v === 'boolean') return { kind:'exact', text:v ? '$t' : '$f' };
   if(typeof v === 'string') return { kind:'text', text:v, quote:true };
@@ -9204,7 +9337,12 @@ function renderPayloadCore(p, meta){
       }
       return x;
     });
-    const pv = resultPreview(rawItems.length);
+    /* preset：payload 里已经只装了“前 5 + 后 5”这几项（大值不摊开），
+       这里按真实总项数补上省略行，别把预览当成全部。 */
+    const pv = p.preset
+      ? { head:Math.min(RESULT_PREVIEW_HEAD, rawItems.length), tail:Math.max(0, rawItems.length - Math.min(RESULT_PREVIEW_HEAD, rawItems.length)),
+          hidden:Math.max(0, p.row_count - rawItems.length), truncated:p.row_count > rawItems.length }
+      : resultPreview(rawItems.length);
     const truncated = pv.truncated;
     const entries = truncated
       ? [
@@ -9218,7 +9356,7 @@ function renderPayloadCore(p, meta){
     const nested = rawItems.some(x => Array.isArray(x));
     const ti = bplTypeInfo(rawItems);
     let head = `<div class="statLine">${box}${nested ? '嵌套数组' : '数列'} · ${fmt(p.row_count)} 项${ti.text ? ' · ' + ti.text : ''}${truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
-    if(numeric && rawItems.length > 1) head += ` · min ${fmt(lo)} · max ${fmt(hi)}`;
+    if(numeric && rawItems.length > 1 && !p.preset) head += ` · min ${fmt(lo)} · max ${fmt(hi)}`;
     head += '</div>';
     let body;
     const rawText = String(p.bplText || '').trim();
@@ -9248,7 +9386,10 @@ function renderPayloadCore(p, meta){
   }
   if(p.kind === 'table'){
     const cols = p.columns || [], allRows = p.rows || [];
-    const pv = resultPreview(allRows.length);
+    const pv = p.preset
+      ? { head:Math.min(RESULT_PREVIEW_HEAD, allRows.length), tail:Math.max(0, allRows.length - Math.min(RESULT_PREVIEW_HEAD, allRows.length)),
+          hidden:Math.max(0, p.row_count - allRows.length), truncated:p.row_count > allRows.length }
+      : resultPreview(allRows.length);
     const truncated = pv.truncated;
     const entries = truncated
       ? [
@@ -12086,6 +12227,15 @@ async function runCard(rec, quiet){
   if(!code){ setResult(rec, { kind:'text', text:'空格：先写一行代码。' }, '', runLang); return; }
   if(rec.running && quiet){ rec.autoPending = true; return; }
   if(!(!rec.study && AOC_DATA_TAGS.has(rec.tag))) seedAocData();
+  /* 同一段程序、中间没人动过会话：上次的结果还在，直接贴回来，不再跑引擎。
+     （纯展示复用；真要重算，改一个字、换一格跑、或点复位，指纹就变了。） */
+  const runFp = bplProgramFingerprint(rec, code);
+  const cachedRun = bplRunCacheGet(runFp);
+  if(cachedRun && cachedRun.lang === runLang){
+    paintCachedResult(rec, cachedRun, runLang);
+    storeResult(rec, runLang);
+    return;
+  }
   rec.running = true;
   btn.disabled = true;
   if(rec.langSel) rec.langSel.disabled = true;
@@ -12102,12 +12252,21 @@ async function runCard(rec, quiet){
         payload = await runBPLChunks(code);
       }else{
         const full = PREF + code;
+        const t0 = performance.now();
         const r = bplRunRaw(full);
+        const ms = performance.now() - t0;
         if(r.err) throw new Error(bplErrText(r.err));
-        if(!String(r.text || '').trim()){
+        const rawText = String(r.text || '');
+        if(!rawText.trim()){
+          /* 没有打印输出：这里只要“赋值 / 定义 / 无输出”这个标签，
+             以前也不会为它再算一遍——不动的就是不动。 */
           const out = bplNoOutputPayload(code);
           payload = { kind:'diag', items:[{ start:chunks[0].start, end:chunks[0].end, code, payload:out }],
             okCount:0, errCount:0, definitionCount:out.kind === 'definition' ? 1 : 0, noOutputCount:out.kind === 'noout' ? 1 : 0 };
+        }else if(rawText.length > RESULT_BIG_CHARS){
+          payload = bplTextPreviewPayload(rawText);
+        }else if(ms >= 150){
+          payload = bplFastTextPayload(rawText);
         }else{
           payload = bplPayloadFromRun(r, full);
         }
@@ -12115,12 +12274,14 @@ async function runCard(rec, quiet){
       if(payload.error) throw new Error(payload.error);
       if(payload.kind === 'lines'){
         setResult(rec, payload, '', runLang);
+        S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
         return;
       }
       // 精确数（3ₓ、1ᵣ3、2ⱼ3…）一旦通过 eval 转成 JS 数字就会丢精度，
       // 所以单表达式也优先保留 BPL 自己的一行原文。数组/表格仍走下面的表格渲染。
       if(payload.kind === 'exact'){
         setResult(rec, payload, '精确值', runLang);
+        S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
         return;
       }
     const diag = payload.kind === 'diag';
@@ -12141,6 +12302,7 @@ async function runCard(rec, quiet){
     wireResultScrollbars(rec.resBody);
     storeResult(rec, runLang);
     paintResultLayout(rec);
+    S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
   }catch(e){
     rec.resHead.className = 'resHead bad';
     rec.resHead.querySelector('strong').textContent = '出错';
@@ -12179,6 +12341,7 @@ function setResult(rec, payload, count, lang = rec.lang){
 async function resetAll(){
   if(!confirm('清空所有变量、结果和 BPL 会话？代码框保留。')) return;
   if(S.bplReady && S.bplMod){ S.bpl = new S.bplMod.Session(); }
+  S.stateSeq++; S.runCache.clear();
   S.vars.clear();
   renderChips();
   S.rows.forEach(rec => {
