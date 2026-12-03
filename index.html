@@ -1601,13 +1601,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.141"></script>
+<script src="kb/hanzi_data.js?v=0.1.142"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.141"></script>
-<script src="kb/step_lang.js?v=0.1.141"></script>
-<script src="kb/step_panel.js?v=0.1.141"></script>
+<script src="kb/bpl_lite.js?v=0.1.142"></script>
+<script src="kb/step_lang.js?v=0.1.142"></script>
+<script src="kb/step_panel.js?v=0.1.142"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2580,6 +2580,7 @@ function docRowCore(row){
     tag:row.tag || '',
     lang:row.lang || 'zh',
     code:{ bpl:String(row.code && row.code.bpl || ''), zh:String(row.code && row.code.zh || '') },
+    topComments:{ bpl:String(row.topComments && row.topComments.bpl || ''), zh:String(row.topComments && row.topComments.zh || '') },
     lineComments:normalizeLineComments(row.lineComments),
     en:String(row.en || ''),
   };
@@ -2622,8 +2623,10 @@ function docStepBlock(rec){
     + `<!-- LANG: ${rec.lang || 'zh'} -->\n`
     + (rec.display ? '<!-- DISPLAY -->\n' : '')
     + '### 符号 BPL\n```bpl\n' + code + '\n```\n\n'
+    + topCommentMeta(rec, 'bpl')
     + lineCommentMeta(rec, 'bpl')
     + '### 汉字 BPL\n```bpl\n' + zhCode + '\n```\n\n'
+    + topCommentMeta(rec, 'zh')
     + lineCommentMeta(rec, 'zh')
     + (en ? '### English\n' + en + '\n\n' : '')
     + '<!-- /STEP -->';
@@ -2781,6 +2784,7 @@ function parseExperimentDoc(text){
     tag:String(meta.tag || st.tag || title).trim(),
     lang,
     code:{ bpl:st.code || '', zh:st.zhCode || '' },
+    topComments:st.topComments || null,
     lineComments:st.lineComments || null,
     en:'',
   };
@@ -2863,6 +2867,7 @@ function parseUserDoc(text){
     lang:st.lang || 'zh',
     code:{ bpl:st.code || '', zh:st.zhCode || st.zh || '' },
     lineComments:st.lineComments || null,
+    topComments:st.topComments || null,
     en:st.en || '',
   }));
   const labText = docSection(md, 'LAB');
@@ -4321,14 +4326,11 @@ function applyExperimentToRow(rec, exp, fileName){
     rec.tagEl.__aocI18nZh = rec.tag;
   }
   ['bpl','zh'].forEach(l => {
-    const parts = splitCodeComments(String(exp.row.code[l] || ''), l);
-    rec.comments[l] = parts.comments;
-    rec.beforeComments[l] = parts.before;
-    rec.afterComments[l] = parts.after;
-    rec.tas[l].value = parts.body;
-    rec.tas[l]._lineSyncValue = parts.body;
+    rec.comments[l] = String(exp.row.topComments && exp.row.topComments[l] || '');
+    rec.tas[l].value = String(exp.row.code[l] || '');
+    rec.tas[l]._lineSyncValue = rec.tas[l].value;
     const ct = rec.commentTas[l];
-    if(ct) ct.value = parts.comments;
+    if(ct) ct.value = rec.comments[l];
     rec.codes[l] = fullCode(rec, l);
     rec.results[l] = null;
     fitCode(rec.tas[l]);
@@ -4735,6 +4737,7 @@ async function openUserDoc(doc, opts = {}){
       expUid:item.expUid || '',
       bpl:(item.code && item.code.bpl) || '',
       zh:(item.code && item.code.zh) || '',
+      topComments:item.topComments || null,
       lineComments:item.lineComments || null,
       en:item.en || '',
       study:!!item.study,
@@ -7211,6 +7214,15 @@ function parseLineComments(body){
   }
   return out;
 }
+function parseTopComments(body){
+  const out = { bpl:'', zh:'' };
+  const re = /<!--\s*TOP_COMMENTS:(bpl|zh)\s*\n([\s\S]*?)\n-->/g;
+  let m;
+  while((m = re.exec(body))){
+    out[m[1]] = String(m[2] || '').replace(/--\\u003e/g, '-->');
+  }
+  return out;
+}
 function parseStudyMD(md){
   const steps = [];
   const sections = [];
@@ -7243,6 +7255,7 @@ function parseStudyMD(md){
       code: bplM[1].trim(),
       zhCode: (zhM && zhM[1] || '').trim(),
       lineComments: parseLineComments(body),
+      topComments: parseTopComments(body),
       zh: (zhOldM && zhOldM[1] || '').trim(),
       en: (enM && enM[1] || '').trim(),
     });
@@ -7950,6 +7963,7 @@ function workspaceRowSnapshot(rec){
     lang:rec.lang || 'zh',
     expUid:rec.expUid || '',
     code,
+    topComments:{ bpl:String(rec.comments && rec.comments.bpl || ''), zh:String(rec.comments && rec.comments.zh || '') },
     lineComments:lineCommentSnapshot(rec),
     en:rec.en || '',
     outputs:resultSnapshot(rec),
@@ -8024,6 +8038,7 @@ function restoreWorkspaceRows(rows){
       expUid:item.expUid || '',
       bpl:(item.code && item.code.bpl) || '',
       zh:(item.code && item.code.zh) || '',
+      topComments:item.topComments || null,
       lineComments:item.lineComments || null,
       en:item.en || '',
       study:!!item.study,
@@ -8347,6 +8362,7 @@ async function loadStudy(item, opts = {}){
       bpl: st.code,
       zh: st.zhCode || (st.zh ? withStudyComment(st.code, st.zh) : ''),
       lineComments: st.lineComments || null,
+      topComments: st.topComments || null,
       tag: st.tag,
       en: st.en,
       study: true,
@@ -8441,6 +8457,22 @@ function lineCommentMeta(rec, lang){
   const json = JSON.stringify(out).replace(/-->/g, '--\\u003e');
   return `<!-- LINE_COMMENTS:${lang}\n${json}\n-->\n\n`;
 }
+/* 顶部那条“▸ 注释 N 行”的文字，单独一块存，和代码、行注释互不串门。
+   界面上叫 rec.comments；从文件读出来、还没变成格子时叫 row.topComments。 */
+function topCommentText(rec, lang){
+  if(!rec) return '';
+  const rowBag = rec.topComments && typeof rec.topComments[lang] === 'string' ? rec.topComments[lang] : null;
+  const liveBag = rec.comments && typeof rec.comments[lang] === 'string' ? rec.comments[lang] : null;
+  if(rowBag != null && rowBag.trim()) return rowBag;
+  if(liveBag != null) return liveBag;
+  return rowBag || '';
+}
+function topCommentMeta(rec, lang){
+  const text = topCommentText(rec, lang)
+    .replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+  if(!text.trim()) return '';
+  return `<!-- TOP_COMMENTS:${lang}\n${text.replace(/-->/g, '--\\u003e')}\n-->\n\n`;
+}
 function buildStudyMd(oldMd, steps, summaryText){
   // AoC 的 Study 早期文件把 title 写在最上面、没有开头的 ---；保存接口要求标准 frontmatter，
   // 所以这里先把「开头到第一条分隔线」统一包进 --- ... ---，再写回。
@@ -8480,8 +8512,10 @@ function buildStudyMd(oldMd, steps, summaryText){
       + (tag ? `<!-- TAG: ${tag} -->\n` : '')
       + (rec.display ? '<!-- DISPLAY -->\n' : '')
       + '### 符号 BPL\n```bpl\n' + code + '\n```\n\n'
+      + topCommentMeta(rec, 'bpl')
       + lineCommentMeta(rec, 'bpl')
       + '### 汉字 BPL\n```bpl\n' + zhCode + '\n```\n\n'
+      + topCommentMeta(rec, 'zh')
       + lineCommentMeta(rec, 'zh')
       + (en ? '### English\n' + en + '\n\n' : '')
       + '<!-- /STEP -->';
@@ -9163,18 +9197,10 @@ function splitCodeComments(text, lang){
   };
 }
 function fullCode(rec, lang){
-  // 兜底：注释面板里明明有字，但 before/after 两个状态位都空着（某些载入路径只设了面板文本），
-  // 这时绝不能当没注释——否则一保存就把代码上方的注释整段丢掉。
-  let beforeRaw = rec.beforeComments && rec.beforeComments[lang] || '';
-  let afterRaw = rec.afterComments && rec.afterComments[lang] || '';
-  if(!beforeRaw.trim() && !afterRaw.trim()){
-    const ta = rec.commentTas && rec.commentTas[lang];
-    if(ta && ta.value.trim()) beforeRaw = ta.value;
-  }
-  const before = prefixCommentBlock(beforeRaw, lang);
-  const after = prefixCommentBlock(afterRaw, lang);
-  const body = rec.tas && rec.tas[lang] && rec.tas[lang].value || '';
-  return [before, body, after].filter(Boolean).join('\n');
+  // 代码区里写什么就是什么：包括写在代码正上方/正下方的 注 行。
+  // 顶部注释条、左侧行注释各自独立保存，绝不搬进代码里，也不从代码里搬走。
+  if(rec.tas && rec.tas[lang]) return rec.tas[lang].value || '';
+  return String(rec.codes && rec.codes[lang] || '');
 }
 function langLabel(lang){ return (LANG_META[lang] || LANG_META.bpl).label; }
 /* ── 结果框内部滚动：给展开的每一行画一条常驻细滚动条 ───────────── */
@@ -9712,10 +9738,15 @@ function addRow(opts = {}){
   const container = opts.container || (study ? $('#studyRows') : $('#labRows'));
   const row = document.createElement('div');
   row.className = 'labrow';
+  const topComments = {
+    bpl: String(opts.topComments && opts.topComments.bpl || '') || String(opts.comments && opts.comments.bpl || ''),
+    zh:  String(opts.topComments && opts.topComments.zh  || '') || String(opts.comments && opts.comments.zh  || ''),
+  };
   const pane = l => {
-    const parts = splitCodeComments(codes[l] || '', l);
-    const n = parts.comments ? parts.comments.split('\n').length : 0;
-    const preview = parts.comments ? parts.comments.split('\n')[0].replace(/\s+/g, ' ').slice(0, 70) : '';
+    const parts = { comments: topComments[l] };
+    const n = parts.comments ? parts.comments.split('\n').filter(x => x.trim()).length : 0;
+    const preview = parts.comments ? parts.comments.split('\n').find(x => x.trim()) || '' : '';
+    const previewText = preview.replace(/\s+/g, ' ').slice(0, 70);
     return `
       <div class="codePane${l === lang ? ' active' : ''}" data-lang="${l}">
         <div class="paneHead"><span class="paneName">${LANG_META[l].label}</span><span class="paneHint">${l === 'zh'
@@ -9725,7 +9756,7 @@ function addRow(opts = {}){
             : '原始符号写法：每格注释讲解这一格的符号；用上方下拉切换并运行。'}</span></div>
         <button type="button" class="commentAdd" data-lang="${l}"${n ? ' hidden' : ''} title="写这一格的注释：点开折叠面板就能改"><span class="addPlus">＋</span><span>注释</span></button>
         <details class="commentFold" data-lang="${l}"${n ? '' : ' hidden'}>
-          <summary title="悬停 1 秒自动展开；点一下展开并直接编辑，⌘↵ 可切换渲染"><span class="foldArrow">▸</span><span class="foldLabel">注释 ${n} 行</span><span class="foldPreview">${escapeHtml(preview)}</span><button type="button" class="foldModeBtn" hidden title="按 Markdown 渲染这段注释（⌘↵）">渲染</button></summary>
+          <summary title="悬停 1 秒自动展开；点一下展开并直接编辑，⌘↵ 可切换渲染"><span class="foldArrow">▸</span><span class="foldLabel">注释 ${n} 行</span><span class="foldPreview">${escapeHtml(previewText)}</span><button type="button" class="foldModeBtn" hidden title="按 Markdown 渲染这段注释（⌘↵）">渲染</button></summary>
           <div class="commentsPreview" hidden tabindex="-1"></div>
           <textarea class="comments" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="这一格的注释"></textarea>
         </details>
@@ -9793,8 +9824,6 @@ function addRow(opts = {}){
     autoRun:!!S.autoAll, display:!!opts.display, displayFolded:false,
     autoTimer:null, composing:false, running:false, autoPending:false, lastAutoCode:null,
     comments:{ bpl:'', zh:'' },
-    beforeComments:{ bpl:'', zh:'' },
-    afterComments:{ bpl:'', zh:'' },
     lineComments:normalizeLineComments(opts.lineComments),
     results:{ bpl:null, zh:null },
     langSel: row.querySelector('.langSel'),
@@ -9847,14 +9876,11 @@ function addRow(opts = {}){
     sel.addEventListener('click', e => e.stopPropagation());
   });
   Object.keys(rec.tas).forEach(l => {
-    const parts = splitCodeComments(codes[l] || '', l);
-    rec.comments[l] = parts.comments;
-    rec.beforeComments[l] = parts.before;
-    rec.afterComments[l] = parts.after;
-    rec.tas[l].value = parts.body;
+    rec.comments[l] = topComments[l];
+    rec.tas[l].value = String(codes[l] || '');
     rec.tas[l]._lineSyncValue = rec.tas[l].value;
     const ct = rec.commentTas[l];
-    if(ct) ct.value = parts.comments;
+    if(ct) ct.value = rec.comments[l];
     const wrap = rec.commentWraps[l];
     const add = rec.commentAdds[l];
     if(wrap){
@@ -9882,10 +9908,7 @@ function addRow(opts = {}){
         if(modeBtn) modeBtn.hidden = !wrap.open;
         if(wrap.open){
           fitComments(ct);
-          // 一开始就带注释的格子：载入时自动展开，但不能抢焦点（会打断正在输入的另一格）。
-          if(wrap.dataset.autoOpen === '1'){
-            wrap.dataset.autoOpen = '0';
-          }else if(wrap.dataset.hoverOpen !== '1' && !wrap.classList.contains('preview')){
+          if(wrap.dataset.hoverOpen !== '1' && !wrap.classList.contains('preview')){
             // 点开就是编辑态；悬停自动展开时不动焦点，也不改当前模式。
             setCommentsMode(rec, l, false);
             ct.focus();
@@ -9897,12 +9920,6 @@ function addRow(opts = {}){
         }
         paintResultLayout(rec);
       });
-      // 一格带注释（尤其一上来就是注释那种），注释块就住在代码正上方/正下方。
-      // 载入/重开时默认展开，否则它缩成一条「注释 N 行」的窄条，看着就像注释被抹掉了。
-      if(ct && (rec.comments[l] || '').trim()){
-        wrap.dataset.autoOpen = '1';
-        wrap.open = true;
-      }
     }
     if(add) add.addEventListener('click', () => {
       if(wrap){ wrap.hidden = false; wrap.open = true; wrap.dataset.manualOpen = '1'; }
@@ -9925,8 +9942,6 @@ function addRow(opts = {}){
       });
       ct.addEventListener('input', () => {
         rec.comments[l] = ct.value;
-        rec.beforeComments[l] = ct.value;
-        rec.afterComments[l] = '';
         rec.codes[l] = fullCode(rec, l);
         if(l === rec.lang) rec.code = fullCode(rec, l);
         fitComments(ct);
