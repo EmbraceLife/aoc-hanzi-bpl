@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 65 条">独立站日志 <b>65</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 66 条">独立站日志 <b>66</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,21 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.143：⌘/ 把选中的行变成注释，再来一次就取消</span></h2>
+    <p>汉字 BPL 里注释就是行首一个 <code>注</code>，可一段话一段话手打太累。现在像别的编辑器一样，选中就能一键注释。</p>
+    <ul>
+      <li>选中几行（只选了半行也行，会按整行算），按 <code>⌘/</code>：每行最前面补上 <code>注 </code>，原来的缩进留在原位。</li>
+      <li>再按一次 <code>⌘/</code>：前缀摘掉，缩进照样留着，不会顺手吃掉你的空格。</li>
+      <li>空行跳过，不写孤零零的一个“注”；已经是注释的行不会被叠第二层。</li>
+      <li>符号 BPL 那一面用的是 <code>⍝</code>，规则一样；汉字面用 <code>注</code>。</li>
+      <li><code>⌘Z</code> 一次撤销整段，不用一行一行退。</li>
+      <li>注释就是代码文本本身，保存、导出 <code>aoc.md</code>／<code>exp.md</code>、再导入，都跟着走。</li>
+      <li>快捷键面板里补了一行 <code>⌘/</code>。</li>
+      <li>验过：三行代码从行中间选中 → 三行全加 <code>注</code>，再按一次原样还原；单行加完 <code>⌘Z</code> 一步回原样；带行注释的格子按完之后，左侧那几条行注释一条没少。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.142：三种注释各存各的，保存什么样，打开就是什么样</span></h2>

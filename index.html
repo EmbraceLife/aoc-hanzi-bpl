@@ -1170,6 +1170,7 @@
             <span class="keysK">B</span><span>键盘</span>
             <span class="keysK">/</span><span>搜索</span>
             <span class="keysK">⌘D</span><span>同名多光标</span>
+            <span class="keysK">⌘/</span><span>选中行加注释 ↔ 取消注释</span>
             <span class="keysK">Esc</span><span>关闭</span>
             <span class="keysK">Option</span><span>3D 悬停</span>
             <span class="keysEnRow"><span class="keysK">Q</span><span>快速开始</span></span>
@@ -1601,13 +1602,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.142"></script>
+<script src="kb/hanzi_data.js?v=0.1.143"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.142"></script>
-<script src="kb/step_lang.js?v=0.1.142"></script>
-<script src="kb/step_panel.js?v=0.1.142"></script>
+<script src="kb/bpl_lite.js?v=0.1.143"></script>
+<script src="kb/step_lang.js?v=0.1.143"></script>
+<script src="kb/step_panel.js?v=0.1.143"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -9202,6 +9203,52 @@ function fullCode(rec, lang){
   if(rec.tas && rec.tas[lang]) return rec.tas[lang].value || '';
   return String(rec.codes && rec.codes[lang] || '');
 }
+/* ⌘/ 一键注释：选中的每一行开头补一个 注（符号版补 ⍝），再来一次就取消。
+   空行跳过；已经带注释的行在“取消”时只摘掉前缀，缩进原样留着，不叠第二层。 */
+function commentPrefixRe(lang){
+  return lang === 'zh' ? /^([ \t]*)注(?:[ \t]|$)/ : /^([ \t]*)⍝[ \t]?/;
+}
+function toggleLineComments(ta, lang){
+  if(!ta) return false;
+  const token = lang === 'zh' ? '注' : '⍝';
+  const value = String(ta.value || '');
+  const selA = ta.selectionStart, selB = ta.selectionEnd;
+  const start = Math.max(0, Math.min(selA, selB));
+  const end = Math.max(selA, selB);
+  const blockStart = value.lastIndexOf('\n', start - 1) + 1;
+  let blockEnd = value.indexOf('\n', end);
+  if(blockEnd < 0) blockEnd = value.length;
+  // 选区正好停在下一行行首时，不把那一行算进来
+  if(end > start && end === blockEnd && end > blockStart && value[end - 1] === '\n') blockEnd = end - 1;
+  const block = value.slice(blockStart, blockEnd);
+  const lines = block.split('\n');
+  const re = commentPrefixRe(lang);
+  const live = lines.filter(x => x.trim());
+  if(!live.length) return false;
+  const allCommented = live.every(x => re.test(x));
+  const next = lines.map(line => {
+    if(!line.trim()) return line;
+    if(allCommented){
+      const m = line.match(re);
+      // 摘前缀时把缩进留着：BPL 的空格有意义，不能顺手删掉
+      return m ? (m[1] || '') + line.slice(m[0].length) : line;
+    }
+    if(re.test(line)) return line;              // 已经是注释，别叠第二层
+    return token + (/^[ \t]/.test(line) ? '' : ' ') + line;
+  }).join('\n');
+  if(next === block) return false;
+  // 走 execCommand：一次撤销（⌘Z）就能回到原样
+  ta.focus();
+  ta.setSelectionRange(blockStart, blockEnd);
+  let ok = false;
+  try{ ok = !!(document.execCommand && document.execCommand('insertText', false, next)); }catch(_){ ok = false; }
+  if(!ok){
+    ta.value = value.slice(0, blockStart) + next + value.slice(blockEnd);
+    ta.dispatchEvent(new Event('input', { bubbles:true }));
+  }
+  ta.setSelectionRange(blockStart, blockStart + next.length);
+  return true;
+}
 function langLabel(lang){ return (LANG_META[lang] || LANG_META.bpl).label; }
 /* ── 结果框内部滚动：给展开的每一行画一条常驻细滚动条 ───────────── */
 function scrollResultPastEdge(e, v){
@@ -9994,6 +10041,12 @@ function addRow(opts = {}){
       if(e.key === 'Escape'){
         e.preventDefault(); e.stopPropagation();
         if(activeMulti(ta)) clearMultiCursor(ta); else ta.blur();
+        return;
+      }
+      if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === '/' || e.code === 'Slash')){
+        e.preventDefault(); e.stopPropagation();
+        if(activeMulti(ta)) clearMultiCursor(ta);
+        toggleLineComments(ta, l);
         return;
       }
       if((e.metaKey || e.ctrlKey) && e.key === 'Enter'){ e.preventDefault(); runCard(rec); }
