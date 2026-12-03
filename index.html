@@ -1102,6 +1102,12 @@
   .stepSub{margin-top:2px;padding-left:4px;gap:7px}
   .stepNote{font-size:.82rem;line-height:1.5;color:var(--step-muted)}
   .stepHost .stepNote{margin:6px 0}
+  /* 「精确展开这一步」：默认不现场重算，点了才硬算一次（算完就记住）。 */
+  .stepPreciseRow{list-style:none;margin:4px 0 2px}
+  .stepPrecise{border:1px solid #d8cdb8;background:#fffaf0;color:#7a5a30;border-radius:999px;
+    padding:3px 11px;font:12px/1.5 var(--sans);cursor:pointer}
+  .stepPrecise:hover{background:#fdf0dc;border-color:#c8b79a}
+  .stepPrecise:disabled{opacity:.55;cursor:default}
   @media (max-width:980px){
     .stepRow{grid-template-columns:52px minmax(0,1fr);gap:8px}
     .stepRow canvas{width:52px;height:52px}
@@ -1634,7 +1640,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.151"></script>
+<script src="kb/step_panel.js?v=0.1.152"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2257,7 +2263,9 @@ async function bootBPL(){
       displayMode:(new URLSearchParams(location.search).get('stepDisplay')==='legacy'?'legacy':'engine'),
       getModule:async () => S.bplMod,
       getSeed:stepSeedItems,
-      getNames:() => Array.from(S.vars.keys())
+      getNames:() => Array.from(S.vars.keys()),
+      getTrace:stepTraceOf,
+      getStateSeq:() => S.stateSeq
     });
     pill.className = 'pill ok';
     pill.innerHTML = '<span class="dot"></span>BPL 0.1.98 就绪';
@@ -2363,8 +2371,12 @@ function bplNoOutputPayload(code){
   if(assign) return { kind:'noout', name:assign.name, label:assign.label };
   return { kind:'noout', name:'', label:'语句' };
 }
-async function runBPLChunks(code){
+async function runBPLChunks(code, trace){
   const items = [];
+  /* 顺手把每一行“算完那一刻的值”记下来：存的是引擎给的引用，不复制数据，
+     几乎不花时间。逐步面板展开时直接读这张表，就不用把前面重放一遍。 */
+  const tr = trace || null;
+  const rec = (c, o) => { if(tr) tr.push(Object.assign({ start:c.start, end:c.end, code:c.text }, o)); };
   for(const c of splitCodeChunks(code)){
     if(isCommentOnly(c.text)) continue;
     /* 每行之间让出一次主线程：单行最长也就两三秒，页面不会攒成十几秒的假死，
@@ -2377,15 +2389,19 @@ async function runBPLChunks(code){
     /* 一行只算一遍。没有打印就走 eval：值算出来、顺手留在会话里；
        有打印就走 run：值算出来、打印文本也一起拿到。绝不为了同一个值再算第二遍。 */
     if(!hasPrint){
+      const t0 = performance.now();
       const ev = bplEvalRaw(full);
-      if(ev.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) }); continue; }
-      if(def){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } }); continue; }
-      if(ev.v == null){ items.push({ start:c.start, end:c.end, code:c.text, payload:bplNoOutputPayload(c.text) }); continue; }
+      const ms = performance.now() - t0;
+      const tv = { ms:Math.round(ms), assign:!!asg, assignName:asg ? asg.name : '' };
+      if(ev.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) }); rec(c, Object.assign({ err:bplErrText(ev.err) }, tv)); continue; }
+      if(def){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } }); rec(c, Object.assign({ def:true }, tv)); continue; }
+      if(ev.v == null){ items.push({ start:c.start, end:c.end, code:c.text, payload:bplNoOutputPayload(c.text) }); rec(c, tv); continue; }
       const big = bplTooBig(ev.v);
       if(big){
         // 大值：前 5 项 / 后 5 项看个大概，中间不摊开
         items.push({ start:c.start, end:c.end, code:c.text,
           payload:bplBigPreview(ev.v) || bplBigNote(big, typeof ev.v === 'string' ? '个字符' : '项') });
+        rec(c, Object.assign({ value:ev.v }, tv));
         continue;
       }
       /* 读一次变量名，只为拿 BPL 自己的一行文本（$t/$f 着色、精确小数靠它）——
@@ -2393,13 +2409,15 @@ async function runBPLChunks(code){
       let shown = '';
       if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
+      rec(c, Object.assign({ value:ev.v, text:clipTraceText(shown) }, tv));
       continue;
     }
     /* 有打印的行：run 一次就够，顺便记下它花了多久。 */
     const t0 = performance.now();
     const r = bplRunRaw(full);
     const ms = performance.now() - t0;
-    if(r.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(r.err) }); continue; }
+    const tv2 = { ms:Math.round(ms), assign:!!asg, assignName:asg ? asg.name : '' };
+    if(r.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(r.err) }); rec(c, Object.assign({ err:bplErrText(r.err) }, tv2)); continue; }
     const text = String(r.text || '');
     if(!text.trim()){
       // 打印了却没东西出来：算得快就再验一次真伪（很便宜），算得慢就直接记“无输出”
@@ -2411,29 +2429,35 @@ async function runBPLChunks(code){
           let shown = '';
           if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
           items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
+          rec(c, Object.assign({ value:ev.v, text:clipTraceText(shown) }, tv2));
           continue;
         }
       }else if(def){
         items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } });
+        rec(c, Object.assign({ def:true }, tv2));
         continue;
       }
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplNoOutputPayload(c.text) });
+      rec(c, tv2);
       continue;
     }
     /* 输出大到几十万字符：前 5 行 + 后 5 行，而且不再回头 eval 一遍。 */
     if(text.length > RESULT_BIG_CHARS){
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplTextPreviewPayload(text) });
+      rec(c, Object.assign({ text:clipTraceText(text) }, tv2));
       continue;
     }
     /* 输出小、而且这行本来就不到 150 毫秒：再取一次结构化值很便宜，
        这样数列才会显示成表格而不是一段文字。算得慢的就不算第二遍了。 */
     if(ms >= 150){
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplFastTextPayload(text) });
+      rec(c, Object.assign({ text:clipTraceText(text) }, tv2));
       continue;
     }
     const p = bplPayloadFromRun(r, full);
     if(p.error) items.push({ start:c.start, end:c.end, code:c.text, error:p.error });
     else items.push({ start:c.start, end:c.end, code:c.text, payload:p });
+    rec(c, Object.assign({ text:clipTraceText(text) }, tv2));
   }
   const okCount = items.filter(x => !x.error && !(x.payload && (x.payload.kind === 'definition' || x.payload.kind === 'noout'))).length;
   const errCount = items.filter(x => x.error).length;
@@ -8285,6 +8309,36 @@ function stepSeedItems(rowIndex, code, lang, start){
   }
   return out;
 }
+/* 逐步面板要用“这一行当时的值”。Run 的时候本来就一行一行算过，
+   顺手记下来就够了——只存引用和一小段文本，不复制数组。 */
+const TRACE_TEXT_MAX = 4000;
+function clipTraceText(t){
+  const s = String(t || '');
+  return s.length > TRACE_TEXT_MAX ? s.slice(0, TRACE_TEXT_MAX) : s;
+}
+function stepTraceOf(info){
+  try{
+    const rec = S.rows[info.row];
+    const tr = rec && rec.stepTrace;
+    if(!tr) return null;
+    const full = String((rec.tas && rec.tas[info.lang] && rec.tas[info.lang].value) || '').trim();
+    if(tr.code !== full) return null;          // 代码改过了，旧表作废
+    const chunks = tr.chunks || [];
+    let prefix = 0, hit = null;
+    for(const c of chunks){
+      if(Number(c.start) === Number(info.start)){ hit = c; break; }
+      prefix += Number(c.ms) || 0;
+    }
+    if(!hit) return null;
+    return {
+      ready:true, prefixMs:prefix, ms:Number(hit.ms) || 0,
+      value:hit.value, text:hit.text || '', err:hit.err || null,
+      assign:!!hit.assign, assignName:hit.assignName || '',
+      totalMs:Number(tr.totalMs) || 0,
+    };
+  }catch(e){ return null; }
+}
+
 /* ── 「代码没变就不重算」的复用表 ────────────────────────────────
    一次运行 = 从第一格到这一格的全部代码。指纹一样、而且这中间会话没被别人动过，
    说明要算的东西一模一样，直接把这格上次画好的结果贴回来，不再跑引擎。 */
@@ -12249,7 +12303,10 @@ async function runCard(rec, quiet){
       // 一格里有多个打印行时，逐行跑：每行按自己的类型渲染成表格 / 数列，
       // 不再把四行结果拼成一段原始文本。
       if(chunks.length > 1){
-        payload = await runBPLChunks(code);
+        const trace = [];
+        const tRun = performance.now();
+        payload = await runBPLChunks(code, trace);
+        rec.stepTrace = { code, chunks:trace, totalMs:Math.round(performance.now() - tRun) };
       }else{
         const full = PREF + code;
         const t0 = performance.now();

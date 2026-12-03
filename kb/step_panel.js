@@ -6,7 +6,15 @@ window.AOC_STEP = (() => {
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
-  let cfg = { getModule: null, getSeed: null, prefix: '', version: '' };
+  let cfg = { getModule: null, getSeed: null, prefix: '', version: '', getTrace: null, getStateSeq: null };
+  /* 前面的代码重放一遍要多久，超过这个数就不现场算了：
+     直接用 Run 时记下的那一行（trace），面板秒开。 */
+  const TRACE_PREFIX_MS = 150;
+  /* 另一道闸：这一行本身就贵（>0.8 秒），现场拆每一步只会更贵。 */
+  const TRACE_CHUNK_MS = 800;
+  /* 真要现场算，重放也必须有上限，否则一开就是十几秒的假死。 */
+  const REPLAY_BUDGET_MS = 400;
+  const secs = ms => (Number(ms) || 0) / 1000;
   const configure = c => { cfg = Object.assign(cfg, c || {}); };
 
   const h = (tag, attrs, ...kids) => {
@@ -257,10 +265,39 @@ window.AOC_STEP = (() => {
     const parts = dimIdx(n).map(i => i === '…' ? ' …' : flatText(rest, items.slice(i * stride, (i + 1) * stride)));
     return '[' + parts.join(',') + ']';
   }
+  /* 大值也给个样子：前 5 项 + 后 5 项，每项剪短；不再只说一句“有多少”。
+     只取头尾几个格子，不复制整份数据，所以再大也不慢。 */
+  function shortCell(x) {
+    if (x == null) return '空';
+    if (typeof x === 'number' || typeof x === 'boolean' || typeof x === 'bigint') return numText(x);
+    if (typeof x === 'string') { const a = Array.from(x); return a.length > 24 ? a.slice(0, 24).join('') + '…' : x; }
+    if (ArrayBuffer.isView(x) || Array.isArray(x)) return `[${Number(x.length).toLocaleString()} 项]`;
+    if (x && Array.isArray(x.shape)) return x.shape.map(n => Number(n).toLocaleString()).join('×');
+    return '…';
+  }
+  function headTailText(v) {
+    if (typeof v === 'string') {
+      const a = Array.from(v);
+      if (a.length <= 40) return null;
+      return `头 ${a.slice(0, 30).join('')}… 尾 ${a.slice(-30).join('')}（共 ${a.length.toLocaleString()} 个字符）`;
+    }
+    const arr = Array.isArray(v) ? v
+      : ArrayBuffer.isView(v) ? v
+      : (v && Array.isArray(v.shape) && v.data != null ? v.data : null);
+    if (!arr || !arr.length || arr.length <= 10) return null;
+    const head = [], tail = [];
+    for (let i = 0; i < 5; i++) head.push(shortCell(arr[i]));
+    for (let i = arr.length - 5; i < arr.length; i++) tail.push(shortCell(arr[i]));
+    const total = Array.isArray(v) ? v.length
+      : (v && Array.isArray(v.shape)) ? v.shape.reduce((a, b) => a * b, 1) : arr.length;
+    return `${Number(total).toLocaleString()} 项：${head.join(' ')} … ${tail.join(' ')}（中间省略 ${Number(total - 10).toLocaleString()} 项）`;
+  }
   function resultText(v) {
-    /* 大值只报“有多大”，不复制整份数据。
-       完整内容在右边结果卡里，逐步面板只负责让你看清这一步是什么规模。 */
+    /* 大值也给头尾看：前 5 项 + 后 5 项，中间写省略。
+       完整内容在右边结果卡里，逐步面板只负责让你看清这一步长什么样。 */
     if (tooBig(v)) {
+      const ht = headTailText(v);
+      if (ht) return ht;
       if (typeof v === 'string' || (v && typeof v === 'object' && !Array.isArray(v) && typeof v.data === 'string')) {
         const len = typeof v === 'string' ? v.length : v.data.length;
         return `${len.toLocaleString()} 个字符（太长，只给长度；完整值看右边结果卡）`;
@@ -374,12 +411,37 @@ window.AOC_STEP = (() => {
     return out;
   }
 
-  async function planSteps(symCode, rawCode, seedItems, names, funcs) {
+  /* trace 模式：Run 的时候每一行都算过了，值就在手上。
+     这里不再开新会话、不再重放前缀，直接把那一行的值摆出来。 */
+  function planFromTrace(tr, rawCode, symCode) {
+    const cps = Array.from(symCode);
+    return {
+      groups: [{
+        span: [0, cps.length], text: symCode, rawText: rawCode,
+        exprText: symCode, rawExprText: rawCode,
+        assign: !!tr.assign, assignName: tr.assignName || '',
+        steps: [], probes: [], value: tr.value, display: tr.text || '',
+        err: tr.err || null, onlyFn: false, covered: false, rest: 0,
+        fallback: false, fromTrace: true, ms: tr.ms || 0,
+      }],
+      verified: null, total: 1, truncated: 0,
+      fromTrace: true, prefixMs: tr.prefixMs || 0, chunkMs: tr.ms || 0,
+    };
+  }
+
+  async function planSteps(symCode, rawCode, seedItems, names, funcs, opts) {
     const B = BPL();
     if (!B) return null;
+    const force = !!(opts && opts.force);
+    if (!force && cfg.getTrace) {
+      let tr = null;
+      try { tr = cfg.getTrace({ row: opts && opts.row, start: opts && opts.start, code: rawCode, lang: opts && opts.lang }); } catch (e) { tr = null; }
+      if (tr && tr.ready && (tr.prefixMs > TRACE_PREFIX_MS || (tr.ms || 0) > TRACE_CHUNK_MS)) return planFromTrace(tr, rawCode, symCode);
+    }
     const mod = await cfg.getModule();
     if (!mod) return null;
     const prefix = cfg.prefix || '';
+    const budget = force ? 0 : REPLAY_BUDGET_MS;
     const draft = new mod.Session();
     /* 引擎的显示文本是 0.1.98 的显示层；lite 只算值。
        这里只用 run 的显示副作用，不改值；没有输出就回退旧结果文字。
@@ -400,14 +462,18 @@ window.AOC_STEP = (() => {
       } catch (e) { return ''; }
       return text.length > MAX_CHARS ? '' : text;
     };
-    const replay = sess => {
+    const replay = (sess, capMs) => {
+      const t0 = performance.now();
       for (const s of seedItems || []) {
         const code = String(s.code || '');
         if (!code.trim()) continue;
         try { sess.run(prefix + engineCode(code), () => {}); } catch (e) {}
+        if (capMs && performance.now() - t0 > capMs) return { ok: false, ms: Math.round(performance.now() - t0) };
       }
+      return { ok: true, ms: Math.round(performance.now() - t0) };
     };
-    replay(draft);
+    const rep0 = replay(draft, budget);
+    if (!rep0.ok) return { aborted: true, prefixMs: rep0.ms, total: 1, groups: [] };
     const cps = Array.from(symCode);
     const rawCps = Array.from(String(rawCode || ''));
     /* lite 解析器用 ASCII 占位名，引擎则直接用原始汉字和别名。
@@ -421,7 +487,8 @@ window.AOC_STEP = (() => {
          每行只给“这一行算出的值”。 */
       const lines = splitLines(cps);
       const walk = new mod.Session();
-      replay(walk);
+      const repFallback = replay(walk, budget);
+      if (!repFallback.ok) return { aborted: true, prefixMs: repFallback.ms, total: 1, groups: [] };
       const BUDGET = 900, t0 = performance.now();
       const late = () => performance.now() - t0 > BUDGET;
       const groups = [];
@@ -465,8 +532,11 @@ window.AOC_STEP = (() => {
        17 句就要把 200 万项的数据重算十几遍（实测重放到第 24 句单次就 10 秒）。
        现在只算一遍；再配一道时间预算，超时就停下，把已经算好的部分交出去。 */
     const walk = new mod.Session();
-    replay(walk);
-    const BUDGET_MS = 900, started = performance.now();
+    const repWalk = replay(walk, budget);
+    if (!repWalk.ok) return { aborted: true, prefixMs: repWalk.ms, total: 1, groups: [] };
+    /* 平时 0.9 秒就收手，绝不让点开变成假死；
+       只有用户主动点「精确展开每一步」时，才放到 8 秒真算一次。 */
+    const BUDGET_MS = force ? 8000 : 900, started = performance.now();
     const outOfTime = () => performance.now() - started > BUDGET_MS;
     let truncated = 0;
     for (let k = 0; k < nodes.length; k++) {
@@ -595,7 +665,7 @@ window.AOC_STEP = (() => {
     if (!truncated && groups.every(g => !g.err) && performance.now() - started < 400) {
       try {
         const vs = new mod.Session();
-        replay(vs);
+        replay(vs, budget);
         const last = groups[groups.length - 1];
         const auth = vs.eval(prefix + engineCode(last && last.assign ? last.exprText : symCode));
         verified = (!last.err && last.value !== undefined) ? sameValue(auth, last.value) : null;
@@ -687,19 +757,55 @@ window.AOC_STEP = (() => {
       hz, sym, h('div', { class: 'stepGl' }, fnText ? h('b', {}, fnText) : null, fnText ? ' ' : null, glossText), meta));
   }
 
-  async function render(host, info) {
+  /* 展开过的面板按「哪一格 + 第几行 + 这段代码 + 会话版本」记着：
+     同样的东西再展开一次，直接把算好的结果画出来（连 trace 都不用看）。 */
+  const planCache = new Map();
+  const PLAN_CACHE_MAX = 24;
+  function hashText(s) {
+    let x = 2166136261;
+    for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); }
+    return (x >>> 0).toString(36);
+  }
+  function planKey(info, raw, seed) {
+    const seq = cfg.getStateSeq ? cfg.getStateSeq() : 0;
+    return [info.row, info.start, seq, hashText(raw), hashText((seed || []).map(s2 => String(s2.code || '')).join('\u0001'))].join('|');
+  }
+  function rememberPlan(key, plan) {
+    if (planCache.size >= PLAN_CACHE_MAX) planCache.delete(planCache.keys().next().value);
+    planCache.set(key, plan);
+  }
+
+  function preciseButton(host, info, ms, label) {
+    const cost = secs(ms);
+    const ok = cost < 6;
+    const btn = h('button', { class: 'stepPrecise', type: 'button' },
+      ok ? `${label}（约 ${cost.toFixed(1)} 秒）` : `${label}（约 ${cost.toFixed(0)} 秒，先不展开）`);
+    if (ok) btn.addEventListener('click', () => {
+      btn.disabled = true;
+      btn.textContent = '正在算…';
+      render(host, info, { force: true });
+    });
+    else btn.disabled = true;
+    return btn;
+  }
+
+  async function render(host, info, opts) {
     const body = host.querySelector('.stepBody');
     if (!body) return;
-    body.innerHTML = '<div class="stepNote">正在展开这一步…</div>';
     const raw = String(info.code || '');
     if (!raw.trim()) { body.replaceChildren(note('这一行是空的。')); return; }
     const B = BPL();
     if (!B) { body.replaceChildren(note('逐步展开的解析器没加载上。')); return; }
     glyphSets();
     const symCode = Bi() ? Bi().toBpl(raw) : raw;
-    let plan;
+    const force = !!(opts && opts.force);
+    const seed0 = cfg.getSeed ? cfg.getSeed(info.row, raw, info.lang, info.start) : [];
+    const key = planKey(info, raw, seed0);
+    let plan = (!force && planCache.get(key)) || null;
+    if (plan) { drawPlan(plan, host, info, raw, symCode); return; }
+    body.innerHTML = '<div class="stepNote">正在展开这一步…</div>';
     try {
-      const seed = cfg.getSeed ? cfg.getSeed(info.row, raw, info.lang, info.start) : [];
+      const seed = seed0;
       const names = new Set(cfg.getNames ? cfg.getNames() : []);
       const funcs = new Set();
       for(const it of (seed || [])){
@@ -714,9 +820,21 @@ window.AOC_STEP = (() => {
         if(fm) funcs.add(fm[1]);
       }
       }
-      plan = await planSteps(symCode, raw, seed || [], names, funcs);
+      plan = await planSteps(symCode, raw, seed || [], names, funcs, { row: info.row, start: info.start, lang: info.lang, force });
     } catch (e) { plan = null; console.warn('逐步展开失败', e); }
+    if (plan && plan.aborted) {
+      body.replaceChildren(note(`前面这段代码重放一遍要 ${secs(plan.prefixMs).toFixed(1)} 秒，面板没有现场重算（否则页面会假死）。`));
+      body.append(preciseButton(host, info, plan.prefixMs, '精确展开这一步'));
+      return;
+    }
     if (!plan) { body.replaceChildren(note('该代码的逐步展开暂不可用。结果照常显示。')); return; }
+    if (!plan.fromTrace) rememberPlan(key, plan);
+    drawPlan(plan, host, info, raw, symCode);
+  }
+
+  function drawPlan(plan, host, info, raw, symCode) {
+    const body = host && host.querySelector('.stepBody');
+    if (!body) return;
     const { groups, verified, total, truncated } = plan;
     const cps = Array.from(symCode);
 
@@ -792,7 +910,7 @@ window.AOC_STEP = (() => {
           if (!s.hide) oneStepRow(list, g, gi, s, hzText, symText, 0, growBy.get(s));
         });
         probesBefore(g, g.steps.length).forEach(p => oneProbeRow(list, g, gi, p, hzText, symText, 0));
-        if (!visSteps.length && !g.onlyFn && g.value !== undefined) {
+        if (!visSteps.length && !g.onlyFn && (g.value !== undefined || g.display)) {
           const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
           paints.push({ kind: 'group', gi, cv, meta });
           const row = h('li', { class: 'stepRow' }, cv, h('div', { class: 'stepRight' },
@@ -837,6 +955,17 @@ window.AOC_STEP = (() => {
     else if (groups.length < total) list.append(stepNote('后面的句子没展开：前面那句就没跑通。'));
     if (verified === false) list.append(stepNote('这句程序的逐句结果和整段跑出来的对不上，只当参考。'));
 
+    /* 这一段是从“刚才运行算好的值”里直接拿的：没有重放、没有重算。 */
+    if (plan.fromTrace) {
+      const pm = secs(plan.prefixMs), cm = secs(plan.chunkMs);
+      const why = plan.prefixMs > TRACE_PREFIX_MS
+        ? `前面的代码重放一遍要 ${pm.toFixed(1)} 秒`
+        : `这一行本身就算了好几秒（${cm.toFixed(1)} 秒）`;
+      list.append(stepNote(`${why}，面板没有现场重算——直接用刚才运行算好的值。`));
+      list.append(h('li', { class: 'stepPreciseRow' },
+        preciseButton(host, info, (plan.prefixMs || 0) + (plan.chunkMs || 0), '精确展开每一步')));
+    }
+
     root.append(list);
     body.replaceChildren(root);
     requestAnimationFrame(() => {
@@ -857,6 +986,14 @@ window.AOC_STEP = (() => {
         const { cv, meta } = p;
         if (st && st.fail && p.kind === 'group' && st.err) {
           draw(cv, null); meta.textContent = '这一句跑不通：' + st.err; meta.style.fontSize = ''; return;
+        }
+        if (st && st.value === undefined && st.display) {
+          draw(cv, null);
+          const shownText = previewText(st.display, meta.clientWidth || 474);
+          if (shownText !== st.display) meta.title = st.display;
+          meta.textContent = shownText;
+          fitMeta(meta, shownText);
+          return;
         }
         if (!st || st.fail || st.value === undefined) {
           draw(cv, null);
