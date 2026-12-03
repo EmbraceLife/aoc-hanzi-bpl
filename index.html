@@ -1075,8 +1075,9 @@
   .stepGl{font-size:.8rem;line-height:1.45;color:var(--step-muted)}
   .stepGl b{color:var(--step-ink);font-weight:500;font-family:var(--step-code)}
   .stepRow.probeRow .stepGl b{color:#b06a00}
+  /* 预览优先"看得清"：字不压到 9.5px 以下，放不下就换行；截断在 step_panel.js 里做。 */
   .stepMeta{font-family:var(--step-code);font-size:.64rem;line-height:1.5;color:var(--step-faint);
-    font-variant-numeric:tabular-nums;font-variant-ligatures:none;white-space:pre;overflow-wrap:normal;
+    font-variant-numeric:tabular-nums;font-variant-ligatures:none;white-space:pre-wrap;overflow-wrap:anywhere;
     overflow-x:auto;overflow-y:hidden;margin-top:2px}
   /* 逐步结果如果是“包着”，在原结果下面单独补一行展开；不参与计算。 */
   .stepExpand{margin-top:3px;padding-top:3px;border-top:1px dotted #e6ddcc;color:#756a58;
@@ -1619,7 +1620,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.146"></script>
+<script src="kb/step_panel.js?v=0.1.147"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';

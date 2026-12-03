@@ -473,7 +473,42 @@ window.AOC_STEP = (() => {
   }
 
   /* ── 渲染 ─────────────────────────────────────────────────── */
-  const BASE_FS = 10.24, BASE_CODE_FS = 16;
+  const BASE_FS = 10.24, BASE_CODE_FS = 16, MIN_META_FS = 9.5;
+  /* 预览只给“一眼的量”。规则三条：
+     ① 9.5px 下能一行放下 → 原样显示；
+     ② 放不下 → 前 5 + … + 后 5，标总共几项；
+     ③ 还放不下 → 缩到前 3 + 后 3；再不行按字数留两头。最多占两行。
+     完整值不丢：「展开」行和右边结果卡都还是全长。 */
+  const PREVIEW_KEEP = 5, PREVIEW_KEEP_MIN = 3, PREVIEW_LINES = 8, PREVIEW_ROW_KEEP = 3;
+  const charUnits = s => { let w = 0; for (const ch of s) w += (ch.charCodeAt(0) > 0x2e7f && ch !== '…') ? 2 : 1; return w; };
+  function clipPreviewLine(line, cap) {
+    const toks = line.match(/"[^"]*"|\S+/g) || [];
+    if (toks.length > PREVIEW_KEEP_MIN * 2) {
+      for (const k of [PREVIEW_KEEP, PREVIEW_KEEP_MIN]) {
+        if (toks.length <= k * 2) continue;
+        const cand = toks.slice(0, k).join(' ') + ' … ' + toks.slice(-k).join(' ') + `（共 ${toks.length} 项）`;
+        if (charUnits(cand) <= cap) return cand;
+      }
+    }
+    /* 单项本身就很长（一整个长字符串、一个大块）：按字数从两头留。 */
+    const cps = Array.from(line);
+    const tailLen = Math.max(12, Math.floor(cap / 6));
+    const headLen = Math.max(12, cap - tailLen - 26);
+    if (cps.length <= headLen + tailLen) return line;
+    return cps.slice(0, headLen).join('') + ' … ' + cps.slice(-tailLen).join('') + `（共 ${cps.length} 字）`;
+  }
+  function previewText(txt, avail) {
+    const cap = Math.max(24, Math.floor((avail || 474) / (0.6 * MIN_META_FS)));
+    const lines = String(txt == null ? '' : txt).split('\n');
+    const clipped = lines.length > PREVIEW_LINES;
+    const shown = clipped
+      ? lines.slice(0, PREVIEW_ROW_KEEP).concat(['…'], lines.slice(-PREVIEW_ROW_KEEP))
+      : lines;
+    /* 一行放得下就不动；放不下才截，且最多占两行的宽度。 */
+    const out = shown.map(ln => (ln === '…' ? ln : (charUnits(ln) <= cap ? ln : clipPreviewLine(ln, cap * 2))));
+    if (clipped) out[out.length - 1] += `（共 ${lines.length} 行）`;
+    return out.join('\n');
+  }
   function fitMeta(meta, txt) {
     const lines = txt.split('\n');
     let L = 0;
@@ -484,7 +519,8 @@ window.AOC_STEP = (() => {
     }
     const avail = (meta.clientWidth || 480) - 6;
     if (!L || !avail) { meta.style.fontSize = BASE_FS + 'px'; return; }
-    meta.style.fontSize = Math.max(6.2, Math.min(BASE_FS, avail / (L * 0.6))).toFixed(2) + 'px';
+    /* 不再为了塞进一行把字压到 6px：9.5px 是地板，放不下就换行（CSS 里 pre-wrap）。 */
+    meta.style.fontSize = Math.max(MIN_META_FS, Math.min(BASE_FS, avail / (L * 0.6))).toFixed(2) + 'px';
   }
   function fitCodeRow(el) {
     const L = Number(el.dataset.len) || 0;
@@ -689,7 +725,9 @@ window.AOC_STEP = (() => {
         const lay = layout(st.value);
         draw(cv, lay);
         const txt = (cfg.displayMode !== 'legacy' && st.display) ? st.display : resultText(st.value);
-        const shown = (txt === 'null') ? '（这一句没有文本输出）' : txt;
+        const full = (txt === 'null') ? '（这一句没有文本输出）' : txt;
+        const shown = previewText(full, meta.clientWidth || 474);
+        if (shown !== full) meta.title = full + '\n（这是预览，完整值看「展开」或右边结果卡）';
         meta.textContent = shown;
         appendExpanded(meta, st.value);
         fitMeta(meta, shown);
