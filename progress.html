@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 66 条">独立站日志 <b>66</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 67 条">独立站日志 <b>67</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.144：逐步执行的高亮框，不再把左右两边合起来框</span></h2>
+    <p>高亮框本来是「越长越大」：里面先算一小块，轮到外面再算，框就跟着长大一圈，这样很好看。可左右两个参数是并排的关系，先算右边、再算左边，一取并集正好拼成整行——看上去就像第二步把整句都算了。</p>
+    <ul>
+      <li>新规矩：这一步的框只有把上一步的框整个包住（里 → 外）才长大；并排的兄弟步骤，框就换成自己那一段。</li>
+      <li>例：<code>(0选 切) 同 (1选 切)</code> 的第一步只框右边 <code>(1选 切)</code>，第二步只框左边 <code>(0选 切)</code>，第三步整行给答案「真」。</li>
+      <li>里外嵌套照旧长大：<code>2乘 (3加4)</code> 先框 <code>(3加4)</code>，下一步框 <code>(2乘 (3加4))</code>。</li>
+      <li>只改了框怎么画，值、步数、顺序都没动；验过这题的三步值 11885 / 11885 / 真不变，另跑了赋值、探针 <code>⎕←</code>、多行相加几组，没有报错。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.143：⌘/ 把选中的行变成注释，再来一次就取消</span></h2>
