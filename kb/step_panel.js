@@ -47,7 +47,7 @@ window.AOC_STEP = (() => {
     let n = 0;
     const walk = x => {
       if (n > cap) return;
-      if (Array.isArray(x)) {
+      if (Array.isArray(x) || ArrayBuffer.isView(x)) {
         if (x.length > cap) { n = cap + 1; return; }
         for (const y of x) { walk(y); if (n > cap) return; }
         return;
@@ -70,7 +70,7 @@ window.AOC_STEP = (() => {
       if (n > cap) return;
       if (typeof x === 'string') { n += x.length; return; }
       if (x == null || typeof x !== 'object') { n += 1; return; }
-      if (Array.isArray(x)) {
+      if (Array.isArray(x) || ArrayBuffer.isView(x)) {
         for (const y of x) { walk(y); if (n > cap) return; }
         return;
       }
@@ -391,12 +391,14 @@ window.AOC_STEP = (() => {
       try {
         const e = sess.run(prefix + engineCode(expr), x => {
           const t = x && x.data && x.data['text/plain'];
-          if (t != null) text = String(t);
+          /* 打印出来的文本可能上百万字符（一个 17 万项的区间就是 1.5MB），
+             这种文本一进 DOM 就是几秒的排版。超长直接当“没有可显示的文本”。 */
+          if (t != null && text.length <= MAX_CHARS) text += String(t);
           else if (x && x.data && x.data['image/svg+xml']) text = '（引擎返回图形，逐步面板暂不显示）';
         });
         if (e) return '';
       } catch (e) { return ''; }
-      return text;
+      return text.length > MAX_CHARS ? '' : text;
     };
     const replay = sess => {
       for (const s of seedItems || []) {

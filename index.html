@@ -1620,7 +1620,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.148"></script>
+<script src="kb/step_panel.js?v=0.1.149"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2312,7 +2312,14 @@ function isCommentOnly(code){
   return !t.length || t.every(x => x.startsWith('⍝') || x.startsWith('注 ') || /^#(?:\s|$)/.test(x));
 }
 function bplPayloadFromRun(r, full){
-  const texts = (r.events || []).map(x => x.data && x.data['text/plain']).filter(x => x != null).map(x => String(x));
+  let texts = (r.events || []).map(x => x.data && x.data['text/plain']).filter(x => x != null).map(x => String(x));
+  /* 打印出来的字符串可能几 MB（Day 2 的 `出是 长们` 一次 400 万字符）。
+     这种时候不但不能再 eval 一遍去取结构化值，文本本身也要先截短。 */
+  const totalChars = texts.reduce((a, t) => a + t.length, 0);
+  if(totalChars > RESULT_BIG_CHARS){
+    const head = texts.map(t => t.slice(0, 1200)).join('\n');
+    return { kind:'text', text: head + `\n…（这次打印共 ${fmt(totalChars)} 个字符，只显示开头）` };
+  }
   if(texts.length > 1) return { kind:'lines', lines:texts };
   const only = texts.length === 1 ? texts[0].trim() : '';
   // 只有单个精确标量才走“精确值”；以 [ 开头的向量/矩阵必须继续走结构化表格。
@@ -2344,7 +2351,24 @@ async function runBPLChunks(code){
   const items = [];
   for(const c of splitCodeChunks(code)){
     if(isCommentOnly(c.text)) continue;
+    /* 每行之间让出一次主线程：单行最长也就两三秒，页面不会攒成十几秒的假死，
+       而且中间你能看见进度，而不是一个冻住的“正在算…”。 */
+    await new Promise(r => setTimeout(r, 0));
     const full = PREF + c.text;
+    /* 纯赋值行（没有打印）以前要算三遍：run 一遍、没输出再 eval 一遍、再把变量打印一遍。
+       Day 2 的 `前半` 一行就是 100 万项，三遍就是十秒。这里先只算一遍，
+       看清规模——大就只报数量，小才走原来那条“打印原文”的老路。 */
+    const asg0 = bplDefinition(c.text) ? null : bplAssignment(c.text);
+    if(asg0 && !/[⎕□]←|出是/.test(c.text)){
+      const ev0 = bplEvalRaw(full);
+      if(ev0.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev0.err) }); continue; }
+      const val0 = bplEvalRaw(PREF + asg0.name);
+      const big0 = val0.err ? 0 : bplTooBig(val0.v);
+      if(big0){
+        items.push({ start:c.start, end:c.end, code:c.text, payload:bplBigNote(big0, typeof val0.v === 'string' ? '个字符' : '项') });
+        continue;
+      }
+    }
     const r = bplRunRaw(full);
     if(r.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(r.err) }); continue; }
     // 赋值/定义行不打印结果，但必须留下这一行代码和“无输出”，不能整行消失。
@@ -8792,6 +8816,52 @@ function renderChips(){
 const RESULT_PREVIEW_HEAD = 5;
 const RESULT_PREVIEW_TAIL = 5;
 const RESULT_PREVIEW_MIN = 10;
+/* 结果卡的规模上限：数据一大，把 200 万项摊成 JS 数组、再 spread 求 min/max，
+   既慢又会撞调用栈上限。超过这个数就只报数量，结构去逐步面板看。 */
+const RESULT_BIG_ITEMS = 20000;
+const RESULT_BIG_CHARS = 20000;
+function bplItemCount(v){
+  if(v === undefined || v === null) return 0;
+  if(typeof v !== 'object') return 1;
+  if(Array.isArray(v)) return v.length;
+  if(ArrayBuffer.isView(v)) return v.length;
+  if(v.data != null && v.shape){
+    const shape = Array.from(v.shape).map(Number);
+    if(!shape.length) return 1;
+    return shape.reduce((a, b) => a * b, 1) || 1;
+  }
+  return 1;
+}
+/* 项数不多也可能很长：`当前` 只有 40 项，但每一项是一整个区间（17 万个字符），
+   40 × 17 万放进 DOM 就是几百万字符。这里按字符数再量一遍，超了就只报数量。 */
+function bplDeepChars(v, cap){
+  let n = 0;
+  const walk = x => {
+    if(n > cap) return;
+    if(typeof x === 'string'){ n += x.length; return; }
+    if(x === null || typeof x !== 'object'){ n += 1; return; }
+    if(Array.isArray(x)){ for(const y of x){ walk(y); if(n > cap) return; } return; }
+    /* 引擎返回的是 TypedArray（Float64Array 之类），Array.isArray 是 false，
+       以前这里把它当“一个值”，几十万个数就这么混过去了。 */
+    if(ArrayBuffer.isView(x)){ n += x.length; return; }
+    if(x.data != null && x.shape){ walk(x.data); return; }
+    if(x.data != null && typeof x.data === 'object'){ walk(x.data); return; }
+    n += 1;
+  };
+  walk(v);
+  return n;
+}
+function bplTooBig(v){
+  const n = bplItemCount(v);
+  if(n > RESULT_BIG_ITEMS) return n;
+  if(typeof v === 'string' && v.length > RESULT_BIG_CHARS) return v.length;
+  const chars = bplDeepChars(v, RESULT_BIG_CHARS);
+  if(chars > RESULT_BIG_CHARS) return chars;
+  return 0;
+}
+function bplBigNote(n, unit){
+  return { kind:'text', text:`${fmt(n)} ${unit || '项'}（太大，结果卡先只给数量；想看清结构就展开右边的逐步执行）` };
+}
 function resultPreview(n){
   n = Math.max(0, Number(n) || 0);
   if(n < RESULT_PREVIEW_MIN) return { head:n, tail:0, hidden:0, truncated:false };
@@ -8891,6 +8961,9 @@ function bplBoolRowText(text){
 }
 function bplValuePayload(v, bplText){
   if(v === undefined || v === null) return { kind:'text', text:'已执行，没有返回值（变量已写入会话）' };
+  /* 大值只报数量：再往下走会把它整份摊成数组、逐格建 DOM，几百万项时页面就假死了。 */
+  const big = bplTooBig(v);
+  if(big) return bplBigNote(big, typeof v === 'string' || (v && typeof v.data === 'string') ? '个字符' : '项');
   if(typeof v === 'number' || typeof v === 'bigint') return { kind:'scalar', value:Number(v) };
   if(typeof v === 'boolean') return { kind:'exact', text:v ? '$t' : '$f' };
   if(typeof v === 'string') return { kind:'text', text:v, quote:true };
@@ -8989,6 +9062,7 @@ function alignNumericLines(lines){
   return cells.map(row=>row.map((t,i)=>' '.repeat(widths[i]-Array.from(t).length)+t).join(' '));
 }
 function renderPayloadCore(p, meta){
+
   if(!p) return '<div class="placeholder">没有结果。</div>';
   if(p.error) return `<div class="errBox">${escapeHtml(p.error)}</div>`;
   if(p.kind === 'definition') return `<div class="diagWrap">${renderDefinitionItem({ start:1, end:1, code:p.code || '', payload:p }, meta)}</div>`;
@@ -10608,6 +10682,12 @@ function paintCode(ta){
   const editor = ta.closest('.codeEditor');
   const paint = editor && editor.querySelector('.codePaintInner');
   if(!paint) return;
+  /* 大块数据（几千行的 AoC 输入）不做逐符号上色：整段词法分析 + 几万节点会把主线程锁死。 */
+  if(String(ta.value || '').length > 40000 || String(ta.value || '').split('\n').length > 800){
+    paint.textContent = ta.value || '';
+    syncCodePaint(ta);
+    return;
+  }
   paint.innerHTML = paintZhCode(ta.value, ta.dataset.lang);
   syncCodePaint(ta);
   if(document.activeElement === ta){
@@ -11232,6 +11312,12 @@ function wrappedLineHeights(ta){
   const width = Math.max(1, rawWidth);
   const key = width + '|' + value;
   if(ta._wrapKey === key && ta._wrapHeights) return ta._wrapHeights;
+  /* 大块文本（比如把几千行 AoC 输入塞进代码区）不逐行量：几千次强制布局会把主线程锁死。 */
+  if(lines.length > 400){
+    ta._wrapKey = key;
+    ta._wrapHeights = lines.map(() => lh);
+    return ta._wrapHeights;
+  }
   /* 隐藏的语言面板宽度是 0；这时不必量，先按每行一条算，等它显示出来再重量。 */
   if(rawWidth < 80){
     ta._wrapKey = key;
@@ -11275,6 +11361,12 @@ function refreshLineNums(ta){
   const rec = ta._lineRec || null;
   const lang = ta.dataset.lang;
   const count = Math.max(1, String(ta.value || '').split('\n').length);
+  /* 大块数据不建逐行按钮：几千个 button 光是建 DOM 就要好几秒，交互全卡住。 */
+  if(count > 800){
+    if(inner.dataset.count !== String(count)){ inner.dataset.count = String(count); inner.innerHTML = ''; }
+    inner.style.transform = `translateY(${-ta.scrollTop}px)`;
+    return;
+  }
   const map = lineCommentMap(rec, lang);
   const hasLines = Object.keys(map).filter(k => String(map[k] || '').trim()).sort((a,b) => Number(a) - Number(b));
   const markKey = String(count) + '|' + lang + '|' + hasLines.join(',');
