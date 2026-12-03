@@ -563,5 +563,13 @@
   "独立站日志 62 条": "Standalone log 62 entries",
   "独立站日志 63 条": "Standalone log 63 entries",
   "独立站日志 66 条": "Standalone log 66 entries",
-  "独立站日志 67 条": "Standalone log 67 entries"
+  "点亮 / 熄灭当前格": "Light / dim this block",
+  "已点亮，留在页面上。": "lit, stays on the page.",
+  "已点亮：按 F 就只看它这一格。": "lit: press F to show only this block.",
+  "已熄灭，收拢了。": "dimmed, collapsed.",
+  "已熄灭：按 F 时它会收拢。": "dimmed: it collapses when F is on.",
+  "没找到当前代码块：把鼠标停在代码块或它的结果面板上，再按 H。": "No current block: hover a code block or its result panel, then press H.",
+  "已开启：只展开标记为「展示」的代码块，其余代码和结果全部折叠（F 筛全屏；H 开关鼠标所在那一格）": "On: only blocks marked “Show” stay expanded; everything else collapses (F filters the page; H toggles the block under the mouse)",
+  "关闭：所有代码块展开；打开后只展开标记为「展示」的代码块（F 筛全屏；H 开关鼠标所在那一格）": "Off: all blocks expand; when on, only blocks marked “Show” stay expanded (F filters the page; H toggles the block under the mouse)",
+  "独立站日志 68 条": "Standalone log 68 entries"
 }
