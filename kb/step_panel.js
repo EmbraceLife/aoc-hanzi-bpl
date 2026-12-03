@@ -594,9 +594,17 @@ window.AOC_STEP = (() => {
     groups.forEach((g, gi) => {
       const st = g.span[0], en = g.span[1], isLast = gi === groups.length - 1;
       const visSteps = g.steps.filter(s => !s.hide);
+      // 高亮框什么时候「长大」：只有这一步的范围把上一步的框整个包住（里 → 外）才合并，
+      // 并排的兄弟步骤（例如左右两个参数，先算右再算左）就换成自己那一段。
+      // 否则左右一取并集正好拼成整行，看着像「这一步算了整句」。
       const grow = [];
       let lo = Infinity, hi = -Infinity;
-      for (const s of visSteps) { lo = Math.min(lo, s.span[0]); hi = Math.max(hi, s.span[1]); grow.push([lo, hi]); }
+      for (const s of visSteps) {
+        if (lo === Infinity) { lo = s.span[0]; hi = s.span[1]; }
+        else if (s.span[0] <= lo && s.span[1] >= hi) { lo = Math.min(lo, s.span[0]); hi = Math.max(hi, s.span[1]); }
+        else { lo = s.span[0]; hi = s.span[1]; }
+        grow.push([lo, hi]);
+      }
       const growBy = new Map();
       visSteps.forEach((s, i) => growBy.set(s, grow[i]));
 
