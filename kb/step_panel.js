@@ -40,6 +40,49 @@ window.AOC_STEP = (() => {
     }
     return { shape: [], items: [null] };
   }
+  /* 值有多大：只用来决定“要不要走昂贵路线”，数到上限就停。
+     真正去数 200 万项本身就要几十毫秒，所以看到超长数组直接判大。 */
+  const MAX_ITEMS = 20000;
+  function itemCount(v, cap) {
+    let n = 0;
+    const walk = x => {
+      if (n > cap) return;
+      if (Array.isArray(x)) {
+        if (x.length > cap) { n = cap + 1; return; }
+        for (const y of x) { walk(y); if (n > cap) return; }
+        return;
+      }
+      if (x && typeof x === 'object' && Array.isArray(x.shape) && x.data != null) {
+        n += x.shape.reduce((a, b) => a * b, 1) || 1;
+        return;
+      }
+      n++;
+    };
+    walk(v);
+    return n;
+  }
+  /* 项数不多也可能很长：`全串` 是一个值、1500 万个字符。
+     项数管不住的，用字符数再兜一道，只数到上限就停。 */
+  const MAX_CHARS = 20000;
+  function charCount(v, cap) {
+    let n = 0;
+    const walk = x => {
+      if (n > cap) return;
+      if (typeof x === 'string') { n += x.length; return; }
+      if (x == null || typeof x !== 'object') { n += 1; return; }
+      if (Array.isArray(x)) {
+        for (const y of x) { walk(y); if (n > cap) return; }
+        return;
+      }
+      if (Array.isArray(x.shape) && x.data != null) { walk(x.data); return; }
+      n += 1;
+    };
+    walk(v);
+    return n;
+  }
+  /* 大了就不画点阵、不取引擎显示文本、不做“展开”：
+     这些路每一层都会把整份数据复制一遍，2M 项时单个动作就要几百毫秒。 */
+  const tooBig = v => v !== undefined && (itemCount(v, MAX_ITEMS) > MAX_ITEMS || charCount(v, MAX_CHARS) > MAX_CHARS);
   function grid(shape) {
     const k = shape.length;
     if (k === 0) return { rows: 1, cols: 1, at: () => [0, 0] };
@@ -61,6 +104,12 @@ window.AOC_STEP = (() => {
   const BOX = { box: true };
   const shapeText = sh => (sh.length ? sh.join('×') : '一个数');
   function layout(v) {
+    /* 200 万项的点阵画不出信息，只会把每个点画成亚像素、
+       再花半秒把数组复制一遍；直接给一个“画不下”的空盘。 */
+    if (tooBig(v)) {
+      const n = Array.isArray(v) ? v.length : 0;
+      return { rows: 1, cols: 1, cells: [], scale: 1, label: `太大画不下（${n} 块）` };
+    }
     const top = itemsOf(v), g = grid(top.shape);
     const nested = top.items.some(e => e && typeof e === 'object');
     let rows, cols, cells, flat = null, blocks = null, label = shapeText(top.shape);
@@ -209,6 +258,18 @@ window.AOC_STEP = (() => {
     return '[' + parts.join(',') + ']';
   }
   function resultText(v) {
+    /* 大值只报“有多大”，不复制整份数据。
+       完整内容在右边结果卡里，逐步面板只负责让你看清这一步是什么规模。 */
+    if (tooBig(v)) {
+      if (typeof v === 'string' || (v && typeof v === 'object' && !Array.isArray(v) && typeof v.data === 'string')) {
+        const len = typeof v === 'string' ? v.length : v.data.length;
+        return `${len.toLocaleString()} 个字符（太长，只给长度；完整值看右边结果卡）`;
+      }
+      const n = Array.isArray(v) ? v.length : (v && Array.isArray(v.shape) ? v.shape.reduce((a, b) => a * b, 1) : 0);
+      const blocks = Array.isArray(v) && Array.isArray(v[0]);
+      return blocks ? `${n} 块（太大，只给数量；完整值看右边结果卡）`
+        : `${n} 项（太大，只给数量；完整值看右边结果卡）`;
+    }
     const it = itemsOf(v);
     if (!it.items.length) return '空';
     if (!it.shape.length) return numText(it.items[0]);
@@ -297,16 +358,35 @@ window.AOC_STEP = (() => {
     return out;
   }
 
+  /* 按顶层换行切句：括号、引号里的换行不算断句。 */
+  function splitLines(cps) {
+    const out = [];
+    let start = 0, depth = 0, q = null;
+    for (let i = 0; i < cps.length; i++) {
+      const c = cps[i];
+      if (q) { if (c === q) q = null; continue; }
+      if (c === '"' || c === "'") { q = c; continue; }
+      if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c)) depth = Math.max(0, depth - 1);
+      else if (c === '\n' && depth === 0) { out.push([start, i]); start = i + 1; }
+    }
+    out.push([start, cps.length]);
+    return out;
+  }
+
   async function planSteps(symCode, rawCode, seedItems, names, funcs) {
     const B = BPL();
     if (!B) return null;
     const mod = await cfg.getModule();
     if (!mod) return null;
     const prefix = cfg.prefix || '';
-    const clean = new mod.Session(), draft = new mod.Session();
+    const draft = new mod.Session();
     /* 引擎的显示文本是 0.1.98 的显示层；lite 只算值。
-       这里只用 run 的显示副作用，不改值；没有输出就回退旧结果文字。 */
-    const displayOf = (sess, expr) => {
+       这里只用 run 的显示副作用，不改值；没有输出就回退旧结果文字。
+       大值不再跑第二遍：嵌套数组的显示文本不会被头尾截断，
+       `⎕← 长们` 这种一次就是 4.3MB、`⎕← 偶` 6.1MB。 */
+    const displayOf = (sess, expr, value) => {
+      if (tooBig(value)) return '';
       let text = '';
       try {
         const e = sess.run(prefix + engineCode(expr), x => {
@@ -325,7 +405,7 @@ window.AOC_STEP = (() => {
         try { sess.run(prefix + engineCode(code), () => {}); } catch (e) {}
       }
     };
-    replay(clean); replay(draft);
+    replay(draft);
     const cps = Array.from(symCode);
     const rawCps = Array.from(String(rawCode || ''));
     /* lite 解析器用 ASCII 占位名，引擎则直接用原始汉字和别名。
@@ -334,14 +414,43 @@ window.AOC_STEP = (() => {
     const encoded = Bi() && Bi().planCode ? Bi().planCode(symCode, Array.from(names || []), Array.from(funcs || [])) : { code:symCode, names:Array.from(names || []), funcs:Array.from(funcs || []) };
     const plan = B.planProgram(encoded.code, encoded.names, encoded.funcs);
     if (plan.error) {
-      // 解析器只覆盖常见调用；遇到 ⎕、控制结构等先退回“整行一步”，
-      // 至少显示整行代码和这一行算出的值，不把结果卡变成“暂不可用”。
-      replay(draft);
-      let value, err;
-      try { value = draft.eval(prefix + engineCode(symCode)); }
-      catch (e) { err = String(e && e.message || e); }
-      const display = displayOf(draft, symCode);
-      return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
+      /* lite 解析器只覆盖常见写法。整格退回时不要一次把整段算完（Day 2 的真实输入
+         整段就是 7 秒，点开逐步面板等于又卡一次），改成按行顺推 + 同一条预算，
+         每行只给“这一行算出的值”。 */
+      const lines = splitLines(cps);
+      const walk = new mod.Session();
+      replay(walk);
+      const BUDGET = 900, t0 = performance.now();
+      const late = () => performance.now() - t0 > BUDGET;
+      const groups = [];
+      let truncated = 0;
+      for (let k = 0; k < lines.length; k++) {
+        if (late()) { truncated = k; break; }
+        const [ls, le] = lines[k];
+        const text = cps.slice(ls, le).join('');
+        if (!text.trim()) continue;
+        const rawLine = rawCps.length === cps.length ? rawCps.slice(ls, le).join('') : text;
+        let value, err = null;
+        try { value = walk.eval(prefix + engineCode(rawLine)); }
+        catch (e) { err = String((e && e.message) || e).split('\n')[0]; }
+        const asg = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
+        if (!err && asg) {
+          try { value = walk.eval(prefix + engineCode(asg[1].trim())); } catch (e2) { /* 读不回来就算了 */ }
+        }
+        const display = displayOf(walk, rawLine, value);
+        groups.push({ span:[ls, le], text, rawText: rawLine, steps:[], value, display, err,
+          rest:0, fallback:true, assign: !!asg, assignName: asg ? asg[1].trim() : '' });
+        if (err) break;
+        if (late()) { truncated = k + 1; break; }
+      }
+      if (!groups.length) {
+        let value, err;
+        try { value = walk.eval(prefix + engineCode(symCode)); }
+        catch (e) { err = String(e && e.message || e); }
+        const display = displayOf(walk, symCode, value);
+        return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
+      }
+      return { groups, verified:true, total: lines.filter(l => cps.slice(l[0], l[1]).join('').trim()).length, truncated, ms: Math.round(performance.now() - t0) };
     }
     const nodes = plan.nodes || [];
     if (!nodes.length) return null;
@@ -349,7 +458,18 @@ window.AOC_STEP = (() => {
 
     const bare = s => s.replace(/[ \t\n]/g, '');
     const groups = [];
+    /* 顺推：整段只用一个会话从头走到尾。
+       以前是“每句开一个空会话，把前面所有句子重放一遍”——
+       17 句就要把 200 万项的数据重算十几遍（实测重放到第 24 句单次就 10 秒）。
+       现在只算一遍；再配一道时间预算，超时就停下，把已经算好的部分交出去。 */
+    const walk = new mod.Session();
+    replay(walk);
+    const BUDGET_MS = 900, started = performance.now();
+    const outOfTime = () => performance.now() - started > BUDGET_MS;
+    let truncated = 0;
     for (let k = 0; k < nodes.length; k++) {
+      /* 预算按“句”卡：宁可少展开两句，也不让点击变成几十秒的假死。 */
+      if (outOfTime()) { truncated = k; break; }
       const nd = nodes[k].node || {};
       const isAssign = nd.k === 'assign' && nd.value && nd.value.span;
       const st = nodes[k].span[0], en = nodes[k].span[1];
@@ -363,10 +483,6 @@ window.AOC_STEP = (() => {
       const rawText = rawOf([st, en]) || text;
       const rawExprText = rawOf(exprSpan) ? fmt(rawOf(exprSpan)) : exprText;
       const mine = calls.filter(c => c.span[0] >= st && c.span[0] < en);
-      const d = new mod.Session();
-      // 草稿本：每句开新的，把前面几句按顺序重放。
-      replay(d);
-      for (let j = 0; j < k; j++) { try { d.eval(prefix + groups[j].text); } catch (e) {} }
       const steps = [], probes = [], noff = st;
       const visibleCalls = mine.slice(0, STEP_CAP);
       /* 「出是」（⎕←）只是打印副作用：真正算值时这里已经把它抹成空格。
@@ -408,7 +524,7 @@ window.AOC_STEP = (() => {
       for (const list of probeAt.values()) list.sort((a, b) => b.span[0] - a.span[0]);
       const readProbe = p => {
         try {
-          const v = d.eval(prefix + engineCode(p.name));
+          const v = walk.eval(prefix + engineCode(p.name));
           if (v === undefined || (B.isFn && B.isFn(v))) return;
           probes.push({
             before: p.before,
@@ -417,7 +533,7 @@ window.AOC_STEP = (() => {
             span: [p.span[0] - noff, p.span[1] - noff],
             markerSpan: [p.markerSpan[0] - noff, p.markerSpan[1] - noff],
             value: v,
-            display: displayOf(d, p.name),
+            display: displayOf(walk, p.name, v),
           });
         } catch (e) { /* 变量还没定义，就不硬造一步 */ }
       };
@@ -427,8 +543,8 @@ window.AOC_STEP = (() => {
         const ct = fmt(cps.slice(c.span[0], c.span[1]).join(''));
         const cand = closeOpen(ct), ran = bare(cand);
         try {
-          const value = d.eval(prefix + engineCode(cand));
-          const display = displayOf(d, cand);
+          const value = walk.eval(prefix + engineCode(cand));
+          const display = displayOf(walk, cand, value);
           steps.push({ node: c, value, display, ran, span: [c.span[0] - noff, c.span[1] - noff] });
         }
         catch (e) { steps.push({ node: c, hide: true, span: [c.span[0] - noff, c.span[1] - noff] }); }
@@ -436,40 +552,63 @@ window.AOC_STEP = (() => {
       for (const p of (probeAt.get(visibleCalls.length) || [])) readProbe(p);
       const lastStep = steps[steps.length - 1];
       const covered = !!(lastStep && !lastStep.hide && lastStep.ran === bare(exprText));
-      if (!covered) { try { d.eval(prefix + engineCode(exprText)); } catch (e) {} }
-      let cleanValue, err = null, onlyFn = false;
-      try { cleanValue = clean.eval(prefix + engineCode(exprText)); }
-      catch (e) {
-        const msg = String((e && e.message) || e).split('\n')[0];
-        if (/cross into JavaScript|can't cross/i.test(msg)) onlyFn = true; else err = msg;
+      /* 赋值句必须整句跑一次，否则这个名字根本没被写进会话（下一步就会说“未定义”）。
+         非赋值句的最后一个调用就是整句时，值已经算过了，不必重算。 */
+      /* 整句要跑原始写法：lite 规划用的 ASCII 占位名（α、ω…）在引擎里是保留符号，
+         写成 α ← … 会报 “cannot be assigned here”，所以这里换回用户自己写的那段。 */
+      const stmtText = rawOf([st, en]) || text;
+      let value, err = null, onlyFn = false;
+      if (covered && lastStep.value !== undefined && !isAssign) value = lastStep.value;
+      else {
+        let ran = false;
+        try { value = walk.eval(prefix + engineCode(stmtText)); ran = true; }
+        catch (e) {
+          const msg = String((e && e.message) || e).split('\n')[0];
+          if (/cross into JavaScript|can't cross/i.test(msg)) onlyFn = true; else err = msg;
+        }
+        if (isAssign) {
+          /* 赋值句的 eval 返回值不是等号右边那个值；变量已经写进会话了，
+             去把它读回来即可——比再算一遍右边便宜得多。 */
+          if (ran) {
+            const vname = (rawOf([st, exprSpan[0]]) || '').replace(/[←是\s]+$/,'').trim();
+            if (vname) { try { value = walk.eval(prefix + engineCode(vname)); } catch (e2) { /* 读不回来就算了 */ } }
+          } else if (!onlyFn) {
+            /* 整句写不进会话时（个别名字和引擎保留名撞车），至少把右边算出来给人看。 */
+            try { value = walk.eval(prefix + engineCode(rawOf(exprSpan) || exprText)); err = null; } catch (e3) {}
+          }
+        }
       }
-      const value = (covered && lastStep.value !== undefined) ? lastStep.value : cleanValue;
-      const display = displayOf(d, exprText);
+      const display = displayOf(walk, exprText, value);
       const shown = steps.filter(s => !s.hide).length;
       const nameText = isAssign ? rawText.slice(0, exprSpan[0] - st).replace(/[←是\s]+$/,'').trim() : '';
       groups.push({ span: [st, en], text, rawText, exprText, rawExprText, assign: isAssign, assignName: nameText, steps, probes, value, display, err, onlyFn,
         covered: covered && lastStep.value !== undefined,
         rest: Math.max(0, mine.length - Math.max(shown, covered && lastStep.value !== undefined ? 1 : 0)) });
       if (err) break;
+      if (outOfTime()) { truncated = k + 1; break; }
     }
     let verified = null;
-    try {
-      const vs = new mod.Session();
-      replay(vs);
-      const last = groups[groups.length - 1];
-      const auth = vs.eval(prefix + engineCode(last && last.assign ? last.exprText : symCode));
-      verified = (!last.err && last.value !== undefined) ? sameValue(auth, last.value) : null;
-    } catch (e) { verified = null; }
+    /* 核对要整段重跑一遍，数据大时等于又跑一次。
+       只在这段本来就很快（且没被预算截断）时才核对。 */
+    if (!truncated && groups.every(g => !g.err) && performance.now() - started < 400) {
+      try {
+        const vs = new mod.Session();
+        replay(vs);
+        const last = groups[groups.length - 1];
+        const auth = vs.eval(prefix + engineCode(last && last.assign ? last.exprText : symCode));
+        verified = (!last.err && last.value !== undefined) ? sameValue(auth, last.value) : null;
+      } catch (e) { verified = null; }
+    }
     // 解析器没认出任何一句（例如「形」「个」这类不在 lite 语法里的写法）时，
     // 不要留一个空面板：至少把整句算出的值摆出来，保证结果卡不是空的。
     if (!groups.length && !/^\s*(?:⍝|#)/.test(symCode)) {
       let value, err;
       try { value = draft.eval(prefix + engineCode(symCode)); }
       catch (e) { err = String(e && e.message || e); }
-      const display = displayOf(draft, symCode);
+      const display = displayOf(draft, symCode, value);
       return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
     }
-    return { groups, verified, total: nodes.length };
+    return { groups, verified, total: nodes.length, truncated, ms: Math.round(performance.now() - started) };
   }
 
   /* ── 渲染 ─────────────────────────────────────────────────── */
@@ -530,6 +669,7 @@ window.AOC_STEP = (() => {
     el.style.fontSize = Math.max(7, Math.min(BASE_CODE_FS, avail / (1.2 * L))).toFixed(2) + 'px';
   }
   function appendExpanded(meta, v) {
+    if (tooBig(v)) return;
     const t = expandedTrace(v);
     if (!t) return;
     const box = h('div', { class: 'stepExpand' });
@@ -575,7 +715,7 @@ window.AOC_STEP = (() => {
       plan = await planSteps(symCode, raw, seed || [], names, funcs);
     } catch (e) { plan = null; console.warn('逐步展开失败', e); }
     if (!plan) { body.replaceChildren(note('该代码的逐步展开暂不可用。结果照常显示。')); return; }
-    const { groups, verified, total } = plan;
+    const { groups, verified, total, truncated } = plan;
     const cps = Array.from(symCode);
 
     const typedHanzi = Bi() ? Bi().toBpl(raw) !== raw : false;
@@ -691,7 +831,8 @@ window.AOC_STEP = (() => {
       list.append(h('li', { class: 'stepGroup' }, h('div', { class: 'stepGroupNo' }, `第 ${gi + 1} 句`), sub, grpRow));
     });
 
-    if (groups.length < total) list.append(stepNote('后面的句子没展开：前面那句就没跑通。'));
+    if (truncated) list.append(stepNote(`这段数据太大，逐步只展开到第 ${truncated} 句（共 ${total} 句）；再往下算页面会卡住。剩下的句子照常跑完，结果看右边。`));
+    else if (groups.length < total) list.append(stepNote('后面的句子没展开：前面那句就没跑通。'));
     if (verified === false) list.append(stepNote('这句程序的逐句结果和整段跑出来的对不上，只当参考。'));
 
     root.append(list);
