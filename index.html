@@ -828,6 +828,20 @@
   .qPartBody[contenteditable="plaintext-only"]:focus{background:#fffdf4;box-shadow:inset 0 0 0 2px rgba(196,90,42,.22)}
   .qPartBody.qEmpty{color:var(--muted);font-size:15px}
   .problemStatement .qPartBody code{font-family:var(--mono);font-size:.84em;background:#f1eadb;border-radius:5px;padding:1px 5px}
+  .qPartBody.qRendered{white-space:normal;cursor:text}
+  .qPartBody.qRendered p{margin:0 0 .7em}
+  .qPartBody.qRendered p:last-child{margin-bottom:0}
+  .qPartBody.qRendered .qH{margin:.9em 0 .45em;line-height:1.4;font-weight:700;color:#2f2a22}
+  .qPartBody.qRendered .qH1{font-size:1.06em}
+  .qPartBody.qRendered .qH2{font-size:1em;color:var(--accent)}
+  .qPartBody.qRendered .qH3,.qPartBody.qRendered .qH4{font-size:.94em}
+  .qPartBody.qRendered ul{margin:.2em 0 .8em;padding-left:1.15em}
+  .qPartBody.qRendered li{margin:.15em 0}
+  .qPartBody.qRendered .qPre{margin:.5em 0 .9em;padding:10px 12px;background:#f6f1e4;border:1px solid #e6dbc4;
+    border-radius:8px;overflow:auto;white-space:pre;font-size:.62em;line-height:1.6}
+  .qPartBody.qRendered .qPre code{background:none;padding:0;font-size:1em}
+  .qPartBody .qEmptyLine{color:var(--muted);font-size:15px;margin:0}
+  .qPartBody.qRendered:focus{background:#fffdf6;box-shadow:inset 0 0 0 2px rgba(196,90,42,.16)}
   .problemDataStrip{display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
   .problemDataStrip span{border:1px solid #ded5c2;border-radius:999px;background:#fbf7ed;padding:4px 8px}
   .problemModalBox{width:min(1040px,100%);max-height:92vh;display:flex;flex-direction:column}
@@ -1620,7 +1634,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.149"></script>
+<script src="kb/step_panel.js?v=0.1.150"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2000,7 +2014,9 @@ function escapeHtml(v){
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function inlineMd(v){
-  return escapeHtml(v).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>');
+  return escapeHtml(v).replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
 }
 /* ── 数据 / 官方对话面板折叠 ───────────────────────────────── */
 const PANEL_STATE_KEY = 'series:panels';
@@ -6780,8 +6796,8 @@ function renderProblemPanel(){
   const canInlineEdit = !S.demoActive;
   const part = (no, label, text, partNo) => `
     <details class="qPart">
-      <summary><span class="qArrow">▸</span><span>${no} · ${label}</span><span class="qHint">${canInlineEdit && text ? '点文字直接改 · 点这里收起' : '点击展开 / 收起题面'}</span></summary>
-      <div class="qPartBody${text ? '' : ' qEmpty'}" data-part="${partNo}" ${text ? `contenteditable="${canInlineEdit ? 'plaintext-only' : 'false'}" spellcheck="false" aria-label="${no}题面，可直接编辑"` : ''} ${text ? 'data-i18n-ignore' : ''}>${text ? escapeHtml(text) : '还没有这一问的题面。可以点“编辑”补上，或先留空。'}</div>
+      <summary><span class="qArrow">▸</span><span>${no} · ${label}</span><span class="qHint">${canInlineEdit && text ? '点文字直接改 · ⌘↵ 渲染 / 回到编辑' : '点击展开 / 收起题面'}</span></summary>
+      <div class="qPartBody${text ? '' : ' qEmpty'}" data-part="${partNo}" data-mode="${canInlineEdit && text ? 'edit' : 'view'}" ${text ? `contenteditable="${canInlineEdit ? 'plaintext-only' : 'false'}"` : ''} spellcheck="false" aria-label="${no}题面，可直接编辑" ${text ? 'data-i18n-ignore' : ''}>${text ? escapeHtml(text) : '还没有这一问的题面。可以点“编辑”补上，或先留空。'}</div>
     </details>`;
   $('#problemStatement').hidden = !statement && !statement2;
   $('#problemStatement').innerHTML = part('第一问', '题面', statement, 1) + part('第二问', '题面', statement2, 2);
@@ -6817,6 +6833,72 @@ function syncProblemStatementFromBody(body){
   if(S.currentDocId && !S.demoActive){
     S.docDirty = true;
     scheduleUserDocSave();
+  }
+}
+/* ── 题面的两种看法：编辑 ↔ 渲染（⌘↵ 来回切）─────────────
+   和总结、行注释一个手感：渲染只改“怎么显示”，原文字一个都不丢。
+   题面里常见的 ## 小标题、- 列表、``` 代码块都认。 */
+function statementMdToHtml(src){
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let para = [], list = null, fence = null, code = [];
+  const flushPara = () => { if(para.length){ out.push(`<p>${inlineMd(para.join('\n'))}</p>`); para = []; } };
+  const flushList = () => { if(list){ out.push(`<ul>${list.map(li => `<li>${inlineMd(li)}</li>`).join('')}</ul>`); list = null; } };
+  for(const raw of lines){
+    const line = raw.replace(/\s+$/, '');
+    const f = line.match(/^\s*```(.*)$/);
+    if(fence !== null){
+      if(f) { out.push(`<pre class="qPre"><code>${escapeHtml(code.join('\n'))}</code></pre>`); code = []; fence = null; }
+      else code.push(raw);
+      continue;
+    }
+    if(f){ flushPara(); flushList(); fence = f[1] || ''; continue; }
+    if(!line.trim()){ flushPara(); flushList(); continue; }
+    const head = line.match(/^(#{1,4})\s+(.*)$/);
+    if(head){
+      flushPara(); flushList();
+      const lv = Math.min(4, head[1].length + 1);
+      out.push(`<h${lv} class="qH qH${head[1].length}">${inlineMd(head[2])}</h${lv}>`);
+      continue;
+    }
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    if(bullet){ flushPara(); (list = list || []).push(bullet[1]); continue; }
+    flushList(); para.push(line);
+  }
+  if(fence !== null && code.length) out.push(`<pre class="qPre"><code>${escapeHtml(code.join('\n'))}</code></pre>`);
+  flushPara(); flushList();
+  return out.join('');
+}
+function statementKeyOf(body){
+  return (Number(body && body.dataset && body.dataset.part) || 1) === 2 ? 'statement2' : 'statement';
+}
+function setStatementBodyMode(body, view){
+  if(!body || !S.problem) return;
+  const key = statementKeyOf(body);
+  if(view){
+    if(body.isContentEditable) syncProblemStatementFromBody(body);
+    const text = String(S.problem[key] || '');
+    body.dataset.mode = 'view';
+    body.setAttribute('contenteditable', 'false');
+    body.innerHTML = text.trim() ? statementMdToHtml(text) : '<p class="qEmptyLine">还没有这一问的题面。</p>';
+    body.classList.add('qRendered');
+    body.tabIndex = 0;
+    try{ body.focus({ preventScroll:true }); }catch(e){}
+  }else{
+    const text = String(S.problem[key] || '');
+    body.dataset.mode = 'edit';
+    body.classList.remove('qRendered');
+    body.setAttribute('contenteditable', 'plaintext-only');
+    body.textContent = text;
+    try{ body.focus({ preventScroll:true }); }catch(e){}
+    const sel = window.getSelection();
+    if(sel){
+      const range = document.createRange();
+      range.selectNodeContents(body);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
   }
 }
 function handleProblemStatementInput(e){
@@ -12171,6 +12253,14 @@ async function boot(){
   $('#problemSaveInline').addEventListener('click', saveProblem);
   $('#problemStatement').addEventListener('input', handleProblemStatementInput);
   $('#problemStatement').addEventListener('paste', handleProblemStatementPaste);
+  /* 渲染态点一下正文就回到编辑，和“点文字直接改”是同一个意思。 */
+  const backToStatementEdit = e => {
+    const body = e.target && e.target.closest ? e.target.closest('.qPartBody') : null;
+    if(!body || body.dataset.mode !== 'view' || !S.problem || S.demoActive) return;
+    setStatementBodyMode(body, false);
+  };
+  $('#problemStatement').addEventListener('pointerdown', backToStatementEdit);
+  $('#problemStatement').addEventListener('click', backToStatementEdit);
   $('#problemSelect').addEventListener('change', e => {
     const v = e.target.value;
     if(!v) return;
@@ -12404,6 +12494,13 @@ async function boot(){
     if(!((e.metaKey || e.ctrlKey) && !e.altKey && e.key === 'Enter')) return;
     // 焦点在代码编辑器时，⌘↵ 仍然交给“运行”，别被旁边开着的注释预览抢走。
     if(document.activeElement && document.activeElement.matches && document.activeElement.matches('textarea.code')) return;
+    // 焦点在题面正文里：编辑 ↔ 渲染。
+    const qBody = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.qPartBody') : null;
+    if(qBody && S.problem && !S.demoActive){
+      e.preventDefault(); e.stopPropagation();
+      setStatementBodyMode(qBody, qBody.dataset.mode !== 'view');
+      return;
+    }
     const pop = Array.from(document.querySelectorAll('.lineCommentPop')).find(p => !p.hidden);
     if(!pop || !pop._rec || !pop._lang) return;
     e.preventDefault(); e.stopPropagation();
