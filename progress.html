@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 68 条">独立站日志 <b>68</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 69 条">独立站日志 <b>69</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,17 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.146：总结可以「渲染着看」；Day 2 的总结改成讲数据规律</span></h2>
+    <p>总结面板原来只有一块文本框，Markdown 的换行、列表、代码片段都得在脑子里渲染。现在和行注释一个手感：⌘↵ 切过去，⌘↵ 切回来。</p>
+    <ul>
+      <li>编辑 → 渲染：内容按段落完整展开，不截断、不滚动；<code>`…`</code> 变成浅棕色的小代码片。</li>
+      <li>渲染 → 编辑：再按一次 ⌘↵，光标回到文本框，原文一个字没动。</li>
+      <li>列表写法（<code>- </code> 开头）会渲染成真正的项目符号；空行分段。</li>
+      <li>顺带重写了 Day 2 的总结：先讲这份数据长什么样、难在哪（2,023,267 个 ID 分在 40 段里），再讲背后的周期串和 <code>B×(10^L−1)÷(10^d−1)</code>，最后才是答案。</li>
+    </ul>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-03">2026-12-03</time><span>0.1.145：H 键，点亮或熄灭眼前这一格</span></h2>

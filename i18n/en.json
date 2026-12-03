@@ -571,5 +571,11 @@
   "没找到当前代码块：把鼠标停在代码块或它的结果面板上，再按 H。": "No current block: hover a code block or its result panel, then press H.",
   "已开启：只展开标记为「展示」的代码块，其余代码和结果全部折叠（F 筛全屏；H 开关鼠标所在那一格）": "On: only blocks marked “Show” stay expanded; everything else collapses (F filters the page; H toggles the block under the mouse)",
   "关闭：所有代码块展开；打开后只展开标记为「展示」的代码块（F 筛全屏；H 开关鼠标所在那一格）": "Off: all blocks expand; when on, only blocks marked “Show” stay expanded (F filters the page; H toggles the block under the mouse)",
-  "独立站日志 68 条": "Standalone log 68 entries"
+  "运行当前格；注释 / 总结渲染 ↔ 编辑": "Run this block; toggle render ↔ edit for line notes and the summary",
+  "先载入一篇 Study，再用 3–5 句写清楚：数据长什么样、背后的规律是什么、答案是多少。": "Load a Study first, then write 3–5 sentences: what the data looks like, what pattern sits behind it, and the answer.",
+  "渲染中：内容完整展开；再按 ⌘↵ 回到编辑。": "Rendered: everything is fully expanded; press ⌘↵ to edit again.",
+  "按 ⌘↵ 渲染成完整的样子；保存后写进 MD 的「## 总结」。": "Press ⌘↵ to render the summary; saving writes it into the MD “## Summary”.",
+  "先载入一篇 Study，再渲染总结。": "Load a Study before rendering the summary.",
+  "还没有总结；按 ⌘↵ 回到编辑，写几句。": "No summary yet; press ⌘↵ to go back and write a few lines.",
+  "独立站日志 69 条": "Standalone log 69 entries"
 }

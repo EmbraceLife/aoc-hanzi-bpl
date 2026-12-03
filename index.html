@@ -275,6 +275,15 @@
     padding:11px 13px;font:13.5px/1.75 inherit;outline:none}
   .summaryInput:focus{border-color:#c18a68;box-shadow:0 0 0 2px rgba(180,82,42,.12)}
   .summaryInput:disabled{background:#f7f2e7;color:#9b9485}
+  .summaryView{box-sizing:border-box;min-height:96px;border:1px solid #d4c8b5;border-radius:10px;
+    background:#fffdf8;color:var(--ink);padding:11px 13px;font:13.5px/1.85 inherit;outline:none}
+  .summaryView:focus{border-color:#c18a68;box-shadow:0 0 0 2px rgba(180,82,42,.12)}
+  .summaryView p{margin:0 0 10px}
+  .summaryView p:last-child{margin-bottom:0}
+  .summaryView ul{margin:0 0 10px;padding-left:1.4em}
+  .summaryView li{margin:3px 0}
+  .summaryView code{font-family:var(--mono);font-size:12.5px;background:#f3ead7;border-radius:5px;padding:1px 4px}
+  .summaryView .summaryEmpty{color:var(--muted)}
   .summaryFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
   .summaryHint{color:var(--muted);font-size:11.5px;line-height:1.55}
   .summaryMeta{font:11px var(--mono);color:var(--muted);white-space:nowrap}
@@ -1167,7 +1176,7 @@
             <span class="keysK">H</span><span>点亮 / 熄灭当前格</span>
             <span class="keysK">A</span><span>边敲边运行</span>
             <span class="keysK">R</span><span>全部重跑</span>
-            <span class="keysK">⌘↵</span><span>运行当前格；注释框渲染 ↔ 编辑</span>
+            <span class="keysK">⌘↵</span><span>运行当前格；注释 / 总结渲染 ↔ 编辑</span>
             <span class="keysK">B</span><span>键盘</span>
             <span class="keysK">/</span><span>搜索</span>
             <span class="keysK">⌘D</span><span>同名多光标</span>
@@ -1201,8 +1210,9 @@
       <span class="summaryMeta" id="summaryMeta">还没有载入 Study</span>
     </div>
     <div class="summaryBody">
+      <div class="summaryView" id="summaryView" tabindex="0" role="document" hidden></div>
       <textarea class="summaryInput" id="summaryText" spellcheck="false" disabled
-        placeholder="先载入一篇 Study，再用 3–5 句写清楚：这题在干什么、关键招式、答案是多少。"></textarea>
+        placeholder="先载入一篇 Study，再用 3–5 句写清楚：数据长什么样、背后的规律是什么、答案是多少。"></textarea>
       <div class="summaryFoot">
         <span class="summaryHint" id="summaryHint">总结会保存进当前 MD 的「## 总结」，搜索只读这里，不读整篇代码。</span>
         <button type="button" class="summarySave" id="saveSummary" disabled>保存总结</button>
@@ -1603,13 +1613,13 @@
 <div class="toast" id="toast"></div>
 
 <script>window.DVKB_SHORTCUT_KEY = 'B';</script>
-<script src="kb/hanzi_data.js?v=0.1.145"></script>
+<script src="kb/hanzi_data.js?v=0.1.146"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.98y"></script>
-<script src="kb/bpl_lite.js?v=0.1.145"></script>
-<script src="kb/step_lang.js?v=0.1.145"></script>
-<script src="kb/step_panel.js?v=0.1.145"></script>
+<script src="kb/bpl_lite.js?v=0.1.146"></script>
+<script src="kb/step_lang.js?v=0.1.146"></script>
+<script src="kb/step_panel.js?v=0.1.146"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -1626,7 +1636,7 @@ let i18nApplyTimer = 0;
 const I18N_SKIP_SELECTOR = [
   'script','style','textarea','input','select','option','code','pre',
   '.labrow','.codePane','#studyRows','#labRows',
-  '#summaryText','#docSelect','#problemSelect',
+  '#summaryText','#summaryView','#docSelect','#problemSelect',
   '#studyToc .tocBody','.searchResults','.myAnimCardTitle','#myAnimPreviewTitle',
   '.lineCommentPop','[data-i18n-ignore]',
 ].join(',');
@@ -1928,7 +1938,7 @@ function bindLanguageToggle(){
 const EYE_SVG = '<svg class="eyeSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12c2.6-4.2 6-6.3 9.8-6.3s7.2 2.1 9.8 6.3c-2.6 4.2-6 6.3-9.8 6.3S4.8 16.2 2.2 12Z"/><circle cx="12" cy="12" r="3.15"/></svg>';
 const S = {
   catalog:null, studyList:null, studyItems:[], vars:new Map(), rows:[], studyRows:[], nextNo:1,
-  bpl:null, bplReady:false, autoAll:true, displayOnly:false, quickStartHidden:false,
+  bpl:null, bplReady:false, autoAll:true, displayOnly:false, summaryView:false, quickStartHidden:false,
   modalItem:null, modalGroup:null, studyLoaded:null, tocActive:null,
   studySummary:'', studySummaryDirty:false, summaryIndex:null, summaryIndexLoading:null,
   folderSummaryIndex:null, folderSummaryIndexLoading:null,
@@ -7293,25 +7303,78 @@ function insertStudySummary(text, summary){
   }
   return body.replace(/\s*$/,'') + '\n\n' + block;
 }
+/* ── 总结的两种看法：编辑 ↔ 渲染（⌘↵ 来回切） ──────────────
+   渲染只改「怎么显示」，不改内容；textarea 里的 Markdown 原文原样留着。 */
+function summaryMdToHtml(src){
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let para = [], list = null;
+  const flushPara = () => { if(para.length){ out.push(`<p>${inlineMd(para.join('\n'))}</p>`); para = []; } };
+  const flushList = () => { if(list){ out.push(`<ul>${list.map(li => `<li>${inlineMd(li)}</li>`).join('')}</ul>`); list = null; } };
+  for(const raw of lines){
+    const line = raw.replace(/\s+$/, '');
+    if(!line.trim()){ flushPara(); flushList(); continue; }
+    const bullet = line.match(/^\s*[-*]\s+(.*)$/);
+    if(bullet){ flushPara(); (list = list || []).push(bullet[1]); continue; }
+    flushList(); para.push(line);
+  }
+  flushPara(); flushList();
+  return out.join('');
+}
+function summaryHintText(){
+  if(!S.studyLoaded) return '总结会保存进当前 MD 的「## 总结」，搜索只读这里，不读整篇代码。';
+  return S.summaryView
+    ? '渲染中：内容完整展开；再按 ⌘↵ 回到编辑。'
+    : '按 ⌘↵ 渲染成完整的样子；保存后写进 MD 的「## 总结」。';
+}
+function updateSummaryHint(){
+  const hint = $('#summaryHint');
+  if(hint) hint.textContent = summaryHintText();
+}
+function setSummaryView(on, opts){
+  const ta = $('#summaryText'), view = $('#summaryView');
+  if(!ta || !view) return;
+  if(on && (!S.studyLoaded || ta.disabled)){
+    toast('先载入一篇 Study，再渲染总结。', true);
+    return;
+  }
+  S.summaryView = !!on;
+  if(on){
+    const text = String(ta.value || '').trim();
+    view.innerHTML = text
+      ? summaryMdToHtml(text)
+      : '<p class="summaryEmpty">还没有总结；按 ⌘↵ 回到编辑，写几句。</p>';
+    ta.hidden = true;
+    view.hidden = false;
+    if(!(opts && opts.noFocus)) view.focus();
+  }else{
+    view.hidden = true;
+    ta.hidden = false;
+    if(!(opts && opts.noFocus)) ta.focus();
+  }
+  updateSummaryHint();
+  scheduleI18n();
+}
 function updateSummaryMeta(){
-  const ta = $('#summaryText'), meta = $('#summaryMeta'), save = $('#saveSummary'), hint = $('#summaryHint');
+  const ta = $('#summaryText'), meta = $('#summaryMeta'), save = $('#saveSummary');
   if(!meta || !save) return;
   if(!S.studyLoaded || !ta){
     meta.textContent = '还没有载入 Study';
     save.disabled = true;
-    if(hint) hint.textContent = '总结会保存进当前 MD 的「## 总结」，搜索只读这里，不读整篇代码。';
+    updateSummaryHint();
     scheduleI18n();
     return;
   }
   const n = String(ta.value || '').trim().length;
   meta.textContent = (n ? `${n} 字` : '空白') + (S.studySummaryDirty ? ' · 未保存' : ' · 已保存');
   save.disabled = !S.studySummaryDirty;
-  if(hint) hint.textContent = '保存后写进 MD 的「## 总结」；搜索索引只读这段，不读整篇代码。';
+  updateSummaryHint();
   scheduleI18n();
 }
 function setSummaryValue(summary, dirty){
   S.studySummary = String(summary || '');
   S.studySummaryDirty = !!dirty;
+  if(S.summaryView) setSummaryView(false, { noFocus:true });
   const ta = $('#summaryText');
   if(ta){
     ta.value = S.studySummary;
@@ -12284,6 +12347,19 @@ async function boot(){
       renderDocList();
       scheduleUserDocSave();
     }
+  });
+  /* ⌘↵：总结在「编辑」和「渲染」之间来回切，和行注释一个手感。 */
+  const summaryToggleKey = e => (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey
+    && (e.code === 'Enter' || e.code === 'NumpadEnter') && !e.isComposing && !e.repeat;
+  $('#summaryText').addEventListener('keydown', e => {
+    if(!summaryToggleKey(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    setSummaryView(true);
+  });
+  $('#summaryView').addEventListener('keydown', e => {
+    if(!summaryToggleKey(e)) return;
+    e.preventDefault(); e.stopPropagation();
+    setSummaryView(false);
   });
   $('#saveSummary').addEventListener('click', async () => {
     if(!S.studyLoaded){ toast('先载入一篇 Study，再保存总结。', true); return; }
