@@ -267,13 +267,62 @@ window.AOC_STEP = (() => {
   }
   /* 大值也给个样子：前 5 项 + 后 5 项，每项剪短；不再只说一句“有多少”。
      只取头尾几个格子，不复制整份数据，所以再大也不慢。 */
+  /* 一个值如果自己就是“包着 N 项”的数组，别只报 N——给点头尾小样。
+     字符串带引号，和引擎打印的样子一致；不然 "9100" 看着像数字 9100。 */
+  const DIG_HEAD = 3, DIG_TAIL = 2, DIG_CHARS = 16;
+  function tokenOf(x) {
+    if (x == null) return '空';
+    if (typeof x === 'string') {
+      const a = Array.from(x);
+      return '"' + (a.length > DIG_CHARS ? a.slice(0, DIG_CHARS).join('') + '…' : x) + '"';
+    }
+    if (typeof x === 'number' || typeof x === 'bigint') return numText(x);
+    if (typeof x === 'boolean') return x ? '$t' : '$f';
+    return '…';
+  }
+  function seqOf(x) {
+    if (!x || typeof x !== 'object') return null;
+    const shape = Array.isArray(x.shape) ? x.shape.map(Number) : null;
+    if (!shape || !shape.length) return null;
+    const data = Array.isArray(x.data) ? x.data : (ArrayBuffer.isView(x.data) ? x.data : null);
+    if (!data) return null;
+    const n = shape.reduce((a, b) => a * b, 1);
+    return { shape, data, n };
+  }
+  function digestOf(x) {
+    const s = seqOf(x);
+    if (!s || s.n <= DIG_HEAD + DIG_TAIL) return null;
+    const inner = s.data[0];
+    if (inner && typeof inner === 'object') return null;
+    const parts = [];
+    for (let i = 0; i < DIG_HEAD; i++) parts.push(tokenOf(s.data[i]));
+    parts.push('…');
+    for (let i = s.n - DIG_TAIL; i < s.n; i++) parts.push(tokenOf(s.data[i]));
+    return `${Number(s.n).toLocaleString()} 项：${parts.join(' ')}`;
+  }
   function shortCell(x) {
     if (x == null) return '空';
+    const dig = digestOf(x);
+    if (dig) return dig;
     if (typeof x === 'number' || typeof x === 'boolean' || typeof x === 'bigint') return numText(x);
     if (typeof x === 'string') { const a = Array.from(x); return a.length > 24 ? a.slice(0, 24).join('') + '…' : x; }
     if (ArrayBuffer.isView(x) || Array.isArray(x)) return `[${Number(x.length).toLocaleString()} 项]`;
     if (x && Array.isArray(x.shape)) return x.shape.map(n => Number(n).toLocaleString()).join('×');
     return '…';
+  }
+  /* 分组数组（比如 40 段区间、每段里几千个字符串）：给“几段 + 一共几项 + 最里面的头 5 尾 5”，
+     这样大小数据看起来一致，也不会只剩一串段长。 */
+  function nestedHeadTail(v) {
+    const top = seqOf(v);
+    if (!top || top.shape.length !== 1 || top.n < 2) return null;
+    const first = seqOf(top.data[0]), last = seqOf(top.data[top.n - 1]);
+    if (!first || !last || !first.n || !last.n) return null;
+    let total = 0;
+    for (let i = 0; i < top.n; i++) { const s = seqOf(top.data[i]); total += s ? s.n : 0; }
+    const head = [], tail = [];
+    for (let i = 0; i < Math.min(KEEP, first.n); i++) head.push(tokenOf(first.data[i]));
+    for (let i = Math.max(0, last.n - KEEP); i < last.n; i++) tail.push(tokenOf(last.data[i]));
+    return `${Number(top.n).toLocaleString()} 段 · 共 ${Number(total).toLocaleString()} 项：${head.join(' ')} … ${tail.join(' ')}`;
   }
   function headTailText(v) {
     if (typeof v === 'string') {
@@ -281,13 +330,15 @@ window.AOC_STEP = (() => {
       if (a.length <= 40) return null;
       return `头 ${a.slice(0, 30).join('')}… 尾 ${a.slice(-30).join('')}（共 ${a.length.toLocaleString()} 个字符）`;
     }
+    const nest = nestedHeadTail(v);
+    if (nest) return nest;
     const arr = Array.isArray(v) ? v
       : ArrayBuffer.isView(v) ? v
       : (v && Array.isArray(v.shape) && v.data != null ? v.data : null);
     if (!arr || !arr.length || arr.length <= 10) return null;
     const head = [], tail = [];
-    for (let i = 0; i < 5; i++) head.push(shortCell(arr[i]));
-    for (let i = arr.length - 5; i < arr.length; i++) tail.push(shortCell(arr[i]));
+    for (let i = 0; i < 5; i++) head.push(tokenOf(arr[i]));
+    for (let i = arr.length - 5; i < arr.length; i++) tail.push(tokenOf(arr[i]));
     const total = Array.isArray(v) ? v.length
       : (v && Array.isArray(v.shape)) ? v.shape.reduce((a, b) => a * b, 1) : arr.length;
     return `${Number(total).toLocaleString()} 项：${head.join(' ')} … ${tail.join(' ')}（中间省略 ${Number(total - 10).toLocaleString()} 项）`;
@@ -420,7 +471,8 @@ window.AOC_STEP = (() => {
         span: [0, cps.length], text: symCode, rawText: rawCode,
         exprText: symCode, rawExprText: rawCode,
         assign: !!tr.assign, assignName: tr.assignName || '',
-        steps: [], probes: [], value: tr.value, display: tr.text || '',
+        /* 文本被剪过就别当全文用：留空，让下面按值自己画（大值会给几段 + 头尾）。 */
+        steps: [], probes: [], value: tr.value, display: tr.clipped ? '' : (tr.text || ''),
         err: tr.err || null, onlyFn: false, covered: false, rest: 0,
         fallback: false, fromTrace: true, ms: tr.ms || 0,
       }],

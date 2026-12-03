@@ -1640,7 +1640,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.152"></script>
+<script src="kb/step_panel.js?v=0.1.153"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2210,6 +2210,7 @@ function toast(msg, bad){
 }
 function fmt(x){
   if(x == null) return '—';
+  if(typeof x === 'object' && typeof x.$digest === 'string') return x.$digest;
   if(Array.isArray(x)) return '[' + x.map(v => fmt(v)).join(' ') + ']';
   if(x && typeof x === 'object' && Array.isArray(x.shape) && x.data){
     const n = x.shape[0];
@@ -2298,6 +2299,13 @@ function bplEvalRaw(code){
 }
 function bplErrText(e){
   return String(e || '').replace(PREF, '').trim().split('\n').slice(0, 4).join('\n');
+}
+/* 带 ?debug=1 打开页面时，把内部状态挂出来，方便在控制台核对真实值。 */
+if(new URLSearchParams(location.search).get('debug') === '1'){
+  window.__AOC_DEBUG = {
+    get S(){ return S; },
+    evalRaw:bplEvalRaw, runRaw:bplRunRaw,
+  };
 }
 
 /* 把一段代码按逻辑行切开：括号没闭合就并上下一行；
@@ -2409,7 +2417,7 @@ async function runBPLChunks(code, trace){
       let shown = '';
       if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
-      rec(c, Object.assign({ value:ev.v, text:clipTraceText(shown) }, tv));
+      rec(c, Object.assign({ value:ev.v, ...traceText(shown) }, tv));
       continue;
     }
     /* 有打印的行：run 一次就够，顺便记下它花了多久。 */
@@ -2429,7 +2437,7 @@ async function runBPLChunks(code, trace){
           let shown = '';
           if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
           items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
-          rec(c, Object.assign({ value:ev.v, text:clipTraceText(shown) }, tv2));
+          rec(c, Object.assign({ value:ev.v, ...traceText(shown) }, tv2));
           continue;
         }
       }else if(def){
@@ -2444,20 +2452,20 @@ async function runBPLChunks(code, trace){
     /* 输出大到几十万字符：前 5 行 + 后 5 行，而且不再回头 eval 一遍。 */
     if(text.length > RESULT_BIG_CHARS){
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplTextPreviewPayload(text) });
-      rec(c, Object.assign({ text:clipTraceText(text) }, tv2));
+      rec(c, Object.assign({ ...traceText(text) }, tv2));
       continue;
     }
     /* 输出小、而且这行本来就不到 150 毫秒：再取一次结构化值很便宜，
        这样数列才会显示成表格而不是一段文字。算得慢的就不算第二遍了。 */
     if(ms >= 150){
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplFastTextPayload(text) });
-      rec(c, Object.assign({ text:clipTraceText(text) }, tv2));
+      rec(c, Object.assign({ ...traceText(text) }, tv2));
       continue;
     }
     const p = bplPayloadFromRun(r, full);
     if(p.error) items.push({ start:c.start, end:c.end, code:c.text, error:p.error });
     else items.push({ start:c.start, end:c.end, code:c.text, payload:p });
-    rec(c, Object.assign({ text:clipTraceText(text) }, tv2));
+    rec(c, Object.assign({ ...traceText(text) }, tv2));
   }
   const okCount = items.filter(x => !x.error && !(x.payload && (x.payload.kind === 'definition' || x.payload.kind === 'noout'))).length;
   const errCount = items.filter(x => x.error).length;
@@ -8316,6 +8324,11 @@ function clipTraceText(t){
   const s = String(t || '');
   return s.length > TRACE_TEXT_MAX ? s.slice(0, TRACE_TEXT_MAX) : s;
 }
+/* 文本被剪过就说清楚：剪过的文本只剩一截，不能当成“这个值就长这样”。 */
+function traceText(t){
+  const s = String(t || '');
+  return s.length > TRACE_TEXT_MAX ? { text:s.slice(0, TRACE_TEXT_MAX), clipped:true } : { text:s, clipped:false };
+}
 function stepTraceOf(info){
   try{
     const rec = S.rows[info.row];
@@ -8332,7 +8345,7 @@ function stepTraceOf(info){
     if(!hit) return null;
     return {
       ready:true, prefixMs:prefix, ms:Number(hit.ms) || 0,
-      value:hit.value, text:hit.text || '', err:hit.err || null,
+      value:hit.value, text:hit.text || '', clipped:!!hit.clipped, err:hit.err || null,
       assign:!!hit.assign, assignName:hit.assignName || '',
       totalMs:Number(tr.totalMs) || 0,
     };
@@ -9088,11 +9101,48 @@ function bplFastTextPayload(text){
   }
   return bplTextPreviewPayload(text);
 }
+/* 一项如果自己又是一个“包着 N 项”的数组，别只报 N——给点头尾小样。
+   字符串要带引号，跟引擎自己打印的样子一致；不然 "9100" 看上去就像数字 9100。 */
+const DIGEST_HEAD = 3, DIGEST_TAIL = 2, DIGEST_CHARS = 16;
+function bplToken(x){
+  if(typeof x === 'string'){
+    const a = Array.from(x);
+    return '"' + (a.length > DIGEST_CHARS ? a.slice(0, DIGEST_CHARS).join('') + '…' : x) + '"';
+  }
+  if(typeof x === 'number') return Number.isInteger(x) ? x.toLocaleString('en-US') : String(+x.toPrecision(6));
+  if(typeof x === 'bigint') return String(x);
+  if(typeof x === 'boolean') return x ? '$t' : '$f';
+  if(x === null || x === undefined) return '$n';
+  return '…';
+}
+function bplSeqOf(x){
+  if(!x || typeof x !== 'object') return null;
+  const shape = Array.isArray(x.shape) ? Array.from(x.shape).map(Number) : null;
+  if(!shape || !shape.length) return null;
+  const data = bplDataArray(x);
+  if(!data) return null;
+  const n = shape.reduce((a, b) => a * b, 1);
+  return { shape, data, n };
+}
+function bplDigestOf(x){
+  const s = bplSeqOf(x);
+  if(!s || s.n <= DIGEST_HEAD + DIGEST_TAIL) return null;
+  const inner = s.data[0];
+  if(inner && typeof inner === 'object') return null;     // 再深一层先不摊，留给下面的段落汇总
+  const parts = [];
+  for(let i = 0; i < DIGEST_HEAD; i++) parts.push(bplToken(s.data[i]));
+  parts.push('…');
+  for(let i = s.n - DIGEST_TAIL; i < s.n; i++) parts.push(bplToken(s.data[i]));
+  return `${fmt(s.n)} 项：${parts.join(' ')}`;
+}
 function bplClipCell(x){
   if(typeof x === 'string' && x.length > PREVIEW_CELL_CHARS){
     return x.slice(0, PREVIEW_CELL_CHARS) + `…（这一项共 ${fmt(x.length)} 个字符）`;
   }
   if(x && typeof x === 'object'){
+    /* $digest = 已经排好版的说明文字，别再当成字符串加一层引号。 */
+    const dig = bplDigestOf(x);
+    if(dig) return { $digest:dig };
     const n = bplItemCount(x);
     if(n > PREVIEW_CELL_CHARS) return `[共 ${fmt(n)} 项]`;
   }
@@ -9124,7 +9174,10 @@ function bplBigPreview(v){
     const items = [];
     for(let i = 0; i < hn; i++) items.push(bplClipCell(bplCell(flat[i])));
     for(let i = n - tn; i < n; i++) items.push(bplClipCell(bplCell(flat[i])));
-    return { kind:'series', preset:true, items, row_count:n };
+    /* 类型按“原值”判，不按剪过的小样判：剪完都成了文字，容易误报成字符串。 */
+    const typeText = bplTypeInfo(Array.from(flat).slice(0, 50)).text;
+    return { kind:'series', preset:true, items, row_count:n,
+      typeText, nested:typeText.indexOf('嵌套') >= 0 };
   }
   return null;
 }
@@ -9160,6 +9213,7 @@ function bplTypeOf(x){
   if(typeof x === 'string') return 'string';
   if(typeof x === 'boolean') return 'bool';
   if(Array.isArray(x)) return 'nested';
+  if(x && typeof x === 'object' && typeof x.$digest === 'string') return 'nested';
   if(x && typeof x === 'object' && x.shape) return 'nested';
   return 'other';
 }
@@ -9289,8 +9343,9 @@ function payloadSummary(p){
   }
   if(p.kind === 'series'){
     const ti = bplTypeInfo(p.items);
+    const tt = p.typeText || ti.text;
     const pv = resultPreview(p.row_count);
-    return `${box}数列 · ${fmt(p.row_count)} 项${ti.text ? ' · ' + ti.text : ''}${pv.truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
+    return `${box}${p.nested ? '嵌套数组' : '数列'} · ${fmt(p.row_count)} 项${tt ? ' · ' + tt : ''}${pv.truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
   }
   if(p.kind === 'scalar') return box + '标量 · 数字';
   if(p.kind === 'exact') return box + ((p.text === '$t' || p.text === '$f') ? '布尔' : '精确值');
@@ -9407,9 +9462,10 @@ function renderPayloadCore(p, meta){
     const nums = rawItems.filter(x => typeof x === 'number' && isFinite(x));
     const lo = nums.length ? Math.min(...nums) : null, hi = nums.length ? Math.max(...nums) : null;
     const numeric = nums.length === rawItems.length && nums.length > 0;
-    const nested = rawItems.some(x => Array.isArray(x));
+    const nested = !!p.nested || rawItems.some(x => Array.isArray(x));
     const ti = bplTypeInfo(rawItems);
-    let head = `<div class="statLine">${box}${nested ? '嵌套数组' : '数列'} · ${fmt(p.row_count)} 项${ti.text ? ' · ' + ti.text : ''}${truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
+    const tt = p.typeText || ti.text;
+    let head = `<div class="statLine">${box}${nested ? '嵌套数组' : '数列'} · ${fmt(p.row_count)} 项${tt ? ' · ' + tt : ''}${truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
     if(numeric && rawItems.length > 1 && !p.preset) head += ` · min ${fmt(lo)} · max ${fmt(hi)}`;
     head += '</div>';
     let body;
