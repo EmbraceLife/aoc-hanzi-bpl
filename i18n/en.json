@@ -299,7 +299,7 @@
   " · 已保存": " · saved",
   "字": " chars",
   "官方题面 ↗": "Official statement ↗",
-  "点击展开 / 收起题面": "Click to expand / collapse statement",
+  "点击展开 / 收起题面": "Click to expand / collapse the statement",
   "还没有这一问的题面。可以点“编辑”补上，或先留空。": "No statement for this part yet. Use Edit to add one, or leave it blank.",
   "第一问": "Part 1",
   "第二问": "Part 2",
@@ -577,5 +577,6 @@
   "按 ⌘↵ 渲染成完整的样子；保存后写进 MD 的「## 总结」。": "Press ⌘↵ to render the summary; saving writes it into the MD “## Summary”.",
   "先载入一篇 Study，再渲染总结。": "Load a Study before rendering the summary.",
   "还没有总结；按 ⌘↵ 回到编辑，写几句。": "No summary yet; press ⌘↵ to go back and write a few lines.",
-  "独立站日志 69 条": "Standalone log 69 entries"
+  "独立站日志 69 条": "Standalone log 69 entries",
+  "点文字直接改 · ⌘↵ 渲染 / 回到编辑": "Click the text to edit · ⌘↵ render / back to edit"
 }
