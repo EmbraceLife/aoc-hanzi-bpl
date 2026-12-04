@@ -1700,7 +1700,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.162"></script>
+<script src="kb/step_panel.js?v=0.1.163"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2313,7 +2313,7 @@ function nextDefaultVar(prefix){
 async function bootBPL(){
   const pill = $('#bplState');
   try{
-    const mod = await import('./engine/basedpl_wasm.js?v=0.1.98');
+    const mod = await import('./engine/basedpl_wasm.js?v=0.1.101');
     const res = await fetch('engine/bpl-core.wasm', { cache:'no-store' });
     if(!res.ok) throw new Error('取不到引擎文件（' + res.status + '）');
     const buf = new Uint8Array(await res.arrayBuffer());
@@ -2323,7 +2323,7 @@ async function bootBPL(){
     S.bpl = new mod.Session();
     S.bplReady = true;
     if(window.AOC_STEP) window.AOC_STEP.configure({
-      prefix:PREF, version:'0.1.98',
+      prefix:PREF, version:'0.1.101',
       displayMode:(new URLSearchParams(location.search).get('stepDisplay')==='legacy'?'legacy':'engine'),
       getModule:async () => S.bplMod,
       getSeed:stepSeedItems,
@@ -2346,7 +2346,7 @@ async function bootBPL(){
       afterLive:() => { S.runCache.clear(); }
     });
     pill.className = 'pill ok';
-    pill.innerHTML = '<span class="dot"></span>BPL 0.1.98 就绪';
+    pill.innerHTML = '<span class="dot"></span>BPL 0.1.101 就绪';
   }catch(e){
     pill.className = 'pill bad';
     pill.innerHTML = '<span class="dot"></span>BPL 起不来';
