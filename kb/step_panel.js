@@ -792,9 +792,46 @@ window.AOC_STEP = (() => {
     if (!avail) return;
     el.style.fontSize = Math.max(7, Math.min(BASE_CODE_FS, avail / (1.2 * L))).toFixed(2) + 'px';
   }
+  /* 大值也给一份“展开”：前 5 行 + 后 5 行，每行前 5 个 + 后 5 个。
+     只读这几十个格子，不复制整份数据，200 万项也一样快。 */
+  const VIEW = 5;
+  function rowIdx(n) {
+    if (n <= VIEW * 2) return Array.from({ length: n }, (_, i) => i);
+    return [0, 1, 2, 3, 4, '…'].concat(Array.from({ length: VIEW }, (_, i) => n - VIEW + i));
+  }
+  function rowBits(x) {
+    const s = seqOf(x);
+    if (!s) return tokenOf(x);
+    const n = s.n;
+    if (!n) return '空';
+    if (n <= VIEW * 2) {
+      const parts = []; for (let i = 0; i < n; i++) parts.push(tokenOf(s.data[i]));
+      return parts.join(' ');
+    }
+    const parts = [];
+    for (let i = 0; i < VIEW; i++) parts.push(tokenOf(s.data[i]));
+    parts.push('…');
+    for (let i = n - VIEW; i < n; i++) parts.push(tokenOf(s.data[i]));
+    return parts.join(' ');
+  }
+  function bigExpansion(v) {
+    const top = seqOf(v);
+    if (!top || top.shape.length !== 1 || top.n < 2) return null;
+    let shaped = false;
+    for (let i = 0; i < Math.min(top.n, 2); i++) {
+      const it = top.data[i];
+      if (it && typeof it === 'object') { shaped = true; break; }
+    }
+    if (!shaped) return null;
+    const idx = rowIdx(top.n), cut = idx.includes('…');
+    return {
+      label: cut ? `展开：${Number(top.n).toLocaleString()} 项（前 ${VIEW} + 后 ${VIEW}，每行前 ${VIEW} + 后 ${VIEW}）`
+        : `展开：${Number(top.n).toLocaleString()} 项`,
+      lines: idx.map(i => i === '…' ? '…' : `[${i}] ${rowBits(top.data[i])}`),
+    };
+  }
   function appendExpanded(meta, v) {
-    if (tooBig(v)) return;
-    const t = expandedTrace(v);
+    const t = tooBig(v) ? bigExpansion(v) : expandedTrace(v);
     if (!t) return;
     const box = h('div', { class: 'stepExpand' });
     box.append(h('b', {}, t.label), '\n', t.lines.join('\n'));
