@@ -1700,7 +1700,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.161"></script>
+<script src="kb/step_panel.js?v=0.1.162"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2329,7 +2329,21 @@ async function bootBPL(){
       getSeed:stepSeedItems,
       getNames:() => Array.from(S.vars.keys()),
       getTrace:stepTraceOf,
-      getStateSeq:() => S.stateSeq
+      getStateSeq:() => S.stateSeq,
+      /* 逐步面板优先用「正在用的那个会话」：变量已经在那儿了，不用把前面的代码重放一遍。
+         只有会话空闲（没有代码块在跑）时才借给它，免得两边抢同一个会话。 */
+      getLiveSession:() => (S.bplReady && S.bpl && !runActive ? S.bpl : null),
+      /* 这一格的代码和上次跑的一模一样，才说明会话里现在就是它跑完的状态。 */
+      rowLive:info => {
+        const rec = S.rows[info && info.row];
+        const tr = rec && rec.stepTrace;
+        if(!tr) return false;
+        const full = String((rec.tas && rec.tas[info.lang] && rec.tas[info.lang].value) || '').trim();
+        return tr.code === full;
+      },
+      /* 借会话算过之后，把“跑过的结果”缓存清掉：会话里的值可能被面板动过，
+         再拿旧缓存当答案就可能是错的。 */
+      afterLive:() => { S.runCache.clear(); }
     });
     pill.className = 'pill ok';
     pill.innerHTML = '<span class="dot"></span>BPL 0.1.98 就绪';
@@ -8641,6 +8655,13 @@ function studyUsesAocData(){
    不依赖数据格有没有跑完、结果面板是不是恢复的——Study 的第一格就能拿到 s / d。 */
 /* 逐步面板要用的“前情提要”：先把 AoC 数据格和当前行之前的代码重放一遍，
    这样展开第 N 行时，变量池和用户真正跑的时候一模一样。 */
+/* 一格上次跑花了多久（毫秒）。逐步面板重放前情时，太重的一格就不重放了——
+   要么改用活会话（变量本来就在），要么直接看 run 时留下的 trace。 */
+function cellCostMs(r){
+  const tr = r && r.stepTrace;
+  const ms = tr && Number(tr.totalMs);
+  return ms > 0 ? ms : 0;
+}
 function stepSeedItems(rowIndex, code, lang, start){
   const out = [];
   const rowBody = r => String(r && r.tas && r.tas[r.lang] && r.tas[r.lang].value || '').trim();
@@ -8649,19 +8670,19 @@ function stepSeedItems(rowIndex, code, lang, start){
   if(wantData){
     for(const r of S.rows){
       if(r.study || !AOC_DATA_TAGS.has(r.tag)) continue;
-      const c = rowBody(r); if(c) out.push({ code:c, lang:r.lang });
+      const c = rowBody(r); if(c) out.push({ code:c, lang:r.lang, ms:cellCostMs(r) });
     }
   }
   for(let i = 0; i < rowIndex; i++){
     const r = S.rows[i];
     if(!r || r === rec) continue;
     if(!r.study && AOC_DATA_TAGS.has(r.tag)) continue;
-    const c = rowBody(r); if(c) out.push({ code:c, lang:r.lang });
+    const c = rowBody(r); if(c) out.push({ code:c, lang:r.lang, ms:cellCostMs(r) });
   }
   if(start > 0 && rec){
     const full = String(rec.tas && rec.tas[lang] && rec.tas[lang].value || '');
     for(const c of splitCodeChunks(full)){
-      if(c.start < start) out.push({ code:c.text, lang });
+      if(c.start < start) out.push({ code:c.text, lang, ms:0 });
     }
   }
   return out;

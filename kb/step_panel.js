@@ -6,7 +6,8 @@ window.AOC_STEP = (() => {
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
-  let cfg = { getModule: null, getSeed: null, prefix: '', version: '', getTrace: null, getStateSeq: null };
+  let cfg = { getModule: null, getSeed: null, prefix: '', version: '', getTrace: null, getStateSeq: null,
+    getLiveSession: null, rowLive: null, afterLive: null };
   /* 前面的代码重放一遍要多久，超过这个数就不现场算了：
      直接用 Run 时记下的那一行（trace），面板秒开。 */
   const TRACE_PREFIX_MS = 150;
@@ -14,6 +15,9 @@ window.AOC_STEP = (() => {
   const TRACE_CHUNK_MS = 800;
   /* 真要现场算，重放也必须有上限，否则一开就是十几秒的假死。 */
   const REPLAY_BUDGET_MS = 400;
+  /* 前情里单独一格就超过这个数，就别重放它：
+     一格 10 秒的大数据，重放它等于把整页再跑一遍。 */
+  const REPLAY_ITEM_MAX_MS = 1200;
   const secs = ms => (Number(ms) || 0) / 1000;
   const configure = c => { cfg = Object.assign(cfg, c || {}); };
 
@@ -546,16 +550,26 @@ window.AOC_STEP = (() => {
     const B = BPL();
     if (!B) return null;
     const force = !!(opts && opts.force);
-    if (!force && cfg.getTrace) {
-      let tr = null;
+    let tr = null;
+    if (cfg.getTrace) {
       try { tr = cfg.getTrace({ row: opts && opts.row, start: opts && opts.start, code: rawCode, lang: opts && opts.lang }); } catch (e) { tr = null; }
-      if (tr && tr.ready && (tr.prefixMs > TRACE_PREFIX_MS || (tr.ms || 0) > TRACE_CHUNK_MS)) return planFromTrace(tr, rawCode, symCode);
     }
+    const traceHeavy = !!(tr && tr.ready && ((tr.prefixMs || 0) > TRACE_PREFIX_MS || (tr.ms || 0) > TRACE_CHUNK_MS));
+    /* 重活一律不现场算：直接用 Run 时记下的那一行。 */
+    if (!force && traceHeavy) return planFromTrace(tr, rawCode, symCode);
+    /* 会话里已经有全部变量时，直接借它来拆这一步——
+       这样“点开逐步执行”永远只算这一步，绝不会把前面的代码重跑一遍。 */
+    let live = null;
+    try {
+      if (cfg.rowLive && cfg.rowLive(opts || {}) && cfg.getLiveSession) live = cfg.getLiveSession();
+    } catch (e) { live = null; }
+    /* 借不到活会话，又有 trace：看 trace，不重放。 */
+    if (!live && !force && tr && tr.ready) return planFromTrace(tr, rawCode, symCode);
     const mod = await cfg.getModule();
     if (!mod) return null;
     const prefix = cfg.prefix || '';
     const budget = force ? 0 : REPLAY_BUDGET_MS;
-    const draft = new mod.Session();
+    const draft = live || new mod.Session();
     /* 引擎的显示文本是 0.1.98 的显示层；lite 只算值。
        这里只用 run 的显示副作用，不改值；没有输出就回退旧结果文字。
        大值不再跑第二遍：嵌套数组的显示文本不会被头尾截断，
@@ -575,18 +589,22 @@ window.AOC_STEP = (() => {
       } catch (e) { return ''; }
       return text.length > MAX_CHARS ? '' : text;
     };
+    /* 重放前情：一格一格来。单独就超过 REPLAY_ITEM_MAX_MS 的格子直接跳过——
+       重放它等于把整页再跑一遍，用户点开的是这一步，不是那一格。 */
     const replay = (sess, capMs) => {
       const t0 = performance.now();
+      let skipped = 0;
       for (const s of seedItems || []) {
         const code = String(s.code || '');
         if (!code.trim()) continue;
+        if ((Number(s.ms) || 0) > REPLAY_ITEM_MAX_MS) { skipped++; continue; }
         try { sess.run(prefix + engineCode(code), () => {}); } catch (e) {}
-        if (capMs && performance.now() - t0 > capMs) return { ok: false, ms: Math.round(performance.now() - t0) };
+        if (capMs && performance.now() - t0 > capMs) return { ok: false, ms: Math.round(performance.now() - t0), skipped };
       }
-      return { ok: true, ms: Math.round(performance.now() - t0) };
+      return { ok: true, ms: Math.round(performance.now() - t0), skipped };
     };
-    const rep0 = replay(draft, budget);
-    if (!rep0.ok) return { aborted: true, prefixMs: rep0.ms, total: 1, groups: [] };
+    const rep0 = live ? { ok: true, ms: 0, skipped: 0 } : replay(draft, budget);
+    if (!rep0.ok) return { aborted: true, prefixMs: rep0.ms, skippedSeeds: rep0.skipped || 0, total: 1, groups: [] };
     const cps = Array.from(symCode);
     const rawCps = Array.from(String(rawCode || ''));
     /* lite 解析器用 ASCII 占位名，引擎则直接用原始汉字和别名。
@@ -599,9 +617,9 @@ window.AOC_STEP = (() => {
          整段就是 7 秒，点开逐步面板等于又卡一次），改成按行顺推 + 同一条预算，
          每行只给“这一行算出的值”。 */
       const lines = splitLines(cps);
-      const walk = new mod.Session();
-      const repFallback = replay(walk, budget);
-      if (!repFallback.ok) return { aborted: true, prefixMs: repFallback.ms, total: 1, groups: [] };
+      const walk = live || new mod.Session();
+      const repFallback = live ? { ok: true, ms: 0, skipped: 0 } : replay(walk, budget);
+      if (!repFallback.ok) return { aborted: true, prefixMs: repFallback.ms, skippedSeeds: repFallback.skipped || 0, total: 1, groups: [] };
       const BUDGET = 900, t0 = performance.now();
       const late = () => performance.now() - t0 > BUDGET;
       const groups = [];
@@ -632,7 +650,7 @@ window.AOC_STEP = (() => {
         const display = displayOf(walk, symCode, value);
         return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
       }
-      return { groups, verified:true, total: lines.filter(l => cps.slice(l[0], l[1]).join('').trim()).length, truncated, ms: Math.round(performance.now() - t0) };
+      return { groups, verified:true, live:!!live, skippedSeeds:repFallback.skipped || 0, total: lines.filter(l => cps.slice(l[0], l[1]).join('').trim()).length, truncated, ms: Math.round(performance.now() - t0) };
     }
     const nodes = plan.nodes || [];
     if (!nodes.length) return null;
@@ -644,9 +662,9 @@ window.AOC_STEP = (() => {
        以前是“每句开一个空会话，把前面所有句子重放一遍”——
        17 句就要把 200 万项的数据重算十几遍（实测重放到第 24 句单次就 10 秒）。
        现在只算一遍；再配一道时间预算，超时就停下，把已经算好的部分交出去。 */
-    const walk = new mod.Session();
-    const repWalk = replay(walk, budget);
-    if (!repWalk.ok) return { aborted: true, prefixMs: repWalk.ms, total: 1, groups: [] };
+    const walk = live || new mod.Session();
+    const repWalk = live ? { ok: true, ms: 0, skipped: 0 } : replay(walk, budget);
+    if (!repWalk.ok) return { aborted: true, prefixMs: repWalk.ms, skippedSeeds: repWalk.skipped || 0, total: 1, groups: [] };
     /* 平时 0.9 秒就收手，绝不让点开变成假死；
        只有用户主动点「精确展开每一步」时，才放到 8 秒真算一次。 */
     const BUDGET_MS = force ? 8000 : 900, started = performance.now();
@@ -795,7 +813,7 @@ window.AOC_STEP = (() => {
       const display = displayOf(draft, symCode, value);
       return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
     }
-    return { groups, verified, total: nodes.length, truncated, ms: Math.round(performance.now() - started) };
+    return { groups, verified, live:!!live, skippedSeeds:repWalk.skipped || 0, total: nodes.length, truncated, ms: Math.round(performance.now() - started) };
   }
 
   /* ── 渲染 ─────────────────────────────────────────────────── */
@@ -1015,6 +1033,7 @@ window.AOC_STEP = (() => {
       return;
     }
     if (!plan) { body.replaceChildren(note('该代码的逐步展开暂不可用。结果照常显示。')); return; }
+    if (plan.live && cfg.afterLive) { try { cfg.afterLive(); } catch (e) {} }
     if (!plan.fromTrace) rememberPlan(key, plan);
     drawPlan(plan, host, info, raw, symCode);
   }
