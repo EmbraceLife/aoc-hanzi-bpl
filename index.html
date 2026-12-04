@@ -1203,7 +1203,7 @@
           <span class="keysTypes">
             <span class="keysTypesHead">三种代码块 <i>＋ 只加同类</i></span>
             <span class="keysTypeK">数据</span><span class="keysTypeV">题目样例 / 输入 · R 一起跑</span>
-            <span class="keysTypeK">Study</span><span class="keysTypeV">正式步骤 · R 全部重跑</span>
+            <span class="keysTypeK">Study</span><span class="keysTypeV">正式步骤 · R 整页重跑</span>
             <span class="keysTypeK">Experiment</span><span class="keysTypeV">独立知识点 · 单独点跑</span>
           </span>
           <span class="keysGrid">
@@ -1221,7 +1221,7 @@
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">H</span><span>点亮 / 熄灭当前格</span>
             <span class="keysK">A</span><span>边敲边运行</span>
-            <span class="keysK">R</span><span>全部重跑</span>
+            <span class="keysK">R</span><span>整页重跑</span>
             <span class="keysK">⌘↵</span><span>运行当前格；注释 / 总结渲染 ↔ 编辑</span>
             <span class="keysK">B</span><span>键盘</span>
             <span class="keysK">/</span><span>搜索</span>
@@ -1302,7 +1302,7 @@
         <span class="problemPick">Study</span>
         <button type="button" class="miniBtn primary" id="studyLoadCurrent" title="从当前“我的关卡”重新载入 Study 代码格" disabled>载入实验</button>
         <button type="button" class="miniBtn" id="studyNew" title="在当前“我的关卡”里新建一个空白 Study 代码格" disabled>＋ 新建 Study</button>
-        <button type="button" class="miniBtn" id="studyRunAll" title="重新运行当前 Study 里的全部代码格（快捷键 R）" aria-keyshortcuts="R" disabled>全部重跑</button>
+        <button type="button" class="miniBtn" id="studyRunAll" title="整页重跑：按顺序跑一遍页面上所有代码格（数据、Study、讲透都算；快捷键 R）" aria-keyshortcuts="R" disabled>全部重跑</button>
       </div>
       <div class="problemBar docBar folderBar">
         <span class="problemPick">文件夹</span>
@@ -1665,7 +1665,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.159"></script>
+<script src="kb/step_panel.js?v=0.1.160"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2211,7 +2211,8 @@ function handleShortcut(e){
     if(window.DVKB && window.DVKB.cycle) window.DVKB.cycle();
     else $('#kbCycle')?.click();
   }else if(action === 'runAll'){
-    runAllStudy();
+    /* R：整页所有代码格（数据 / Study / 讲透）。只想跑当前这一篇 Study 时用「全部重跑」按钮旁边的状态提示确认范围。 */
+    runAllCodeBlocks();
   }else if(action === 'display'){
     toggleDisplayOnly();
   }else if(action === 'hideBlock'){
@@ -2406,7 +2407,7 @@ function bplNoOutputPayload(code){
   if(assign) return { kind:'noout', name:assign.name, label:assign.label };
   return { kind:'noout', name:'', label:'语句' };
 }
-async function runBPLChunks(code, trace){
+async function runBPLChunks(code, trace, stop){
   const items = [];
   const tAll = performance.now();
   /* 顺手把每一行“算完那一刻的值”记下来：存的是引擎给的引用，不复制数据，
@@ -2414,6 +2415,8 @@ async function runBPLChunks(code, trace){
   const tr = trace || null;
   const rec = (c, o) => { if(tr) tr.push(Object.assign({ start:c.start, end:c.end, code:c.text }, o)); };
   for(const c of splitCodeChunks(code)){
+    /* 你按了别的格子：这一格立刻停手，别把两格的结果搅在一起。 */
+    if(stop && stop()) throw RUN_ABORT;
     if(isCommentOnly(c.text)) continue;
     /* 每行之间让出一次主线程：单行最长也就两三秒，页面不会攒成十几秒的假死，
        而且中间你能看见进度，而不是一个冻住的“正在算…”。 */
@@ -8652,7 +8655,11 @@ function syncStudyActionButtons(){
   const newBtn = $('#studyNew');
   if(newBtn) newBtn.disabled = !S.currentDocId || S.demoActive;
   const run = $('#studyRunAll');
-  if(run) run.disabled = !S.studyRows.length;
+  /* 整页重跑不再依赖“当前载入了哪一篇 Study”：只要页面上有写了代码的格子，这个按钮就有意义。 */
+  if(run) run.disabled = !(S.rows || []).some(rec => {
+    const ta = rec.tas && rec.tas[rec.lang];
+    return !!(ta && String(ta.value || '').trim());
+  });
 }
 function withStudyComment(code, zh){
   const c = String(code || '').replace(/\r\n?/g, '\n').trim();
@@ -8777,13 +8784,17 @@ async function runAllStudy(opts = {}){
   const rows = S.studyRows.slice();
   const total = rows.length;
   let done = 0;
+  /* seedAocData 里那些 quiet 运行不算“你手动按的”，所以这句要在它之后取。 */
+  const manualAtStart = runManual;
   let aborted = false;
   for(const rec of rows){
     if(generation !== studyLoadGeneration || !S.studyRows.includes(rec)){ aborted = true; break; }
+    /* 你手动按了某一格：整批让路，别跟你抢会话。 */
+    if(runManual !== manualAtStart){ aborted = true; break; }
     while(rec.running) await new Promise(r => setTimeout(r, 120));
     if(generation !== studyLoadGeneration || !S.studyRows.includes(rec)){ aborted = true; break; }
     if(status) status.textContent = `${runLabel}：${done + 1} / ${total}…`;
-    await runCard(rec, false);
+    await runCard(rec, false, { batch:true });
     // 给 BPL 会话一点收尾时间，避免下一格开跑时上一格还有事件在排队。
     await new Promise(r => setTimeout(r, 600));
     done++;
@@ -8793,6 +8804,41 @@ async function runAllStudy(opts = {}){
   if(aborted) return;
   if(status) status.textContent = `${runLabel}完成：${done} / ${total} 个代码格。红框就是出错的那一格。`;
   toast(`${runLabel}完成：${done} 格`);
+}
+/* R（和「全部重跑」按钮）：整页从上到下，凡是写了代码的格子都跑一遍——数据格、Study 格、讲透格，一格不落。
+   和上面 runAllStudy 的分工：那个只认“当前这一篇 Study”，载入时自动跑用；
+   这个是“把这一页整个跑通”，所以按 S.rows 的文档顺序走，看到哪格跑哪格。 */
+async function runAllCodeBlocks(){
+  if(S.studyRunning) return;
+  if(!S.bplReady || !S.bpl){ toast('BPL 还在启动，稍等一下再按 R。', true); return; }
+  const planned = (S.rows || []).filter(rec => {
+    const ta = rec.tas && rec.tas[rec.lang];
+    return !!(ta && String(ta.value || '').trim());
+  });
+  if(!planned.length){ toast('页面上还没有写了代码的格子。', true); return; }
+  const generation = studyLoadGeneration;
+  S.studyRunning = true;
+  const btn = $('#studyRunAll');
+  const status = $('#studyStatus');
+  if(btn) btn.disabled = true;
+  for(const rec of S.rows) { clearTimeout(rec.autoTimer); rec.autoTimer = null; rec.autoPending = false; }
+  seedAocData();
+  let done = 0;
+  const manualAtStart = runManual - 0;
+  for(const rec of planned){
+    if(generation !== studyLoadGeneration || !S.rows.includes(rec)) break;
+    if(runManual !== manualAtStart) break;   // 你手动按了别的格：整批让路
+    while(rec.running) await new Promise(r => setTimeout(r, 120));
+    if(generation !== studyLoadGeneration || !S.rows.includes(rec)) break;
+    if(status) status.textContent = `全部重跑（整页）：第 ${done + 1} / ${planned.length} 格…`;
+    await runCard(rec, false, { batch:true });
+    await new Promise(r => setTimeout(r, 600));
+    done++;
+  }
+  S.studyRunning = false;
+  syncStudyActionButtons();
+  if(status) status.textContent = `全部重跑（整页）完成：${done} / ${planned.length} 个代码格。`;
+  toast(`全部重跑完成：${done} 格`);
 }
 function lineCommentMeta(rec, lang){
   const m = rec && rec.lineComments && rec.lineComments[lang] || {};
@@ -12437,7 +12483,39 @@ function renderResultForLang(rec, lang){
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();
 }
-async function runCard(rec, quiet){
+/* 打断用的哨兵：新的一次运行会把旧的那次顶掉，旧的那次在下一行开始前就停手。 */
+const RUN_ABORT = { aocRunAbort:true };
+let runToken = 0;
+let runManual = 0;
+let runBatchId = 0;
+/* 同一时刻只让一格占用会话：两格同时跑一个 BPL 会话会互相打断，
+   小格会被拖慢，结果还可能串（实测：大格还在跑时点小格，小格 7.7 秒才出、还多出 3 段出错）。
+   所以这里排一条队：谁先按谁先跑，后面的格子等前面跑完，界面先显示“排队中”。 */
+let runChain = Promise.resolve();
+let runActive = 0;
+function runCard(rec, quiet, opts = {}){
+  const my = ++runToken;            // 谁最后按，谁说了算：还在跑的那次会在下一行开始前停手
+  const isBatch = !!opts.batch;
+  if(!isBatch) runManual++;         // 手动跑一格：正在整批跑的那一轮要收手
+  if(!quiet && startedCount() > 0){
+    rec.resHead.className = 'resHead';
+    rec.resHead.querySelector('strong').textContent = '结果';
+    rec.resCount.textContent = langLabel(rec.lang) + ' · 排队中…（上一格正在收手）';
+    rec.resBody.innerHTML = '<div class="placeholder">上一格还在跑，它一停就轮到你这格。</div>';
+  }
+  let started = false;
+  const job = runChain.catch(() => {}).then(() => {
+    if(my !== runToken) return;      // 还没轮到就被更新的按键顶掉了
+    started = true; runActive++;
+    return runCardNow(rec, quiet, my);
+  }).finally(() => { if(started) runActive = Math.max(0, runActive - 1); });
+  runChain = job.catch(() => {});
+  return job;
+}
+function startedCount(){ return runActive; }
+async function runCardNow(rec, quiet, my){
+  const stop = () => typeof my === 'number' && my !== runToken;
+  if(stop()) return;
   if(rec.langSel && rec.tas && rec.tas[rec.langSel.value]) rec.lang = rec.langSel.value;
   const runLang = rec.lang;
   const code = (rec.tas[runLang] ? rec.tas[runLang].value : '').trim();
@@ -12471,7 +12549,7 @@ async function runCard(rec, quiet){
       if(chunks.length > 1){
         const trace = [];
         const tRun = performance.now();
-        payload = await runBPLChunks(code, trace);
+        payload = await runBPLChunks(code, trace, stop);
         rec.stepTrace = { code, chunks:trace, totalMs:Math.round(performance.now() - tRun) };
       }else{
         const full = PREF + code;
@@ -12529,6 +12607,14 @@ async function runCard(rec, quiet){
     paintResultLayout(rec);
     S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
   }catch(e){
+    /* 被你按的另一格顶掉了：不是错，是主动停手，别把半截结果当答案。 */
+    if(e && e.aocRunAbort){
+      rec.resHead.className = 'resHead';
+      rec.resHead.querySelector('strong').textContent = '结果';
+      rec.resCount.textContent = '已打断：你按了另一格';
+      rec.resBody.innerHTML = '<div class="placeholder">你按了别的格子，这一格就停手了（结果不作数）。按 ⌘↵ 可以重跑它。</div>';
+      return;
+    }
     rec.resHead.className = 'resHead bad';
     rec.resHead.querySelector('strong').textContent = '出错';
     rec.resCount.textContent = langLabel(runLang);
@@ -12780,7 +12866,7 @@ async function boot(){
   $('#shareToken').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); createShareGist(); } });
   $('#studyLoadCurrent').addEventListener('click', loadCurrentStudy);
   $('#studyNew').addEventListener('click', startNewStudy);
-  $('#studyRunAll').addEventListener('click', runAllStudy);
+  $('#studyRunAll').addEventListener('click', runAllCodeBlocks);
   $('#docPickFolder').addEventListener('click', () => pickFolder());
   $('#docFolderSave').addEventListener('click', async () => {
     if(!S.currentDocId || S.demoActive) return;
