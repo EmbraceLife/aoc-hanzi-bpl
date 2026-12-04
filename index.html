@@ -511,6 +511,17 @@
   .diagItem.bare[open].hasScroll > .diagVal{padding-right:17px}
   .diagItem.bare[open].hasScroll > .diagScroll{display:block;position:absolute;right:2px;width:11px;z-index:6;
     border-radius:11px;background:rgba(201,184,156,.30);touch-action:none}
+
+  /* 「全部展开」点亮时：每一行自己的滚动条撤掉，内容全给出来；
+     要看很长的一列就滚整张结果面板，不再卡在每一行里。关掉就恢复原样。 */
+  .resCard.allExpand .diagWrap.lineAligned .diagItem.bare[open] > .diagVal{
+    max-height:none;
+    overflow:visible;
+    overscroll-behavior:auto;
+  }
+  .resCard.allExpand .diagItem.bare[open].hasScroll > .diagVal{padding-right:10px}
+  .resCard.allExpand .diagItem.bare[open].hasScroll > .diagScroll{display:none}
+
   .diagScrollThumb{position:absolute;left:2px;width:7px;border-radius:8px;background:#b9a789;cursor:grab;
     box-shadow:0 0 0 1px rgba(255,253,248,.45)}
   .diagVal .statLine{margin-bottom:4px}
@@ -1652,7 +1663,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.156"></script>
+<script src="kb/step_panel.js?v=0.1.157"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -9828,6 +9839,8 @@ function applyAllExpand(card, on){
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.classList.toggle('on', on);
   }
+  /* 给整张卡打个记号：点亮时（1）每行内部不再自己滚，（2）鼠标离开也不收。 */
+  card.classList.toggle('allExpand', !!on);
   card.querySelectorAll('.resBody .diagItem').forEach(it => {
     if(on){
       /* 只是把行“打开”给人看：值直接来自运行结果（不重算），
@@ -9931,11 +9944,18 @@ function wireHoverResultCard(card){
   if(!card || card.dataset.hoverWired === '1') return;
   card.dataset.hoverWired = '1';
   const suppressed = new WeakSet();
+  /* 点亮「全部展开」时，展开/收起完全由开关说了算：
+     鼠标进来不替你收别的行，鼠标离开也不收——不然灯亮着、面板还是缩回去。 */
+  const allOn = () => {
+    const b = card.querySelector('.resHead .resAll');
+    return !!(b && b.getAttribute('aria-pressed') === 'true');
+  };
   // 结果行是绝对定位、逐行钉在代码行上的；展开一条后，它的 body 会盖住下面的行。
   // 只靠 pointerover 看 DOM，会一直命中那条展开的 body。这里在鼠标“进入结果框”时
   // 按纵向坐标找最近的行头，直接打开那一条，保证从代码第 16 行水平移过来
   // 打开的是第 16 行，而不是还盖在上面的第 13 行。
   card.addEventListener('pointerenter', e => {
+    if(allOn()) return;
     const its = [...card.querySelectorAll('.diagItem[data-line-start]')];
     if(!its.length) return;
     const y = e.clientY;
@@ -9976,6 +9996,7 @@ function wireHoverResultCard(card){
     d.open = true;
   });
   card.addEventListener('pointerleave', () => {
+    if(allOn()) return;
     card.querySelectorAll('details.diagItem[open]').forEach(d => {
       if(d.dataset.manualOpen !== '1') d.open = false;
     });

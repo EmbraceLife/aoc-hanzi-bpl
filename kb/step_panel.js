@@ -295,9 +295,18 @@ window.AOC_STEP = (() => {
       const n = x.shape.map(Number).reduce((a, b) => a * b, 1);
       if (!n) return '空';
       const first = d[0];
-      /* 0 维盒 / 单字符盒：里面就是一个标量，直接拿出来。 */
-      if (n === 1) return (typeof first === 'string' && Array.from(first).length === 1)
-        ? first : tokenOf(first, depth + 1);
+      /* 盒子分两种，不能混：
+         - 0 维盒（shape 是空的）：里面就是一个标量，直接拿出来；
+         - 1 维长度 1（shape 是 [1]）：这是“一个元素的向量”，
+           比如字符串的 ρ 给出来的 [4]。这一层中括号必须留着，
+           否则 [4] 掉成 4，看起来就像没包起来。 */
+      if (n === 1) {
+        const dims = x.shape ? Array.from(x.shape) : [];
+        if (!dims.length) return (typeof first === 'string' && Array.from(first).length === 1)
+          ? first : tokenOf(first, depth + 1);
+        if (typeof first === 'string' && Array.from(first).length === 1) return '"' + first + '"';
+        return '[' + tokenOf(first, depth + 1) + ']';
+      }
       /* 一串单字符 = 一个字符串（有的路径会把字符串按字符向量给）。 */
       if (typeof first === 'string' && Array.from(first).length === 1) {
         let str = '';
