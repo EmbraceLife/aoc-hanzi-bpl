@@ -643,6 +643,17 @@
   .displayToggle .eyeSvg{width:12px;height:12px;color:#807a6e}
   .displayToggle.on .eyeSvg{color:#f0c75e}
   .displayToggle .dtLabel{letter-spacing:.04em}
+  /* 「不运行」：点亮后这一格被 R 和边敲边运行跳过（N 开关当前格）。 */
+  .noRunToggle{display:inline-flex;align-items:center;gap:4px;border:1px solid #3d3830;background:#26231e;color:#8d877b;
+    border-radius:999px;padding:2px 8px;font:10px/1.35 inherit;cursor:pointer;white-space:nowrap}
+  .noRunToggle:hover{border-color:#8a7656;color:#e6d7bb;background:#393329}
+  .noRunToggle.on{border-color:#a8442f;background:linear-gradient(180deg,#4a221a,#33160f);color:#ff9d7a;
+    box-shadow:0 0 0 2px rgba(198,84,54,.14)}
+  .noRunToggle::before{content:"";width:6px;height:6px;border-radius:50%;background:#4a443a}
+  .noRunToggle.on::before{background:#ff7a4d;box-shadow:0 0 6px rgba(255,122,77,.8)}
+  .labrow.isNoRun .codeBar{opacity:.72}
+  .labrow.isNoRun .codeCard{filter:saturate(.55)}
+  .labrow.isNoRun .codeBar .noRunToggle{opacity:1}
   .foldBadge{display:none;font:10px/1.35 var(--mono);color:#9b8f79;white-space:nowrap}
   .foldHint{display:none;min-width:0;flex:0 1 auto;font:10px/1.35 var(--mono);color:#807867;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1228,6 +1239,7 @@
             <span class="keysK">G</span><span>分享到 Gist</span>
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">H</span><span>点亮 / 熄灭当前格</span>
+            <span class="keysK">N</span><span>当前格 不运行 / 恢复</span>
             <span class="keysK">A</span><span>边敲边运行</span>
             <span class="keysK">R</span><span>整页重跑</span>
             <span class="keysK">P</span><span>AOC / Experiment 工作台</span>
@@ -1703,7 +1715,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.164"></script>
+<script src="kb/step_panel.js?v=0.1.165"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2156,7 +2168,7 @@ function togglePanel(name){
 }
 
 /* ── 键盘快捷键：只在非输入状态生效 ───────────────────────── */
-const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyF:'display', KeyG:'share', KeyH:'hideBlock', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
+const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyF:'display', KeyG:'share', KeyH:'hideBlock', KeyN:'noRun', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
 function isTextEntry(el){
   if(!el) return false;
   const tag = el.tagName;
@@ -2265,6 +2277,8 @@ function handleShortcut(e){
     toggleDisplayOnly();
   }else if(action === 'hideBlock'){
     toggleDisplayAtHand(e.target);
+  }else if(action === 'noRun'){
+    toggleNoRunAtHand(e.target);
   }else if(action === 'autoAll'){
     toggleAutoAll();
   }else if(action === 'save'){
@@ -2793,6 +2807,7 @@ function docRowCore(row){
     study:!!row.study,
     section:row.section || '',
     display:!!row.display,
+    noRun:!!row.noRun,
     tag:row.tag || '',
     lang:row.lang || 'zh',
     code:{ bpl:String(row.code && row.code.bpl || ''), zh:String(row.code && row.code.zh || '') },
@@ -2838,6 +2853,7 @@ function docStepBlock(rec){
     + (tag ? `<!-- TAG: ${tag} -->\n` : '')
     + `<!-- LANG: ${rec.lang || 'zh'} -->\n`
     + (rec.display ? '<!-- DISPLAY -->\n' : '')
+    + (rec.noRun ? '<!-- NORUN -->\n' : '')
     + '### 符号 BPL\n```bpl\n' + code + '\n```\n\n'
     + topCommentMeta(rec, 'bpl')
     + lineCommentMeta(rec, 'bpl')
@@ -3310,6 +3326,7 @@ function parseUserDoc(text){
     study:true,
     section:st.section || '',
     display:!!st.display,
+    noRun:!!st.noRun,
     tag:st.tag || '',
     lang:st.lang || 'zh',
     code:{ bpl:st.code || '', zh:st.zhCode || st.zh || '' },
@@ -5212,6 +5229,7 @@ async function openUserDoc(doc, opts = {}){
       lang:item.lang || 'zh',
       section:item.section || '',
       display:!!item.display,
+      noRun:!!item.noRun,
       tag:item.tag || '',
       expUid:item.expUid || '',
       bpl:(item.code && item.code.bpl) || '',
@@ -7115,6 +7133,7 @@ function snapshotCodeRow(rec){
   return {
     lang: rec.lang,
     display: !!rec.display,
+    noRun: !!rec.noRun,
     tag: rec.tag || '',
     code,
     output: (rec.resBody && rec.resBody.innerText || '').slice(0, 20000),
@@ -7790,6 +7809,7 @@ function parseStudyMD(md){
     const sectionMeta = (body.match(/<!-- SECTION:\s*([^\n]*?)\s*-->/) || [])[1] || '';
     const lang = /<!--\s*LANG:\s*bpl\s*-->/i.test(body) ? 'bpl' : (/<!--\s*LANG:\s*zh\s*-->/i.test(body) ? 'zh' : '');
     const display = /<!--\s*DISPLAY(?::1)?\s*-->/i.test(body);
+    const noRun = /<!--\s*NORUN(?::1)?\s*-->/i.test(body);
     const bplM = body.match(/###\s*(?:符号\s*BPL|Symbolic\s*BPL)\s*\n```bpl[ \t]*\n([\s\S]*?)\n```/) || body.match(/```bpl[ \t]*\n([\s\S]*?)\n```/);
     if(!bplM) continue;
     const zhM = body.match(/###\s*(?:汉字\s*BPL|Hanzi\s*BPL(?:\s*\([^)]*\))?)\s*\n```bpl[ \t]*\n([\s\S]*?)\n```/);
@@ -7800,6 +7820,7 @@ function parseStudyMD(md){
     steps.push({
       tag,
       display,
+      noRun,
       lang,
       section: sectionMeta || section || '全部代码块',
       code: bplM[1].trim(),
@@ -8562,6 +8583,7 @@ function workspaceRowSnapshot(rec){
     study:!!rec.study,
     section:rec.section || '',
     display:!!rec.display,
+    noRun:!!rec.noRun,
     tag:rec.tag || '',
     lang:rec.lang || 'zh',
     expUid:rec.expUid || '',
@@ -8637,6 +8659,7 @@ function restoreWorkspaceRows(rows){
       lang:item.lang || (item.study ? 'zh' : 'bpl'),
       section:item.section || '',
       display:!!item.display,
+      noRun:!!item.noRun,
       tag:item.tag || '',
       expUid:item.expUid || '',
       bpl:(item.code && item.code.bpl) || '',
@@ -8784,7 +8807,7 @@ function seedAocData(){
   if(dataSeedSession === S.bpl) return;
   let seeded = false;
   for(const rec of S.rows){
-    if(rec.study || !AOC_DATA_TAGS.has(rec.tag)) continue;
+    if(rec.study || rec.noRun || !AOC_DATA_TAGS.has(rec.tag)) continue;
     const code = String(rec.tas && rec.tas[rec.lang] && rec.tas[rec.lang].value || '').trim();
     if(!code) continue;
     try{ bplRunRaw(PREF + code); seeded = true; }catch(e){}
@@ -9052,6 +9075,7 @@ async function loadStudy(item, opts = {}){
       lang:'zh',
       section: st.section || '',
       display:!!st.display,
+      noRun:!!st.noRun,
       bpl: st.code,
       zh: st.zhCode || (st.zh ? withStudyComment(st.code, st.zh) : ''),
       lineComments: st.lineComments || null,
@@ -9151,10 +9175,15 @@ async function runAllCodeBlocks(){
   if(S.studyRunning) return;
   if(!S.bplReady || !S.bpl){ toast('BPL 还在启动，稍等一下再按 R。', true); return; }
   const planned = (S.rows || []).filter(rec => {
+    if(rec.noRun) return false;                 // 点亮「不运行」的格子，R 整页重跑不碰它
     const ta = rec.tas && rec.tas[rec.lang];
     return !!(ta && String(ta.value || '').trim());
   });
-  if(!planned.length){ toast('页面上还没有写了代码的格子。', true); return; }
+  const skipped = (S.rows || []).filter(rec => rec.noRun).length;
+  if(!planned.length){
+    toast(skipped ? `所有格子都设了「不运行」（${skipped} 格）：想跑就按 N 恢复。` : '页面上还没有写了代码的格子。', true);
+    return;
+  }
   const generation = studyLoadGeneration;
   S.studyRunning = true;
   const btn = $('#studyRunAll');
@@ -9243,6 +9272,7 @@ function buildStudyMd(oldMd, steps, summaryText){
     return '<!-- STEP -->\n'
       + (tag ? `<!-- TAG: ${tag} -->\n` : '')
       + (rec.display ? '<!-- DISPLAY -->\n' : '')
+      + (rec.noRun ? '<!-- NORUN -->\n' : '')
       + '### 符号 BPL\n```bpl\n' + code + '\n```\n\n'
       + topCommentMeta(rec, 'bpl')
       + lineCommentMeta(rec, 'bpl')
@@ -10790,6 +10820,7 @@ function addRow(opts = {}){
     <div class="codeCard">
       <div class="codeBar${experimentRow ? ' expBar' : ''}">
         <button type="button" class="displayToggle" aria-pressed="false" title="标记为展示：打开「仅展示」后，这一格会保持展开"><span class="eyeGlyph">${EYE_SVG}</span><span class="dtLabel">展示</span></button>
+        <button type="button" class="noRunToggle" aria-pressed="false" title="点亮后这一格不运行：R 整页重跑、边敲边运行都会跳过它；手动 ⌘↵ 仍可单独跑（N 开关鼠标所在那一格）">不运行</button>
         <span class="codeNo"></span>
         <span class="stepTag${AOC_DATA_TAGS.has(tag) ? ' dataTag' : ''}" contenteditable="true" spellcheck="false" title="${AOC_DATA_TAGS.has(tag) ? '数据格也能改名；改名后会当普通代码格保存' : '点一下就能改这一格的名字'}">${escapeHtml(tag)}</span>
         <span class="foldHint">点“展示”展开；名字可改</span>
@@ -10824,7 +10855,7 @@ function addRow(opts = {}){
   const rec = {
     row, lang, tag, section:opts.section || '', code:codes[lang], codes, en:opts.en || '', study,
     expUid:String(opts.expUid || ''),
-    autoRun:!!S.autoAll, display:!!opts.display, displayFolded:false,
+    autoRun:!!S.autoAll, display:!!opts.display, noRun:!!opts.noRun, displayFolded:false,
     autoTimer:null, composing:false, running:false, autoPending:false, lastAutoCode:null,
     comments:{ bpl:'', zh:'' },
     lineComments:normalizeLineComments(opts.lineComments),
@@ -10864,6 +10895,7 @@ function addRow(opts = {}){
     resCount: row.querySelector('.resCount'),
     codeNo: row.querySelector('.codeNo'),
     displayBtn: row.querySelector('.displayToggle'),
+    noRunBtn: row.querySelector('.noRunToggle'),
     autoBtn: row.querySelector('.autoRun'),
     runBtn: row.querySelector('.run'),
     translateBtn: row.querySelector('.translate'),
@@ -11083,7 +11115,9 @@ function addRow(opts = {}){
   if(rec.expSaveBtn) rec.expSaveBtn.addEventListener('click', () => saveExperimentFile(rec));
   if(rec.expShareBtn) rec.expShareBtn.addEventListener('click', () => openExperimentShare(rec));
   rec.displayBtn.addEventListener('click', () => toggleDisplayRow(rec));
+  if(rec.noRunBtn) rec.noRunBtn.addEventListener('click', () => toggleNoRunRow(rec));
   syncDisplayRow(rec);
+  syncNoRunRow(rec);
   const tagEl = row.querySelector('.stepTag');
   if(tagEl){
     let tagBefore = rec.tag;
@@ -11240,6 +11274,45 @@ function renumber(){
     const n = r.study ? ++study : ++lab;
     r.codeNo.textContent = '代码 ' + String(n).padStart(2,'0');
   });
+}
+
+/* ── 不运行：点亮后 R 和边敲边运行都跳过这一格 ────────────────
+   手动 ⌘↵ 仍然可以单独跑：那是你指着它说“就这一格”，不拦。 */
+function syncNoRunRow(rec){
+  if(!rec || !rec.row) return;
+  const on = !!rec.noRun;
+  rec.row.classList.toggle('isNoRun', on);
+  if(rec.noRunBtn){
+    rec.noRunBtn.classList.toggle('on', on);
+    rec.noRunBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    rec.noRunBtn.title = on
+      ? '这一格不运行：R 整页重跑和边敲边运行都会跳过它；手动 ⌘↵ 仍可单独跑（N 恢复）'
+      : '点亮后这一格不运行：R 整页重跑、边敲边运行都会跳过它；手动 ⌘↵ 仍可单独跑（N 开关鼠标所在那一格）';
+  }
+}
+function setNoRunRow(rec, on, opts){
+  if(!rec) return;
+  rec.noRun = !!on;
+  syncNoRunRow(rec);
+  if(rec.study){
+    const save = $('#saveStudy'); if(save) save.disabled = false;
+  }
+  scheduleWorkspaceSave();
+  if(!opts || !opts.quiet){
+    toast(rec.noRun
+      ? `${rec.codeNo && rec.codeNo.textContent.trim() || '这一格'} 已设为不运行：R 会跳过它。`
+      : `${rec.codeNo && rec.codeNo.textContent.trim() || '这一格'} 恢复运行。`);
+  }
+}
+function toggleNoRunRow(rec, opts){ setNoRunRow(rec, !rec.noRun, opts); }
+function toggleNoRunAtHand(target){
+  const rec = recForDisplayShortcut(target);
+  if(!rec){ toast('没找到当前代码块：把鼠标停在代码块或它的结果面板上，再按 N。', true); return; }
+  flashRow(rec);
+  toggleNoRunRow(rec, { quiet:true });
+  toast(rec.noRun
+    ? `${rec.codeNo && rec.codeNo.textContent.trim() || '这一格'} 不运行了：按 R 整页重跑会跳过它。`
+    : `${rec.codeNo && rec.codeNo.textContent.trim() || '这一格'} 会跟着 R 一起跑。`);
 }
 
 /* ── 展示标记：非展示代码格可以整块折叠，结果面板一起收起 ─────── */
@@ -12733,7 +12806,7 @@ function toggleAutoAll(){
   toast(target ? `已打开全部 ${total} 格的边敲边运行。` : '已关闭全部代码格的边敲边运行。');
 }
 function scheduleAutoRun(rec, force){
-  if(!rec.autoRun || rec.composing) return;
+  if(!rec.autoRun || rec.composing || rec.noRun) return;
   clearTimeout(rec.autoTimer);
   rec.autoTimer = setTimeout(() => {
     rec.autoTimer = null;
