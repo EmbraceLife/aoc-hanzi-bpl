@@ -706,8 +706,10 @@ window.AOC_STEP = (() => {
             before: p.before,
             name: p.name,
             rawName: p.rawName,
-            span: [p.span[0] - noff, p.span[1] - noff],
-            markerSpan: [p.markerSpan[0] - noff, p.markerSpan[1] - noff],
+            /* span 一律用「整行」坐标（从第 0 个字符算起）：
+               画的时候单句行画整行、多句行自己 slice，谁都不再二次减偏移。 */
+            span: [p.span[0], p.span[1]],
+            markerSpan: [p.markerSpan[0], p.markerSpan[1]],
             value: v,
             display: displayOf(walk, p.name, v),
           });
@@ -721,9 +723,9 @@ window.AOC_STEP = (() => {
         try {
           const value = walk.eval(prefix + engineCode(cand));
           const display = displayOf(walk, cand, value);
-          steps.push({ node: c, value, display, ran, span: [c.span[0] - noff, c.span[1] - noff] });
+          steps.push({ node: c, value, display, ran, span: [c.span[0], c.span[1]] });
         }
-        catch (e) { steps.push({ node: c, hide: true, span: [c.span[0] - noff, c.span[1] - noff] }); }
+        catch (e) { steps.push({ node: c, hide: true, span: [c.span[0], c.span[1]] }); }
       }
       for (const p of (probeAt.get(visibleCalls.length) || [])) readProbe(p);
       const lastStep = steps[steps.length - 1];
@@ -1119,10 +1121,10 @@ window.AOC_STEP = (() => {
       const shownSet = new Set(shown);
       const sub = h('ol', { class: 'stepList stepSub' });
       g.steps.forEach((s, ci) => {
-        probesBefore(g, ci).forEach(p => oneProbeRow(sub, g, gi, p, gHz != null ? gHz : gSym, gSym, 0));
-        if (shownSet.has(s)) oneStepRow(sub, g, gi, s, gHz != null ? gHz : gSym, gSym, 0, growBy.get(s));
+        probesBefore(g, ci).forEach(p => oneProbeRow(sub, g, gi, p, gHz != null ? gHz : gSym, gSym, st));
+        if (shownSet.has(s)) oneStepRow(sub, g, gi, s, gHz != null ? gHz : gSym, gSym, st, growBy.get(s));
       });
-      probesBefore(g, g.steps.length).forEach(p => oneProbeRow(sub, g, gi, p, gHz != null ? gHz : gSym, gSym, 0));
+      probesBefore(g, g.steps.length).forEach(p => oneProbeRow(sub, g, gi, p, gHz != null ? gHz : gSym, gSym, st));
       if (g.rest) sub.append(stepNote(`这一句还有 ${g.rest} 个调用没显示。`));
       list.append(h('li', { class: 'stepGroup' }, h('div', { class: 'stepGroupNo' }, `第 ${gi + 1} 句`), sub, grpRow));
     });
