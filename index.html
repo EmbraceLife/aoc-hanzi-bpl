@@ -1663,7 +1663,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.157"></script>
+<script src="kb/step_panel.js?v=0.1.158"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -9839,8 +9839,16 @@ function applyAllExpand(card, on){
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.classList.toggle('on', on);
   }
-  /* 给整张卡打个记号：点亮时（1）每行内部不再自己滚，（2）鼠标离开也不收。 */
+  /* 给整张卡打个记号：点亮时（1）每行内部不再自己滚，（2）鼠标离开也不收，
+     （3）结果不再钉到代码行上，改成一列往下堆，谁也不遮谁。 */
   card.classList.toggle('allExpand', !!on);
+  // 点亮时结果卡按内容长高（stepOpen 就是 height:auto），内容全在流里，只有页面滚动，没有框内滚动。
+  if(on) card.classList.add('stepOpen');
+  const rec = (S.rows || []).find(r => r.resCard === card) || null;
+  if(rec){
+    if(on) resetResultLineLayout(rec, true);
+    else { card.classList.remove('stepOpen'); paintResultLayout(rec); }
+  }
   card.querySelectorAll('.resBody .diagItem').forEach(it => {
     if(on){
       /* 只是把行“打开”给人看：值直接来自运行结果（不重算），
@@ -10111,6 +10119,7 @@ function resetResultLineLayout(rec, keepScroll){
     wrap.style.removeProperty('--resultLineH');
     wrap.querySelectorAll('.diagItem[data-line-start]').forEach(it => {
       it.style.marginTop = '';
+      it.style.minHeight = '';
       it.style.position = '';
       it.style.left = '';
       it.style.right = '';
@@ -10137,6 +10146,13 @@ function syncResultCardHeight(rec){
 }
 function layoutResultLines(rec){
   if(!rec || !rec.resBody) return;
+  // 「全部展开」点亮时不再把结果钉到代码行上：钉行用的是绝对定位浮层，
+  // 一行的内容超出自己那条行高，就会被下一行的白底盖住（看起来像被截断）。
+  // 这时改回普通流，一行行往下堆，内容有多高就占多高。
+  if(rec.resCard && rec.resCard.classList.contains('allExpand')){
+    resetResultLineLayout(rec, true);
+    return;
+  }
   const ta = resultActiveTa(rec);
   const wrap = rec.resBody.querySelector('.diagWrap');
   const items = wrap ? [...wrap.querySelectorAll('.diagItem[data-line-start]')] : [];
@@ -10224,6 +10240,9 @@ function layoutResultLines(rec){
 }
 function syncResultScroll(rec){
   if(!rec || !rec.resBody || window.innerWidth <= 980) return;
+  // 「全部展开」时结果比代码长得多，两边滚动量对不上；这时让结果框自己滚，
+  // 不再把代码框拖着走（否则滚到一半代码框会跳、结果框会被夹回某个位置）。
+  if(rec.resCard && rec.resCard.classList.contains('allExpand')) return;
   const ta = resultActiveTa(rec);
   if(!ta || !rec.resBody.querySelector('.diagWrap')) return;
   rec.resBody.scrollTop = ta.scrollTop;
@@ -10280,6 +10299,7 @@ function wireResultSync(rec){
   // 反向也同步：在结果框里滚动时，对应的代码行跟着走；两边最大滚动量已对齐，不会打架。
   rec.resBody.addEventListener('scroll', () => {
     if(Date.now() < (rec._muteResultScrollUntil || 0)) return;
+    if(rec.resCard && rec.resCard.classList.contains('allExpand')) return;
     const ta = resultActiveTa(rec);
     if(!ta || ta.scrollHeight <= ta.clientHeight + 1) return;
     if(Math.abs(ta.scrollTop - rec.resBody.scrollTop) > 1) ta.scrollTop = rec.resBody.scrollTop;
