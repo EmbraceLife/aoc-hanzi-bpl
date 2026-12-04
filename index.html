@@ -984,7 +984,6 @@
   .studyShareBar[hidden]{display:none}
   .studyShareBar .miniBtn{flex:0 0 auto}
   .studyShareBar span{color:var(--muted)}
-  .studyLegend{color:#8d8678;font-size:11px}
   /* Study 左侧目录：按 Part 分组，点条目跳到对应代码格。 */
   .studyToc{position:fixed;left:0;top:0;bottom:0;width:min(308px,86vw);z-index:30;
     display:flex;flex-direction:column;background:rgba(255,253,248,.98);
@@ -1432,7 +1431,6 @@
         <button type="button" class="miniBtn" id="shareHistoryInline" title="打开这个分享的所有版本，点任意一版切换">版本历史 / 切换</button>
         <span>同一个分享链接下，每次更新都会保留一版。</span>
       </div>
-      <div class="studyLegend">注释只写在「汉字 BPL」；符号 BPL 是无声对照，Python 块只在确实只能用 Python 时出现。</div>
     </div>
   </section>
   </div>
@@ -1715,7 +1713,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.166"></script>
+<script src="kb/step_panel.js?v=0.1.167"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -11446,6 +11444,35 @@ function rowLabel(rec){
   const title = String(rec.tag || '').trim();
   return [cat, no, title].filter(Boolean).join(' · ');
 }
+/* “这一格到底跑了没有”只有一个口径：同一时刻要么整页重跑，要么只跑了某一格。
+   这句贴在 Study 状态条上，让单格运行也能留下痕迹（以前只有整页重跑会报账）。 */
+function rowsWithCode(){
+  return (S.rows || []).filter(rec => {
+    const ta = rec.tas && rec.tas[rec.lang];
+    return !!(ta && String(ta.value || '').trim());
+  });
+}
+function reportSingleRun(rec, mode, phase){
+  const status = $('#studyStatus');
+  if(!status || !rec) return;
+  const label = rowLabel(rec);
+  const total = rowsWithCode().length;
+  const scope = total > 1 ? `整页 ${total} 格里，其他格子都没运行` : '其他格子都没运行';
+  if(mode === 'auto'){
+    status.textContent = phase === 'run'
+      ? `边敲边运行：${label}（正在跑；${scope}）`
+      : `边敲边运行：${label}（${scope}）`;
+  }else{
+    status.textContent = phase === 'run'
+      ? `只运行了 1 格：${label}（正在跑；${scope}）`
+      : `只运行了 1 格：${label}（${scope}）`;
+  }
+}
+function reportSingleAbort(rec){
+  const status = $('#studyStatus');
+  if(!status || !rec) return;
+  status.textContent = `已打断：${rowLabel(rec)}（你按了别的格子，这一格没跑完）`;
+}
 function recForDisplayShortcut(target){
   return recUnderMouse() || recAtKeyboardFocus(target) || recAtScreenCenter();
 }
@@ -12854,7 +12881,7 @@ function scheduleAutoRun(rec, force){
     if(!code) return;
     if(!force && code === rec.lastAutoCode) return;
     rec.lastAutoCode = code;
-    runCard(rec, true);
+    runCard(rec, true, { auto:true });
   }, 280);
 }
 
@@ -12947,6 +12974,9 @@ let runActive = 0;
 function runCard(rec, quiet, opts = {}){
   const my = ++runToken;            // 谁最后按，谁说了算：还在跑的那次会在下一行开始前停手
   const isBatch = !!opts.batch;
+  /* 谁发起的这次运行：整批（R / 全部重跑）不报单格；边敲边运行报“边敲边运行”；
+     手动 ⌘↵ / 点运行报“只运行了 1 格”。灌数据那类 quiet 运行不吭声。 */
+  let reportMode = isBatch ? '' : (opts.auto ? 'auto' : (quiet ? '' : 'manual'));
   if(!isBatch) runManual++;         // 手动跑一格：正在整批跑的那一轮要收手
   if(!quiet && startedCount() > 0){
     rec.resHead.className = 'resHead';
@@ -12958,13 +12988,14 @@ function runCard(rec, quiet, opts = {}){
   const job = runChain.catch(() => {}).then(() => {
     if(my !== runToken) return;      // 还没轮到就被更新的按键顶掉了
     started = true; runActive++;
-    return runCardNow(rec, quiet, my);
+    if(reportMode) reportSingleRun(rec, reportMode, 'run');
+    return runCardNow(rec, quiet, my, reportMode);
   }).finally(() => { if(started) runActive = Math.max(0, runActive - 1); });
   runChain = job.catch(() => {});
   return job;
 }
 function startedCount(){ return runActive; }
-async function runCardNow(rec, quiet, my){
+async function runCardNow(rec, quiet, my, reportMode){
   const stop = () => typeof my === 'number' && my !== runToken;
   if(stop()) return;
   if(rec.langSel && rec.tas && rec.tas[rec.langSel.value]) rec.lang = rec.langSel.value;
@@ -13060,6 +13091,7 @@ async function runCardNow(rec, quiet, my){
   }catch(e){
     /* 被你按的另一格顶掉了：不是错，是主动停手，别把半截结果当答案。 */
     if(e && e.aocRunAbort){
+      if(reportMode){ reportSingleAbort(rec); reportMode = ''; }
       rec.resHead.className = 'resHead';
       rec.resHead.querySelector('strong').textContent = '结果';
       rec.resCount.textContent = '已打断：你按了另一格';
@@ -13075,6 +13107,7 @@ async function runCardNow(rec, quiet, my){
     paintResultLayout(rec);
   }finally{
     rec.running = false;
+    if(reportMode && my === runToken) reportSingleRun(rec, reportMode, 'done');
     btn.disabled = false;
     if(rec.langSel) rec.langSel.disabled = false;
     Object.values(rec.tas).forEach(fitCode);
