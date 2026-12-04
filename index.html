@@ -1715,7 +1715,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.165"></script>
+<script src="kb/step_panel.js?v=0.1.166"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -9144,8 +9144,12 @@ async function runAllStudy(opts = {}){
   // 关掉载入时挂起的自动跑：它们会并发抢同一个 BPL 会话，把后面几行结果冲掉。
   for(const rec of S.studyRows){ clearTimeout(rec.autoTimer); rec.autoTimer = null; rec.autoPending = false; }
   seedAocData();
-  const rows = S.studyRows.slice();
+  /* 设了「不运行」的 Study 格也跳过，并在收尾时点名——和整页重跑一个口径。 */
+  const allStudyRows = S.studyRows.slice();
+  const studySkipped = allStudyRows.filter(rec => rec.noRun);
+  const rows = allStudyRows.filter(rec => !rec.noRun);
   const total = rows.length;
+  const grandTotal = allStudyRows.length;
   let done = 0;
   /* seedAocData 里那些 quiet 运行不算“你手动按的”，所以这句要在它之后取。 */
   const manualAtStart = runManual;
@@ -9165,8 +9169,14 @@ async function runAllStudy(opts = {}){
   S.studyRunning = false;
   syncStudyActionButtons();
   if(aborted) return;
-  if(status) status.textContent = `${runLabel}完成：${done} / ${total} 个代码格。红框就是出错的那一格。`;
-  toast(`${runLabel}完成：${done} 格`);
+  if(studySkipped.length){
+    const names = studySkipped.map(rowLabel).join('；');
+    if(status) status.textContent = `${runLabel}完成：总共 ${grandTotal} 个代码格，跑了 ${done} 格 · 跳过 ${studySkipped.length} 格（设了「不运行」）：${names}。红框就是出错的那一格。`;
+    toast(`${runLabel}完成：${done} / ${grandTotal} 格；没跑的是 ${names}`);
+  }else{
+    if(status) status.textContent = `${runLabel}完成：${done} / ${total} 个代码格。红框就是出错的那一格。`;
+    toast(`${runLabel}完成：${done} 格`);
+  }
 }
 /* R（和「全部重跑」按钮）：整页从上到下，凡是写了代码的格子都跑一遍——数据格、Study 格、讲透格，一格不落。
    和上面 runAllStudy 的分工：那个只认“当前这一篇 Study”，载入时自动跑用；
@@ -9174,14 +9184,17 @@ async function runAllStudy(opts = {}){
 async function runAllCodeBlocks(){
   if(S.studyRunning) return;
   if(!S.bplReady || !S.bpl){ toast('BPL 还在启动，稍等一下再按 R。', true); return; }
-  const planned = (S.rows || []).filter(rec => {
-    if(rec.noRun) return false;                 // 点亮「不运行」的格子，R 整页重跑不碰它
+  /* 分母是“有代码的格子”，其中点亮「不运行」的算进去但不跑，报告里点名。 */
+  const withCode = (S.rows || []).filter(rec => {
     const ta = rec.tas && rec.tas[rec.lang];
     return !!(ta && String(ta.value || '').trim());
   });
-  const skipped = (S.rows || []).filter(rec => rec.noRun).length;
+  const skippedRows = withCode.filter(rec => rec.noRun);
+  const planned = withCode.filter(rec => !rec.noRun);
   if(!planned.length){
-    toast(skipped ? `所有格子都设了「不运行」（${skipped} 格）：想跑就按 N 恢复。` : '页面上还没有写了代码的格子。', true);
+    toast(skippedRows.length
+      ? `所有格子都设了「不运行」：${skippedRows.map(rowLabel).join('、')}。想跑就按 N 恢复。`
+      : '页面上还没有写了代码的格子。', true);
     return;
   }
   const generation = studyLoadGeneration;
@@ -9205,8 +9218,18 @@ async function runAllCodeBlocks(){
   }
   S.studyRunning = false;
   syncStudyActionButtons();
-  if(status) status.textContent = `全部重跑（整页）完成：${done} / ${planned.length} 个代码格。`;
-  toast(`全部重跑完成：${done} 格`);
+  const skipNote = skippedRows.length
+    ? ` · 跳过 ${skippedRows.length} 格（设了「不运行」）：${skippedRows.map(rowLabel).join('；')}`
+    : '';
+  const total = planned.length + skippedRows.length;
+  if(status){
+    status.textContent = skippedRows.length
+      ? `全部重跑（整页）完成：总共 ${total} 个代码格，跑了 ${done} 格${skipNote}。`
+      : `全部重跑（整页）完成：${done} / ${total} 个代码格。`;
+  }
+  toast(skippedRows.length
+    ? `全部重跑完成：${done} / ${total} 格；没跑的是 ${skippedRows.map(rowLabel).join('；')}`
+    : `全部重跑完成：${done} 格`);
 }
 function lineCommentMeta(rec, lang){
   const m = rec && rec.lineComments && rec.lineComments[lang] || {};
@@ -11406,6 +11429,22 @@ function recAtScreenCenter(){
     if(dist < bestDist){ bestDist = dist; best = row; }
   }
   return recOfRowEl(best);
+}
+/* 一格在报告里怎么称呼：类别 · 代码 0N · 标题（标题就是可改的那个名字）。
+   整页重跑结束时用它说清楚“哪一格没跑”。 */
+function rowLabel(rec){
+  if(!rec) return '这一格';
+  let cat = '';
+  const row = rec.row;
+  if(row && row.closest){
+    if(row.closest('#aocDataRows')) cat = '数据';
+    else if(row.closest('#studyRows')) cat = 'Study 对话';
+    else if(row.closest('#labRows')) cat = '讲透';
+  }
+  if(!cat) cat = rec.study ? 'Study 对话' : '代码';
+  const no = rec.codeNo && rec.codeNo.textContent ? rec.codeNo.textContent.trim() : '';
+  const title = String(rec.tag || '').trim();
+  return [cat, no, title].filter(Boolean).join(' · ');
 }
 function recForDisplayShortcut(target){
   return recUnderMouse() || recAtKeyboardFocus(target) || recAtScreenCenter();
