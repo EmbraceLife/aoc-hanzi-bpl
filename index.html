@@ -732,6 +732,8 @@
   .lineCommentPreview .mathFallback{font:14px/1.5 var(--mono);white-space:pre-wrap}
   textarea.code{position:relative;z-index:1;display:block;width:100%;box-sizing:border-box;border:0;outline:none;resize:none;background:var(--code);color:var(--codeink);
     font:18px/1.75 var(--mono);padding:10px 14px 11px 76px;min-height:112px;tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow-x:hidden;overflow-y:auto}
+  /* 顶部「展示」亮着、这一格自己也标了展示：代码整块摊开，不留纵向滚动条。 */
+  .labrow.codeFull textarea.code{overflow-y:hidden}
   .codeEditor[data-lang="zh"]{background:#241f17}
   .codePane[data-lang="zh"] textarea.code,
   .codePane[data-lang="bpl"] textarea.code{background:transparent;color:transparent;caret-color:#ffd9a8}
@@ -1663,7 +1665,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.158"></script>
+<script src="kb/step_panel.js?v=0.1.159"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -10871,6 +10873,16 @@ function applyDisplayRow(rec){
   const folded = !!S.displayOnly && !rec.display;
   rec.displayFolded = folded;
   rec.row.classList.toggle('displayFolded', folded);
+  /* 顶部「展示」亮着 + 这一格标了展示 = 这一格是拿来当展品的：
+     代码整块摊开，不设 760px 上限，也不留自己的纵向滚动条。 */
+  const fullCode = !folded && !!S.displayOnly && !!rec.display;
+  const codeModeChanged = rec._codeFull !== fullCode;
+  rec._codeFull = fullCode;
+  rec.row.classList.toggle('codeFull', fullCode);
+  // 折叠着的格子量不出高度（display:none），只在展开状态下重排；折叠时保留原来的高度。
+  if(codeModeChanged && !folded){
+    ['bpl','zh'].forEach(l => { const ta = rec.tas && rec.tas[l]; if(ta) fitCode(ta); });
+  }
   if(folded){
     ['bpl','zh'].forEach(l => hideLineComment(rec, l));
     if(rec.resCard){
@@ -12214,7 +12226,10 @@ function wireLineComments(rec, l){
 }
 function fitCode(ta){
   ta.style.height = 'auto';
-  ta.style.height = Math.max(112, Math.min(760, ta.scrollHeight + 2)) + 'px';
+  // 展品模式（顶部「展示」+ 这一格标了展示）不封顶：40 行也给全，靠页面滚动看，不在框里滚。
+  const full = !!(ta.closest('.labrow') && ta.closest('.labrow').classList.contains('codeFull'));
+  const want = ta.scrollHeight + 2;
+  ta.style.height = (full ? Math.max(112, want) : Math.max(112, Math.min(760, want))) + 'px';
   paintCode(ta);
   refreshLineNums(ta);
 }
