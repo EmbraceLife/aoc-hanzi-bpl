@@ -383,6 +383,18 @@
   .resHead strong{font-size:12px;color:var(--ink);font-weight:600;letter-spacing:.06em}
   .resHead.bad strong{color:var(--bad)}
   .resHead.warn strong{color:#a35a20}
+  .resHeadL{display:flex;align-items:center;gap:9px;min-width:0}
+  /* 「全部展开」开关：默认熄灭。点亮只展开每一行的结果，不触发逐步重算。 */
+  .resAll{display:inline-flex;align-items:center;gap:6px;border:1px solid #ddd2bd;background:#fff;
+    color:#8d806b;border-radius:999px;padding:2px 9px 2px 4px;cursor:pointer;font-size:11px;line-height:1.5;
+    font-family:inherit;transition:background .12s ease,border-color .12s ease,color .12s ease}
+  .resAll:hover{border-color:#cd8f58;color:#6b5f4c}
+  .resAll .knob{width:16px;height:9px;border-radius:999px;background:#ded3bf;position:relative;flex:none;transition:background .12s ease}
+  .resAll .knob:after{content:'';position:absolute;top:1px;left:1px;width:7px;height:7px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform .12s ease}
+  .resAll[aria-pressed="true"]{border-color:#cd8f58;background:#fdf3e6;color:#8a5620}
+  .resAll[aria-pressed="true"] .knob{background:#cd8f58}
+  .resAll[aria-pressed="true"] .knob:after{transform:translateX(7px)}
   .resBody{flex:1 1 auto;min-height:0;padding:11px 13px 14px;
     overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:auto;scrollbar-width:thin}
   .resBody::-webkit-scrollbar{width:8px}
@@ -1640,7 +1652,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.154"></script>
+<script src="kb/step_panel.js?v=0.1.155"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -1689,6 +1701,8 @@ const I18N_RULES = [
   [/^([^·]+) · (\d+) 段成功 · (\d+) 行无输出$/, (m, p1, p2, p3) => `${tr(p1)} · ${p2} block${+p2 === 1 ? '' : 's'} succeeded · ${p3} line${+p3 === 1 ? '' : 's'} without output`],
   [/^([^·]+) · (\d+) 段成功$/, (m, p1, p2) => `${tr(p1)} · ${p2} block${+p2 === 1 ? '' : 's'} succeeded`],
   [/^(\d+) 段成功$/, (m, p1) => `${p1} block${+p1 === 1 ? '' : 's'} succeeded`],
+  [/^全部展开$/, () => 'Expand all'],
+  [/^(.*) · 用时 ([\d.]+) 秒$/, (m, p1, p2) => `${tr(p1)} · ${p2}s`],
   [/^(\d+) 行无输出$/, (m, p1) => `${p1} line${+p1 === 1 ? '' : 's'} without output`],
   [/^符号 BPL · (.+)$/, (m, p1) => `Symbolic BPL · ${tr(p1)}`],
   [/^汉字 BPL · (.+)$/, (m, p1) => `Hanzi BPL · ${tr(p1)}`],
@@ -1809,7 +1823,7 @@ function translatePaneHints(){
     while((n = w.nextNode())) translateTextNode(n);
   });
 }
-const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.translate,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.expBtn,.resHead strong,.commentAdd > span:last-child,.foldLabel,.foldModeBtn';
+const I18N_ROW_CHROME = '.paneName,.dtLabel,.diagNoOut,.diagLabel,.resCount,.resBody .placeholder,.resBody .statLine,.codeNo,.foldBadge,.foldHint,.run,.translate,.lineCommentPopFoot,.del,.tocTag,.tocSectionTitle > span,.chip i,.stepTag,.autoRun,.expBtn,.resHead strong,.resAllLabel,.commentAdd > span:last-child,.foldLabel,.foldModeBtn';
 function translateRowChrome(){
   document.querySelectorAll(I18N_ROW_CHROME).forEach(el => {
     if(I18N_LOCALE === 'zh'){
@@ -2381,6 +2395,7 @@ function bplNoOutputPayload(code){
 }
 async function runBPLChunks(code, trace){
   const items = [];
+  const tAll = performance.now();
   /* 顺手把每一行“算完那一刻的值”记下来：存的是引擎给的引用，不复制数据，
      几乎不花时间。逐步面板展开时直接读这张表，就不用把前面重放一遍。 */
   const tr = trace || null;
@@ -2418,6 +2433,18 @@ async function runBPLChunks(code, trace){
       if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
       rec(c, Object.assign({ value:ev.v, ...traceText(shown) }, tv));
+      continue;
+    }
+    /* 有打印的行：先只看“值本身”，不带格式化。
+       值是几十万项的大数组时，直接拿这个值就走——结果卡和逐步面板都能用它画头尾，
+       不必再去生成几百万字符的打印文本。小小的值才继续跑一遍拿引擎原文。 */
+    const t0b = performance.now();
+    const evBig = bplEvalRaw(full);
+    if(!evBig.err && evBig.v != null && bplTooBig(evBig.v)){
+      const tvb = { ms:Math.round(performance.now() - t0b), assign:!!asg, assignName:asg ? asg.name : '' };
+      items.push({ start:c.start, end:c.end, code:c.text,
+        payload:bplBigPreview(evBig.v) || bplBigNote(bplTooBig(evBig.v), '项') });
+      rec(c, Object.assign({ value:evBig.v, text:'', clipped:false }, tvb));
       continue;
     }
     /* 有打印的行：run 一次就够，顺便记下它花了多久。 */
@@ -2473,7 +2500,8 @@ async function runBPLChunks(code, trace){
   const noOutputCount = items.filter(x => x.payload && x.payload.kind === 'noout').length;
   if(!items.length) return { kind:'text', text:'已执行，变量已写入会话（这一格没有需要显示的结果）。' };
   if(items.length === 1 && !items[0].error && !(items[0].payload && (items[0].payload.kind === 'definition' || items[0].payload.kind === 'noout'))) return items[0].payload;
-  return { kind:'diag', items, okCount, errCount, definitionCount, noOutputCount };
+  return { kind:'diag', items, okCount, errCount, definitionCount, noOutputCount,
+    totalMs:Math.round(performance.now() - tAll) };
 }
 
 /* ── 数据目录与变量池 ───────────────────────────────────────────── */
@@ -9791,6 +9819,32 @@ function ensureResultSections(v){
   box.append(nav, stepPane, outPane);
   v.appendChild(box);
 }
+/* 「全部展开」开关：默认熄灭。点亮只是把每一行都打开——
+   值直接来自刚才运行，不重算；慢行照旧只给“精确展开每一步”的按钮。 */
+function applyAllExpand(card, on){
+  if(!card) return;
+  const btn = card.querySelector('.resHead .resAll');
+  if(btn){
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.classList.toggle('on', on);
+  }
+  card.querySelectorAll('.resBody .diagItem').forEach(it => {
+    if(on){
+      /* 只是把行“打开”给人看：值直接来自运行结果（不重算），
+         慢行照旧只给“精确展开每一步”的按钮，绝不替用户点。 */
+      if(!it.open) it.open = true;
+    } else if(it.open){
+      it.open = false;
+    }
+  });
+}
+document.addEventListener('click', e => {
+  const btn = e.target && e.target.closest && e.target.closest('.resAll');
+  if(!btn) return;
+  const card = btn.closest('.resCard');
+  applyAllExpand(card, btn.getAttribute('aria-pressed') !== 'true');
+});
+
 function wireResultScrollbars(card){
   card.querySelectorAll('.diagWrap > .diagItem.bare').forEach(it => {
     const v = it.querySelector(':scope > .diagVal');
@@ -10302,7 +10356,7 @@ function addRow(opts = {}){
   };
   row.innerHTML = `
     <div class="resCard">
-      <div class="resHead"><strong>结果</strong><span class="resCount"></span></div>
+      <div class="resHead"><span class="resHeadL"><strong>结果</strong><button type="button" class="resAll" aria-pressed="false" title="全部展开：只展开每一行的结果，不触发逐步执行（默认关闭）"><span class="knob" aria-hidden="true"></span><span class="resAllLabel">全部展开</span></button></span><span class="resCount"></span></div>
       <div class="resBody"><div class="placeholder">点右侧“运行”，结果会出现在这里。</div></div>
     </div>
     <div class="codeCard">
@@ -12402,7 +12456,9 @@ async function runCard(rec, quiet){
       payload.okCount ? `${payload.okCount} 段成功` : '',
       payload.errCount ? `${payload.errCount} 段出错` : '',
       payload.definitionCount ? `${payload.definitionCount} 个定义` : '',
-      payload.noOutputCount ? `${payload.noOutputCount} 行无输出` : ''
+      payload.noOutputCount ? `${payload.noOutputCount} 行无输出` : '',
+      /* 整格跑完花了多久：运行时间本身就是读者关心的一部分。 */
+      payload.totalMs ? `用时 ${(payload.totalMs / 1000).toFixed(1)} 秒` : ''
     ].filter(Boolean).join(' · ')
       : payload.kind === 'table' ? `${payload.row_count} 行 × ${(payload.columns||[]).length} 列`
       : payload.kind === 'series' ? `${payload.row_count} 项`
@@ -12445,6 +12501,9 @@ function setResult(rec, payload, count, lang = rec.lang){
   rec.resBody.innerHTML = renderPayload(payload, {...stepMeta, lang});
   attachChart(rec, payload);
   wireResultScrollbars(rec.resBody);
+  /* 开关还亮着，就照样把这一轮的新结果全部展开（依旧只展开结果）。 */
+  const allBtn = rec.resHead.querySelector('.resAll');
+  if(allBtn && allBtn.getAttribute('aria-pressed') === 'true') applyAllExpand(rec.resHead.closest('.resCard'), true);
   storeResult(rec, lang);
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();

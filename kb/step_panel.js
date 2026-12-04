@@ -270,15 +270,67 @@ window.AOC_STEP = (() => {
   /* 一个值如果自己就是“包着 N 项”的数组，别只报 N——给点头尾小样。
      字符串带引号，和引擎打印的样子一致；不然 "9100" 看着像数字 9100。 */
   const DIG_HEAD = 3, DIG_TAIL = 2, DIG_CHARS = 16;
-  function tokenOf(x) {
+  const isShaped = x => !!(x && typeof x === 'object' && Array.isArray(x.shape));
+  const dataOf = x => {
+    if (!x || typeof x !== 'object') return null;
+    const d = x.data;
+    return (Array.isArray(d) || ArrayBuffer.isView(d)) ? d : null;
+  };
+  /* 一格可能是什么：数字、带引号的字符串、$t/$f，或者“盒起来”的标量。
+     引擎在不同路径下会把同一个数字盒成 {shape:[],data:[4]} 或 {shape:[1],data:['4']}，
+     以前一律当成不认识的物件打成 '…'，看着就像把结果算丢了。现在按里面的东西认。 */
+  function tokenOf(x, depth) {
+    depth = depth || 0;
     if (x == null) return '空';
-    if (typeof x === 'string') {
+    const t = typeof x;
+    if (t === 'string') {
       const a = Array.from(x);
       return '"' + (a.length > DIG_CHARS ? a.slice(0, DIG_CHARS).join('') + '…' : x) + '"';
     }
-    if (typeof x === 'number' || typeof x === 'bigint') return numText(x);
-    if (typeof x === 'boolean') return x ? '$t' : '$f';
+    if (t === 'number' || t === 'bigint') return numText(x);
+    if (t === 'boolean') return x ? '$t' : '$f';
+    if (t !== 'object') return String(x);
+    const d = dataOf(x);
+    if (d && isShaped(x)) {
+      const n = x.shape.map(Number).reduce((a, b) => a * b, 1);
+      if (!n) return '空';
+      const first = d[0];
+      /* 0 维盒 / 单字符盒：里面就是一个标量，直接拿出来。 */
+      if (n === 1) return (typeof first === 'string' && Array.from(first).length === 1)
+        ? first : tokenOf(first, depth + 1);
+      /* 一串单字符 = 一个字符串（有的路径会把字符串按字符向量给）。 */
+      if (typeof first === 'string' && Array.from(first).length === 1) {
+        let str = '';
+        for (let i = 0; i < Math.min(n, DIG_CHARS * 4); i++) str += String(d[i]);
+        const a = Array.from(str);
+        return '"' + (a.length > DIG_CHARS ? a.slice(0, DIG_CHARS).join('') + '…' : str) + '"';
+      }
+      if (depth >= 2) return `[${Number(n).toLocaleString()} 项]`;
+      return joinBits(d, n, depth + 1);
+    }
+    if (ArrayBuffer.isView(x)) {
+      if (!x.length) return '空';
+      return joinBits(x, x.length, depth + 1);
+    }
+    if (Array.isArray(x)) {
+      if (!x.length) return '空';
+      if (x.length === 1) return tokenOf(x[0], depth + 1);
+      if (depth >= 2) return `[${x.length.toLocaleString()} 项]`;
+      return joinBits(x, x.length, depth + 1);
+    }
     return '…';
+  }
+  /* 一行最多“前 5 + … + 后 5”；短的就全给。 */
+  function joinBits(d, n, depth) {
+    const parts = [];
+    if (n <= 10) {
+      for (let i = 0; i < n; i++) parts.push(tokenOf(d[i], depth));
+      return parts.join(' ');
+    }
+    for (let i = 0; i < 5; i++) parts.push(tokenOf(d[i], depth));
+    parts.push('…');
+    for (let i = n - 5; i < n; i++) parts.push(tokenOf(d[i], depth));
+    return parts.join(' ');
   }
   function seqOf(x) {
     if (!x || typeof x !== 'object') return null;
@@ -830,8 +882,43 @@ window.AOC_STEP = (() => {
       lines: idx.map(i => i === '…' ? '…' : `[${i}] ${rowBits(top.data[i])}`),
     };
   }
-  function appendExpanded(meta, v) {
+  /* 一维纯数值/字符串：没有“行”可分，就按每行 10 个排开，同样只给前 5 行 + 后 5 行。
+     这样“只要是数列就有展开”是真的，而不是只有嵌套数组才展开。 */
+  const FLAT_ROW = 10;
+  function flatExpansion(v) {
+    const s = seqOf(v);
+    if (!s || s.shape.length !== 1 || s.n < 2) return null;
+    const first = s.data[0];
+    if (first && typeof first === 'object') return null;   // 嵌套的交给 bigExpansion / expandedTrace
+    const n = s.n;
+    const starts = [], ends = [];
+    for (let i = 0; i < n; i += FLAT_ROW) {
+      starts.push(i); ends.push(Math.min(n, i + FLAT_ROW) - 1);
+    }
+    let si = starts, ei = ends;
+    if (starts.length > VIEW * 2) {
+      si = starts.slice(0, VIEW).concat(['…']).concat(starts.slice(-VIEW));
+      ei = ends.slice(0, VIEW).concat(['…']).concat(ends.slice(-VIEW));
+    }
+    const lines = si.map((st, i) => {
+      if (st === '…') return '…';
+      const en = ei[i], bits = [];
+      for (let j = st; j <= en; j++) bits.push(tokenOf(s.data[j]));
+      return `[${st}${en > st ? '–' + en : ''}] ${bits.join(' ')}`;
+    });
+    return {
+      label: `展开：${Number(n).toLocaleString()} 项（每行 ${FLAT_ROW} 个，前 ${VIEW} 行 + 后 ${VIEW} 行）`,
+      lines,
+    };
+  }
+  /* 只要值是一串东西就给一份展开；单个字符串 / 单个数值才没有展开可言。 */
+  function expansionOf(v) {
+    if (v == null || typeof v !== 'object') return null;
     const t = tooBig(v) ? bigExpansion(v) : expandedTrace(v);
+    return t || flatExpansion(v);
+  }
+  function appendExpanded(meta, v) {
+    const t = expansionOf(v);
     if (!t) return;
     const box = h('div', { class: 'stepExpand' });
     box.append(h('b', {}, t.label), '\n', t.lines.join('\n'));
@@ -1157,6 +1244,12 @@ window.AOC_STEP = (() => {
     if (fold) { wire(fold); refreshCard(fold.closest('.stepHost')); return; }
     const item = t.closest('details.diagItem');
     if (item) {
+      /* 「全部展开」一次打开的那种：页面只想给“结果与输出”，不让这里顺手跑逐步执行。 */
+      if (item.dataset.skipStep === '1') {
+        delete item.dataset.skipStep;
+        refreshCard(item);
+        return;
+      }
       if (item.open) item.querySelectorAll('.stepHost[data-auto="1"]').forEach(loadHost);
       refreshCard(item);
     }
