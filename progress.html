@@ -124,6 +124,27 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-04">2026-12-04</time><span>0.1.161：P 弹出的工作台分成 AOC / Experiment 两栏；Experiment 只带一格实验代码</span></h2>
+    <p>现象：想直接打开一份 <code>.exp.md</code> 做自由实验，从“题目”面板进不去——那里只认 AoC 关卡；要新建实验，也只能先造一道题、填样例和输入、再挂 Study，明明只是想试两行代码，却先要编一道题。</p>
+    <p>改法：把右上角那个「题目」工作台改成两个分栏，标题写 <b>AOC</b>，旁边加一个 <b>Experiment</b>。</p>
+    <ul>
+      <li><b>AOC 栏</b>就是原来那一整套：题目库、我的关卡、Study、文件夹、存储，一个都没少，位置也没动。</li>
+      <li><b>Experiment 栏</b>是一套平行的入口：下拉列表只列 Experiment，按钮是「＋ 新建 Experiment / 保存草稿 / 重命名 / 导出 .exp.md / 删除 / 导入 .exp.md」，下面一行是「选择文件夹 / 写入文件夹 / 扫描 .exp.md」，专门指 <code>experiments</code> 这种文件夹。</li>
+      <li><b>新建 Experiment</b> 开出来的页面只有一格 Experiment 代码框：没有题面、没有样例 s、没有完整输入 d、没有 Study 格；数据、总结、Study 三个面板自动收起（想用还能自己按 D / M / O 打开），回到 AoC 关卡时再按你原来的开关恢复。</li>
+      <li>列表不加“分享 / 版本历史”：Experiment 走它自己那套单格分享，AOC 栏的分享按钮不再对实验亮着。</li>
+      <li>AOC 栏的“我的关卡”不再混进 Experiment，批量导出也只导 AoC 关卡；两边的文档仍然存在同一份浏览器草稿里，所以同步、重命名、删除都是一套逻辑。</li>
+    </ul>
+    <p>实测（本地 8793，headless Chrome，中文界面）：</p>
+    <ul>
+      <li>新建：页面上 <b>1 个 Experiment 格</b>、<b>0 个数据格</b>、<b>0 个 Study 格</b>，数据 / 总结 / Study 面板都收起；写 <code>出是 3 乘 14</code> 点 ⌘↵ 出 <b>42</b>；点亮“边敲边运行”再敲，也只跑这一格。</li>
+      <li>导入：把一份 <code>.exp.md</code>（<code>id: exp-test-001</code>，代码 <code>出是 1 除 3</code>）从 Experiment 栏导入 → 直接开成独立 Experiment，1 格、代码原样、<b>uid 仍是 <code>exp-test-001</code></b>，按 R 整页重跑得 <b>0.3333</b>。</li>
+      <li>导出：点「导出 .exp.md」得到 <code>新的-Experiment.exp.md</code>（455 字节），front matter 是 <code>exp_user_doc: 1 / id / uid / title / tag / lang / created / updated</code>，正文是 <code>## Experiment</code> + <code>EXP:STEP</code> + 汉字 BPL 代码，行注释一起带走。</li>
+      <li>文件夹：拿一个假的 <code>experiments</code> 目录（里面有 <code>round.exp.md</code>、<code>dummy.aoc.md</code>、<code>notes.md</code>）跑「扫描 .exp.md」→ 只认那 1 个 <code>.exp.md</code>，同 id 同内容判为“与文件一致”，不会多出一份副本；「写入文件夹」把当前这篇写成 <code>分数实验.exp.md</code>，uid 保持 <code>exp-test-001</code>。</li>
+      <li>回到 AOC 栏导入 Day 2 关卡：12 格照旧（2 数据 + 2 Study + 8 讲透），三个面板自动恢复，AOC 分栏高亮；逐步执行回归 <b>27 条全绿</b>。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-04">2026-12-04</time><span>0.1.160：R 变成整页重跑；⌘↵ 只跑光标那一格；慢的真凶是两格抢一个会话</span></h2>
     <p>现象：上面一格用完整数据（<code>样例 是 d</code>，跑一趟 10 秒出头），下面那些讲透格自带小数据，按理按 ⌘↵ 应该秒出，可实际很慢，怀疑“跑下面一格时把上面那格也一起跑了”。</p>
     <p>查证（引擎调用日志 + 墙钟，一格一格量）：</p>

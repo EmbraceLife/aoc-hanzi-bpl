@@ -818,6 +818,14 @@
   .aocNote{margin-top:8px;font-size:11.5px;color:#8d8678;line-height:1.65}
   .toast.bad{background:#7c2d22}
 
+  /* AoC / Experiment 两个分栏：同一个“题目”面板，左边做关卡，右边做自由实验 */
+  .panelTabs{display:flex;align-items:center;gap:6px}
+  .panelTab{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 15px;
+    font:12px/1.3 inherit;color:#6b5a45;cursor:pointer;letter-spacing:.2px}
+  .panelTab:hover{border-color:#cd8f58;color:#6b4d25}
+  .panelTab.on{background:linear-gradient(180deg,#fff5d6,#f5dfa0);border-color:#b8860b;color:#654a09;font-weight:700}
+  .panelTab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
   /* AoC 题目工作台：本地题库 + 中文题面 + sample/input 两个变量 */
   .problemBody{display:flex;flex-direction:column;gap:10px}
   .problemBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1189,7 +1197,7 @@
     </nav>
     <div class="panelToggles" role="group" aria-label="面板开关与保存">
       <button type="button" class="ptool on" id="toggleSummary" aria-expanded="true" aria-controls="summaryPanel" title="展开或收起总结面板（快捷键 M）" aria-keyshortcuts="M"><span>总结</span><span class="pt-chev">▾</span></button>
-      <button type="button" class="ptool on" id="toggleProblem" aria-expanded="true" aria-controls="problemPanel" title="展开或收起题目工作台（快捷键 P）"><span>题目</span><span class="pt-chev">▾</span></button>
+      <button type="button" class="ptool on" id="toggleProblem" aria-expanded="true" aria-controls="problemPanel" title="展开或收起 AOC / Experiment 工作台（快捷键 P）"><span>AOC</span><span class="pt-chev">▾</span></button>
       <button type="button" class="ptool on" id="toggleData" aria-expanded="true" aria-controls="dataPanel" title="展开或收起数据面板（快捷键 D）"><span>数据</span><span class="pt-chev">▾</span></button>
       <button type="button" class="ptool" id="toggleAnim" aria-expanded="false" aria-controls="animPanel" title="展开或收起当前关卡的动画（快捷键 V）" aria-keyshortcuts="V"><span>动画</span><span class="pt-chev">▸</span></button>
       <button type="button" class="ptool on" id="toggleStudy" aria-expanded="true" aria-controls="studyPanel" title="展开或收起 Study 对话面板（快捷键 O）"><span>Study 对话</span><span class="pt-chev">▾</span></button>
@@ -1222,6 +1230,7 @@
             <span class="keysK">H</span><span>点亮 / 熄灭当前格</span>
             <span class="keysK">A</span><span>边敲边运行</span>
             <span class="keysK">R</span><span>整页重跑</span>
+            <span class="keysK">P</span><span>AOC / Experiment 工作台</span>
             <span class="keysK">⌘↵</span><span>运行当前格；注释 / 总结渲染 ↔ 编辑</span>
             <span class="keysK">B</span><span>键盘</span>
             <span class="keysK">/</span><span>搜索</span>
@@ -1268,10 +1277,13 @@
 
   <section class="panel" id="problemPanel">
     <div class="panelhead">
-      <h2>题目</h2>
-      <span class="hint">URL 只记来源 · 中文题面 / 样例 / 完整输入都只存本机</span>
+      <div class="panelTabs" role="tablist" aria-label="AOC / Experiment" data-i18n-ignore>
+        <button type="button" class="panelTab on" id="paneTabAoc" role="tab" aria-selected="true" title="AoC 关卡：题目、样例 s、完整输入 d、Study 代码格">AOC</button>
+        <button type="button" class="panelTab" id="paneTabExp" role="tab" aria-selected="false" title="自由实验：只有 Experiment 代码框，没有题目、数据格、Study 格">Experiment</button>
+      </div>
+      <span class="hint" id="paneHint">URL 只记来源 · 中文题面 / 样例 / 完整输入都只存本机</span>
     </div>
-    <div class="dataBody problemBody">
+    <div class="dataBody problemBody" id="paneAoc">
       <div class="problemBar">
         <label class="problemPick">题目库
           <select id="problemSelect"><option value="">还没有本地题目</option></select>
@@ -1320,6 +1332,29 @@
       <div class="problemMeta" id="problemMeta">还没有题目。先新建一道，粘贴官方 URL、中文题面、sample 和 input。</div>
       <div class="problemStatement" id="problemStatement" hidden></div>
       <div class="problemDataStrip" id="problemDataStrip" hidden></div>
+    </div>
+    <div class="dataBody problemBody" id="paneExp" hidden data-i18n-ignore>
+      <div class="problemBar docBar">
+        <label class="problemPick">Experiment
+          <select id="expDocSelect"><option value="">还没有 Experiment</option></select>
+        </label>
+        <button type="button" class="miniBtn primary" id="expDocNew" title="开一个自由实验页：只有 Experiment 代码框，没有题目、数据格、Study 格">＋ 新建 Experiment</button>
+        <button type="button" class="miniBtn" id="expDocSave" disabled title="保存到浏览器草稿（也可以开“边敲边运行”慢慢试）">保存草稿</button>
+        <button type="button" class="miniBtn" id="expDocRename" disabled>重命名</button>
+        <button type="button" class="miniBtn" id="expDocExport" disabled title="下载这一篇的 .exp.md：只带代码、行注释和两种写法">导出 .exp.md</button>
+        <button type="button" class="miniBtn" id="expDocDelete" disabled>删除</button>
+        <button type="button" class="miniBtn" id="expDocImport" title="选择 .exp.md；只导入成独立 Experiment，不当成 AoC 关卡">导入 .exp.md</button>
+        <input type="file" id="expDocFile" accept=".exp.md,text/markdown,text/plain" multiple hidden>
+        <span class="docStatus" id="expDocStatus">实验先存在浏览器草稿里；导出后才写成 .exp.md。</span>
+      </div>
+      <div class="problemBar docBar folderBar">
+        <span class="problemPick">文件夹</span>
+        <button type="button" class="miniBtn" id="expPickFolder" disabled>选择文件夹</button>
+        <button type="button" class="miniBtn" id="expFolderSave" disabled title="把当前 Experiment 写成 .exp.md 放进文件夹">写入文件夹</button>
+        <button type="button" class="miniBtn" id="expFolderScan" disabled title="扫描文件夹里的 .exp.md，读进 Experiment 列表">扫描 .exp.md</button>
+        <span class="docFolderStatus" id="expFolderStatus">文件夹未绑定</span>
+      </div>
+      <div class="problemMeta" id="expMeta">自由实验页：只有 Experiment 代码框。没有题目、没有样例 / 完整输入的数据格，也没有 Study 格，随便试。</div>
     </div>
   </section>
 
@@ -1665,7 +1700,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.160"></script>
+<script src="kb/step_panel.js?v=0.1.161"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2333,6 +2368,8 @@ if(new URLSearchParams(location.search).get('debug') === '1'){
   window.__AOC_DEBUG = {
     get S(){ return S; },
     evalRaw:bplEvalRaw, runRaw:bplRunRaw,
+    panes:{ setPaneTab, createExperimentDoc, renameExperimentDoc, downloadExperimentDoc, experimentDocText,
+      writeExperimentToFolder, scanFolderExperiments, renderExpDocList, snap:() => snapshotCurrentDoc() },
   };
 }
 
@@ -2975,6 +3012,237 @@ function experimentDocFromParsed(exp, no){
   doc.hash = docContentHash(doc);
   return doc;
 }
+/* ── Experiment 分栏：自由实验（只有 Experiment 代码格） ──────────
+   和 AOC 分栏刻意分开：这里不新建题目、不造 s / d 数据格、不挂 Study。
+   一篇 Experiment 仍然是“我的关卡”里的文档（expOnly:true），
+   所以存草稿、导出、分享、文件夹读写都能复用同一套底子。 */
+const PANE_HINTS = {
+  aoc: 'URL 只记来源 · 中文题面 / 样例 / 完整输入都只存本机',
+  exp: '只有 Experiment 代码框 · 没有题目 / 数据 / Study',
+};
+function setPaneTab(which){
+  const tab = which === 'exp' ? 'exp' : 'aoc';
+  S.paneTab = tab;
+  const aoc = $('#paneAoc'), exp = $('#paneExp');
+  if(aoc) aoc.hidden = tab !== 'aoc';
+  if(exp) exp.hidden = tab !== 'exp';
+  const ta = $('#paneTabAoc'), te = $('#paneTabExp');
+  if(ta){ ta.classList.toggle('on', tab === 'aoc'); ta.setAttribute('aria-selected', tab === 'aoc' ? 'true' : 'false'); }
+  if(te){ te.classList.toggle('on', tab === 'exp'); te.setAttribute('aria-selected', tab === 'exp' ? 'true' : 'false'); }
+  const hint = $('#paneHint');
+  if(hint) hint.textContent = PANE_HINTS[tab];
+  if(tab === 'exp') renderExpDocList();
+  scheduleI18n();
+}
+function expDocs(){
+  return (S.userDocs || []).filter(d => d.expOnly);
+}
+function renderExpDocList(){
+  const sel = $('#expDocSelect');
+  if(!sel) return;
+  const docs = expDocs();
+  const opts = docs.map(d => {
+    const name = d.folderName || tr('浏览器草稿');
+    const exported = !!(d.exportedHash && d.exportedHash === d.hash) && !(S.docDirty && d.id === S.currentDocId);
+    const label = `${name} · ${d.title} · ${exported ? tr(d.folderName ? '与文件一致' : '已导出') : tr(d.folderName ? '网页较新，待写入' : '草稿未导出')}`;
+    return `<option value="${escapeHtml(d.id)}" title="${escapeHtml(label)}">${escapeHtml(label)}</option>`;
+  }).join('');
+  sel.innerHTML = `<option value="">${tr('选择 Experiment…')}</option>` + opts;
+  const cur = S.currentDocId ? docs.find(d => d.id === S.currentDocId) : null;
+  sel.value = cur ? cur.id : '';
+  ['expDocSave','expDocRename','expDocExport','expDocDelete'].forEach(id => { const b = $('#' + id); if(b) b.disabled = !cur; });
+  const saveBtn = $('#expFolderSave');
+  if(saveBtn) saveBtn.disabled = !cur || !S.folderHandle || S.demoActive;
+  const status = $('#expDocStatus');
+  if(status){
+    if(cur){
+      const exported = !!(cur.exportedHash && cur.exportedHash === cur.hash) && !S.docDirty;
+      status.textContent = `${cur.folderName || cur.title} · ${S.docDirty ? '有改动，正在存草稿' : '草稿已保存'} · ${exported ? (cur.folderName ? '与文件一致' : '已导出') : (cur.folderName ? '网页较新，待写入' : '草稿未导出')}`;
+    }else{
+      status.textContent = docs.length
+        ? `${docs.length} 篇 Experiment · 存在浏览器里；导出才写成 .exp.md。`
+        : '还没有 Experiment：点“＋ 新建 Experiment”，或导入 .exp.md。';
+    }
+  }
+  updateFolderUI();
+}
+/* 一篇独立 Experiment 的 .exp.md 文本：只带代码、行注释和两种写法。 */
+function experimentDocText(doc){
+  const row = (doc.rows || [])[0] || {};
+  const title = String(doc.title || row.tag || 'Experiment').replace(/\r?\n/g, ' ').trim() || 'Experiment';
+  const id = String(doc.id || ('exp-' + Date.now().toString(36)));
+  const uid = String(row.expUid || id);
+  const front = [
+    'exp_user_doc: 1',
+    `id: ${docFrontScalar(id)}`,
+    `uid: ${docFrontScalar(uid)}`,
+    `title: ${docFrontScalar(title)}`,
+    `tag: ${docFrontScalar(row.tag || title)}`,
+    `lang: ${docFrontScalar(row.lang || 'zh')}`,
+    `created: ${docFrontScalar(doc.created || docNow())}`,
+    `updated: ${docFrontScalar(doc.updated || docNow())}`,
+  ].join('\n');
+  const block = docStepBlock({
+    tag: row.tag || title,
+    section: row.section || 'Experiment',
+    lang: row.lang || 'zh',
+    display: !!row.display,
+    code: { bpl: String(row.code && row.code.bpl || ''), zh: String(row.code && row.code.zh || '') },
+    topComments: row.topComments || null,
+    lineComments: row.lineComments || null,
+    en: row.en || '',
+  });
+  return `---\n${front}\n---\n\n# ${title}\n\n## Experiment\n\n<!-- EXP:STEP -->\n${block}\n<!-- /EXP:STEP -->\n`;
+}
+async function createExperimentDoc(){
+  if(S.currentDocId && !S.demoActive) saveCurrentDoc({ quiet:true });
+  const id = newUserDocId();
+  const title = '新的 Experiment';
+  const row = {
+    study:false, section:'Experiment', display:false, expUid:id, tag:title, lang:'zh',
+    code:{ bpl:'', zh:'' }, topComments:null, lineComments:null, en:'',
+  };
+  const doc = {
+    v:1, id, no:nextUserDocNo(), title, expOnly:true,
+    problem:{ year:0, day:0, url:'', isExperiment:true, title, statement:'', statement2:'',
+      sample:'', sample_var:'s', sample_mode:'lines', sample_answer:'',
+      input:'', input_var:'d', input_mode:'lines', input_answer:'', code:[] },
+    rows:[row], summary:'', animations:[], created:docNow(), updated:docNow(), hash:'', exportedHash:'',
+  };
+  doc.hash = docContentHash(doc);
+  persistUserDoc(doc);
+  upsertUserDocIndex(doc);
+  S.userDocs = readUserDocIndex();
+  await openUserDoc(doc, { autoRun:false });
+  setPaneTab('exp');
+  renderExpDocList();
+  toast('已新建 Experiment：只有实验代码框，没有题目、数据格和 Study 格。', false);
+  return doc;
+}
+async function renameExperimentDoc(){
+  if(!S.currentDocId) return false;
+  const doc = await readUserDocAsync(S.currentDocId);
+  if(!doc || !doc.expOnly) return false;
+  const oldTitle = String(doc.title || '');
+  const title = prompt('给这篇 Experiment 起个名字：', oldTitle);
+  if(title == null) return false;
+  const clean = title.trim();
+  if(!clean || clean === oldTitle) return false;
+  doc.title = clean;
+  if(doc.problem) doc.problem.title = clean;
+  const row = (doc.rows || [])[0];
+  if(row && (!String(row.tag || '').trim() || String(row.tag).trim() === oldTitle)) row.tag = clean;
+  doc.hash = docContentHash(doc);
+  persistUserDoc(doc);
+  upsertUserDocIndex(doc);
+  S.userDocs = readUserDocIndex();
+  if(S.currentDocId === doc.id && S.problem){
+    S.problem.title = clean;
+    const rec = (S.rows || []).find(r => !AOC_DATA_TAGS.has(r.tag || ''));
+    if(rec && row){
+      rec.tag = row.tag || clean;
+      if(rec.tagEl){ rec.tagEl.textContent = rec.tag; rec.tagEl.__aocI18nZh = rec.tag; }
+    }
+    saveCurrentDoc({ quiet:true });
+  }
+  renderDocList();
+  renderExpDocList();
+  toast('已重命名：' + clean, false);
+  return true;
+}
+async function downloadExperimentDoc(doc){
+  if(!doc) return false;
+  if(!doc.expOnly){ toast('这不是独立 Experiment；用 AOC 分栏的“导出 MD”。', true); return false; }
+  const name = `${docSlug(doc.title || 'experiment')}.exp.md`;
+  downloadTextFile(name, experimentDocText(doc));
+  doc.exportedHash = doc.hash;
+  persistUserDoc(doc);
+  upsertUserDocIndex(doc);
+  S.userDocs = readUserDocIndex();
+  renderDocList();
+  renderExpDocList();
+  toast(`已导出 ${name}`, false);
+  return true;
+}
+async function writeExperimentToFolder(doc, opts = {}){
+  if(!doc || !S.folderHandle) throw new Error('还没有绑定文件夹。');
+  if(!await ensureFolderPermission()) return false;
+  const name = doc.folderName || `${docSlug(doc.title || 'experiment')}.exp.md`;
+  const text = experimentDocText(doc);
+  let same = false, fileHandle = null;
+  try{
+    fileHandle = await S.folderHandle.getFileHandle(name, { create:false });
+    same = (await (await fileHandle.getFile()).text()) === text;
+  }catch(e){
+    if(e.name !== 'NotFoundError') throw e;
+  }
+  if(!same && !opts.overwrite && !confirm(`文件夹里已有 ${name} 且内容不同。\n用浏览器里的版本覆盖它吗？`)) return false;
+  if(!same){
+    fileHandle = await S.folderHandle.getFileHandle(name, { create:true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(text);
+    await writable.close();
+  }
+  doc.folderName = name;
+  doc.exportedHash = doc.hash;
+  persistUserDoc(doc);
+  upsertUserDocIndex(doc);
+  S.userDocs = readUserDocIndex();
+  renderDocList();
+  if(!opts.quiet) toast(`已写入文件夹：${name}`, false);
+  return true;
+}
+async function scanFolderExperiments(){
+  if(!S.folderHandle){ toast('先选择文件夹。', true); return; }
+  if(!await ensureFolderPermission()) return;
+  const files = [];
+  let plainMd = 0;
+  for await (const [name, handle] of S.folderHandle.entries()){
+    if(handle.kind !== 'file') continue;
+    if(/\.exp\.md$/i.test(name)) files.push({ name, handle });
+    else if(name.toLowerCase().endsWith('.md')) plainMd++;
+  }
+  files.sort((a, b) => a.name.localeCompare(b.name));
+  if(!files.length){
+    toast(plainMd ? `这个文件夹里有 ${plainMd} 个 .md，但没有 .exp.md。` : '这个文件夹里没有 .exp.md。', true);
+    return;
+  }
+  let imported = 0, updated = 0, synced = 0, skipped = 0, failed = 0;
+  for(const item of files){
+    try{
+      const file = await item.handle.getFile();
+      if(file.size > USER_DOC_LIMIT){ skipped++; toast(`${item.name} 超过 50MB，跳过。`, true); continue; }
+      const text = await file.text();
+      if(!/exp_user_doc:\s*1/.test(text)){ skipped++; continue; }
+      const doc = experimentDocFromParsed(parseExperimentDoc(text));
+      doc.folderName = item.name;
+      doc.exportedHash = doc.hash;
+      const existing = await readUserDocAsync(doc.id);
+      if(!existing){
+        persistUserDoc(doc);
+        if(!upsertUserDocIndex(doc)){ failed++; continue; }
+        imported++;
+      }else if(existing.hash === doc.hash){
+        persistUserDoc(doc);
+        upsertUserDocIndex(doc);
+        synced++;
+      }else if(confirm(`文件夹里的 ${item.name} 和浏览器里的同名 Experiment 内容不同。\n用文件夹版本覆盖浏览器版本吗？`)){
+        persistUserDoc(doc);
+        upsertUserDocIndex(doc);
+        updated++;
+      }else{
+        skipped++;
+      }
+    }catch(e){
+      failed++;
+      toast(`扫描 ${item.name} 失败：` + (e.message || e), true);
+    }
+  }
+  S.userDocs = readUserDocIndex();
+  renderDocList();
+  renderExpDocList();
+  toast(`扫描 Experiment：新增 ${imported} · 覆盖 ${updated} · 与文件一致 ${synced}${skipped ? ' · 跳过 ' + skipped : ''}${failed ? ' · 失败 ' + failed : ''}`, failed > 0 || skipped > 0);
+}
 function parseUserDoc(text){
   const md = String(text || '').replace(/\r\n?/g, '\n');
   const fm = md.match(/^---\n([\s\S]*?)\n---\n/);
@@ -3154,7 +3422,7 @@ function deleteStoredUserDoc(id){
 }
 function upsertUserDocIndex(doc){
   const idx = readUserDocIndex();
-  const entry = { id:doc.id, no:doc.no || '00', title:doc.title, year:doc.problem.year, day:doc.problem.day, updated:doc.updated || docNow(), hash:doc.hash || '', exportedHash:doc.exportedHash || '', folderName:doc.folderName || '', bytes:USER_DOC_BYTES.get(doc.id) || 0 };
+  const entry = { id:doc.id, no:doc.no || '00', title:doc.title, year:doc.problem.year, day:doc.problem.day, updated:doc.updated || docNow(), hash:doc.hash || '', exportedHash:doc.exportedHash || '', folderName:doc.folderName || '', expOnly:!!doc.expOnly, bytes:USER_DOC_BYTES.get(doc.id) || 0 };
   const at = idx.findIndex(x => x.id === doc.id);
   if(at >= 0) idx[at] = entry; else idx.push(entry);
   idx.sort((a,b) => String(a.no).localeCompare(String(b.no)) || String(a.id).localeCompare(String(b.id)));
@@ -3222,7 +3490,8 @@ async function loadUserDocs(){
 function renderDocList(){
   const sel = $('#docSelect');
   if(!sel) return;
-  const docs = S.userDocs || [];
+  // AOC 分栏只列 AoC 关卡；独立 Experiment 归 Experiment 分栏（同一份“我的关卡”存储）。
+  const docs = (S.userDocs || []).filter(d => !d.expOnly);
   const docOpts = docs.map(d => {
     const exported = !!(d.exportedHash && d.exportedHash === d.hash) && !(S.docDirty && d.id === S.currentDocId);
     const fileName = d.folderName || tr('浏览器草稿');
@@ -3912,6 +4181,21 @@ function updateFolderUI(){
   if(write) write.disabled = !supported || !bound || !S.currentDocId || S.demoActive;
   if(scan) scan.disabled = !supported || !bound;
   if(all) all.disabled = !(S.userDocs || []).length;
+  const curExp = !!(S.currentDocId && (S.userDocs || []).some(d => d.id === S.currentDocId && d.expOnly));
+  const ePick = $('#expPickFolder'), eWrite = $('#expFolderSave'), eScan = $('#expFolderScan'), eStatus = $('#expFolderStatus');
+  if(ePick){
+    ePick.disabled = !supported;
+    ePick.title = supported ? '授权 experiments 文件夹，.exp.md 直接读写' : '当前浏览器不支持文件夹授权；请用导出/导入';
+  }
+  if(eWrite) eWrite.disabled = !supported || !bound || !curExp || S.demoActive;
+  if(eScan) eScan.disabled = !supported || !bound;
+  if(eStatus){
+    if(!supported) eStatus.textContent = '当前浏览器不支持文件夹授权；请用“导出 + 导入”';
+    else if(bound){
+      const perm = S.folderPermission === 'granted' ? '已授权' : '需要时再授权';
+      eStatus.textContent = `文件夹：${S.folderHandle.name} · ${perm}（只认 .exp.md）`;
+    }else eStatus.textContent = S.folderReady ? '未绑定文件夹' : '正在读取文件夹…';
+  }
   if(status){
     if(!supported){
       status.textContent = '当前浏览器不支持文件夹授权；请用“导出/批量导出 + 导入”';
@@ -4141,6 +4425,7 @@ async function writeDocSummaryToFolder(doc, mdName, opts = {}){
 }
 async function writeDocToFolder(doc, opts = {}){
   if(!doc || !S.folderHandle) throw new Error('还没有绑定文件夹。');
+  if(doc.expOnly) return writeExperimentToFolder(doc, opts);
   if(!await ensureFolderPermission()) return false;
   // Phase 7：先把动画文件全部写成功，最后才写 MD；避免 MD 先引用不存在的动画。
   const animPkg = await ensureDocAnimRecords(doc, true);
@@ -4214,7 +4499,7 @@ async function scanFolderDocs(){
   summaryFiles.sort((a, b) => a.name.localeCompare(b.name));
   if(!mdFiles.length && !animFiles.length && !summaryFiles.length){
     toast(plainMd
-      ? `这个文件夹里有 ${plainMd} 个 .md，但没有 .aoc.md 或 .summary.md。Study 的 .md 不是“我的关卡”，不会从这里导入；请选择导出关卡所在的文件夹。`
+      ? `这个文件夹里有 ${plainMd} 个 .md，但没有 .aoc.md 或 .summary.md。Study 的 .md 和 Experiment 的 .exp.md 都不是“我的关卡”，这里不会导入；实验请在 Experiment 分栏扫描。`
       : '这个文件夹里没有 .aoc.md、.aoc-anim.html 或 .summary.md，未导入任何内容。', true);
     return;
   }
@@ -4391,10 +4676,11 @@ async function batchExportDocs(){
   if(S.currentDocId) saveCurrentDoc({ quiet:true });
   const docs = [];
   for(const entry of (S.userDocs || [])){
+    if(entry.expOnly) continue;   // Experiment 用 Experiment 分栏的“写入文件夹 / 导出 .exp.md”
     const doc = await readUserDocAsync(entry.id);
     if(doc) docs.push(doc);
   }
-  if(!docs.length){ toast('还没有自己的关卡可导出。', true); return; }
+  if(!docs.length){ toast('还没有自己的 AoC 关卡可导出。', true); return; }
   let folder = S.folderHandle;
   if(!folder && folderSupported()){
     if(confirm(`检测到浏览器支持文件夹授权。\n要把 ${docs.length} 篇关卡直接写进一个文件夹吗？\n点“取消”就逐个下载。`)){
@@ -4811,7 +5097,7 @@ async function createExperimentGist(){
 async function downloadUserDoc(doc, opts = {}){
   if(!doc) return false;
   if(doc.expOnly){
-    toast('这是一篇独立 Experiment；请点该代码格里的“保存”导出 .exp.md。', true);
+    toast('这是一篇独立 Experiment；在 Experiment 分栏点“导出 .exp.md”，或点该代码格里的“保存”。', true);
     return false;
   }
   let animPkg;
@@ -4851,6 +5137,20 @@ function readTextFile(file){
 }
 async function importUserDocFile(file){
   return importUserDocFiles(file ? [file] : []);
+}
+/* 自由实验页只留 Experiment 代码格：
+   数据 / 总结 / Study 三个面板默认收起（想用还能自己点开），回到 AoC 关卡再按原来的开关恢复。 */
+let EXP_CHROME_SAVED = null;
+function applyExpOnlyChrome(isExp){
+  const names = ['data','summary','study'];
+  if(isExp){
+    if(!EXP_CHROME_SAVED) EXP_CHROME_SAVED = readPanelState();
+    for(const n of names) setPanelOpen(n, false, false);
+  }else if(EXP_CHROME_SAVED){
+    const st = EXP_CHROME_SAVED;
+    EXP_CHROME_SAVED = null;
+    for(const n of names) setPanelOpen(n, st[n] !== false, false);
+  }
 }
 async function openUserDoc(doc, opts = {}){
   if(!doc || !doc.problem) throw new Error('关卡文件缺少题目。');
@@ -4921,6 +5221,7 @@ async function openUserDoc(doc, opts = {}){
       status.textContent = `已打开我的关卡 · ${doc.no} · ${doc.title} · ${S.studyRows.length} 个代码格。`;
     }
   }
+  applyExpOnlyChrome(!!doc.expOnly && !isDemo);
   renderStudyTOC();
   setDemoEditorLock(isDemo && !opts.sandbox, { sandbox:!!opts.sandbox });
   if(isDemo){
@@ -4932,6 +5233,7 @@ async function openUserDoc(doc, opts = {}){
   writeCurrentDocKey(doc.id);
   persistUserDoc(doc);
   upsertUserDocIndex(doc);
+  if(!opts.restore) setPaneTab(doc.expOnly ? 'exp' : 'aoc');
   renderDocList();
   await renderMyAnims({ autoOpen:true });
   S.docLoading = false;
@@ -6499,6 +6801,7 @@ function clearDocView(){
   clearAnimPreview();
   clearLabForProblem();
   clearStudyRows({ markDoc:false });
+  applyExpOnlyChrome(false);
   renderProblemPanel();
   const head = $('#studyHead'); if(head) head.hidden = true;
   const status = $('#studyStatus'); if(status) status.textContent = '选中“我的关卡”后，Study 会自动载入。';
@@ -6578,6 +6881,8 @@ async function deleteCurrentUserDoc(){
   S.docDirty = false;
   if(S.demoDoc) await openPublicDemo({ autoRun:false });
   else clearDocView();
+  renderDocList();
+  renderExpDocList();
   toast(`已删除 ${doc.no} · ${doc.title}`, false);
   return true;
 }
@@ -12799,6 +13104,75 @@ async function boot(){
     if(doc) downloadUserDoc(doc).catch(e => toast('导出失败：' + (e.message || e), true));
   });
   $('#docImport').addEventListener('click', () => $('#docFile').click());
+  /* Experiment 分栏：和 AOC 分栏共用“我的关卡”存储，但入口、列表、按钮都分开 */
+  const onPane = (id, tab) => {
+    const el = $('#' + id);
+    if(el) el.addEventListener('click', () => setPaneTab(tab));
+  };
+  onPane('paneTabAoc', 'aoc');
+  onPane('paneTabExp', 'exp');
+  const expNew = $('#expDocNew');
+  if(expNew) expNew.addEventListener('click', () => {
+    createExperimentDoc().catch(e => toast('新建 Experiment 失败：' + (e.message || e), true));
+  });
+  const expSel = $('#expDocSelect');
+  if(expSel) expSel.addEventListener('change', async e => {
+    const id = e.target.value;
+    if(!id) return;
+    if(S.currentDocId && !S.demoActive && id !== S.currentDocId && !confirmLeaveCurrentDoc()){ renderExpDocList(); return; }
+    if(S.currentDocId && !S.demoActive && id !== S.currentDocId && !saveCurrentDoc({ quiet:true })){ renderExpDocList(); return; }
+    try{
+      const doc = await readUserDocAsync(id);
+      if(!doc) throw new Error('这篇 Experiment 不在浏览器里了。');
+      await openUserDoc(doc);
+      setPaneTab('exp');
+    }catch(err){
+      toast('打开 Experiment 失败：' + (err.message || err), true);
+      renderExpDocList();
+    }
+  });
+  const expSave = $('#expDocSave');
+  if(expSave) expSave.addEventListener('click', () => saveCurrentDoc({ quiet:false }));
+  const expRename = $('#expDocRename');
+  if(expRename) expRename.addEventListener('click', () => renameExperimentDoc());
+  const expExport = $('#expDocExport');
+  if(expExport) expExport.addEventListener('click', async () => {
+    if(!S.currentDocId) return;
+    if(!saveCurrentDoc({ quiet:true })) return;
+    const doc = await readUserDocAsync(S.currentDocId);
+    if(doc) downloadExperimentDoc(doc).catch(e => toast('导出失败：' + (e.message || e), true));
+  });
+  const expDelete = $('#expDocDelete');
+  if(expDelete) expDelete.addEventListener('click', () => deleteCurrentUserDoc());
+  const expImport = $('#expDocImport');
+  if(expImport) expImport.addEventListener('click', () => $('#expDocFile').click());
+  const expFile = $('#expDocFile');
+  if(expFile) expFile.addEventListener('change', async e => {
+    const files = [...(e.target.files || [])];
+    e.target.value = '';
+    if(!files.length) return;
+    await importUserDocFiles(files);
+    setPaneTab('exp');
+    renderDocList();
+    renderExpDocList();
+  });
+  const expPick = $('#expPickFolder');
+  if(expPick) expPick.addEventListener('click', async () => {
+    const handle = await pickFolder();
+    if(handle){ setPaneTab('exp'); updateFolderUI(); renderExpDocList(); }
+  });
+  const expWrite = $('#expFolderSave');
+  if(expWrite) expWrite.addEventListener('click', async () => {
+    if(!S.currentDocId) return;
+    if(!saveCurrentDoc({ quiet:true })) return;
+    const doc = await readUserDocAsync(S.currentDocId);
+    if(!doc || !doc.expOnly) return;
+    try{ await writeExperimentToFolder(doc); renderExpDocList(); }
+    catch(err){ toast('写入文件夹失败：' + (err.message || err), true); }
+  });
+  const expScan = $('#expFolderScan');
+  if(expScan) expScan.addEventListener('click', () => scanFolderExperiments());
+  setPaneTab('aoc');
   $('#docShare').addEventListener('click', openShareModal);
   $('#docHistory').addEventListener('click', openShareHistory);
   $('#shareHistoryInline').addEventListener('click', openShareHistory);
