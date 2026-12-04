@@ -1284,7 +1284,10 @@
       <span class="hint" id="paneHint">URL 只记来源 · 中文题面 / 样例 / 完整输入都只存本机</span>
     </div>
     <div class="dataBody problemBody" id="paneAoc">
-      <div class="problemBar">
+      <!-- 题目库那一行已经撤掉：建关卡只走下面「我的关卡」＋「文件夹」，
+           这样保存时一定会落到你选的文件夹里。原来的按钮留成隐藏节点，
+           老逻辑（新建/编辑/保存题目）还能被代码调用，只是界面上不再出现。 -->
+      <div class="problemBar" hidden aria-hidden="true">
         <label class="problemPick">题目库
           <select id="problemSelect"><option value="">还没有本地题目</option></select>
         </label>
@@ -1329,7 +1332,7 @@
         <span class="docFolderStatus" id="docStoreStatus">正在读取 IndexedDB…</span>
         <button type="button" class="miniBtn" id="docCleanup" disabled>清空全部草稿</button>
       </div>
-      <div class="problemMeta" id="problemMeta">还没有题目。先新建一道，粘贴官方 URL、中文题面、sample 和 input。</div>
+      <div class="problemMeta" id="problemMeta">还没有关卡。点上面「＋ 新建关卡」，粘贴官方 URL、中文题面、sample 和 input。</div>
       <div class="problemStatement" id="problemStatement" hidden></div>
       <div class="problemDataStrip" id="problemDataStrip" hidden></div>
     </div>
@@ -1700,7 +1703,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.163"></script>
+<script src="kb/step_panel.js?v=0.1.164"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2185,10 +2188,20 @@ function handleShortcut(e){
     if(e.repeat || e.isComposing || document.hidden) return;
     const write = $('#docFolderSave');
     if(!write) return;
+    /* 还没选文件夹、但手上有一篇关卡：⌘S 直接把选文件夹的窗口叫出来，
+       选完立刻写进去。以前这里只丢一句“还没有绑定文件夹”，等于死路。 */
+    if(folderSupported() && !S.folderHandle && S.currentDocId && !S.demoActive){
+      toast('先选一个文件夹，这一关就写进去。');
+      Promise.resolve(pickFolder({ quiet:true })).then(h => {
+        if(h) write.click();
+        else toast('没选文件夹：这一关还只在浏览器草稿里；要文件就按 ⌘⇧S 下载。', true);
+      }).catch(() => {});
+      return;
+    }
     if(write.disabled){
-      if(!folderSupported()) toast('当前浏览器不支持文件夹授权，请用导出 + 导入。', true);
+      if(!folderSupported()) toast('当前浏览器不支持文件夹授权，请用 ⌘⇧S 导出到下载文件夹。', true);
       else if(!S.folderHandle) toast('还没有绑定文件夹；先点“选择文件夹”。', true);
-      else toast('当前没有可写入的关卡。', true);
+      else toast('先新建或打开一篇关卡，再按 ⌘S。', true);
       return;
     }
     write.classList.add('flash');
@@ -4219,7 +4232,7 @@ function updateFolderUI(){
         : (Array.isArray(S.folderSummaryIndex) ? ` · 总结 ${S.folderSummaryIndex.length} 篇` : '');
       status.textContent = `文件夹：${S.folderHandle.name} · ${perm}${sum}`;
     }else{
-      status.textContent = S.folderReady ? '未绑定文件夹' : '正在读取文件夹…';
+      status.textContent = S.folderReady ? '还没选文件夹 · 按 ⌘S 会先请你选一个' : '正在读取文件夹…';
     }
   }
   scheduleI18n();
@@ -7196,7 +7209,7 @@ function renderProblemPanel(){
     return;
   }
   if(!p){
-    $('#problemMeta').textContent = '还没有题目。先新建一道，粘贴官方 URL、中文题面、sample 和 input。';
+    $('#problemMeta').textContent = '还没有关卡。点上面「＋ 新建关卡」，粘贴官方 URL、中文题面、sample 和 input。';
     $('#problemStatement').hidden = true;
     $('#problemDataStrip').hidden = true;
     $('#problemSelect').value = '';
@@ -7504,7 +7517,7 @@ async function saveAllLocal(){
   if(S.studyLoaded){ total++; if(await saveStudy({ quiet:true })) ok++; }
   if(S.problem){ total++; if(await saveProblem({ quiet:true })) ok++; }
   if(!total){ toast('还没有题目或 Study 可保存。', true); return; }
-  if(ok === total) toast(`已保存：题目 / 数据 / ${S.studyLoaded ? 'Study 对话' : '代码格'}都写入本地`);
+  if(ok === total) toast('已存进浏览器草稿（还没写成文件）；按 ⌘S 写进你选的文件夹。');
   else toast(`保存了 ${ok}/${total} 份；失败的上面会有提示。`, true);
 }
 
