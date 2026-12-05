@@ -1587,8 +1587,8 @@
           <input id="pmUrl" autocomplete="off" spellcheck="false" placeholder="AoC 官网链接；自拟题可留空，或写一行来源">
           <span class="pmUrlHint" id="pmUrlHint">留空 = 自拟题（real-world AoC），照样能保存、生成数据格。</span>
         </label>
-        <label>年份<input id="pmYear" type="number" min="2015" max="2030" placeholder="2025" inputmode="numeric"></label>
-        <label>题号<input id="pmDay" type="number" min="1" max="25" placeholder="1" inputmode="numeric"></label>
+        <label>年份<input id="pmYear" type="number" min="1" max="9999" placeholder="2026" inputmode="numeric"></label>
+        <label>题号<input id="pmDay" type="number" min="1" max="999" placeholder="1" inputmode="numeric"></label>
         <label>标题<input id="pmTitle" autocomplete="off" placeholder="例如 秘密入口"></label>
       </div>
       <label class="pmBlock">第一问中文题面（豆包翻译，直接粘贴）
@@ -1767,7 +1767,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.170"></script>
+<script src="kb/step_panel.js?v=0.1.171"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2742,6 +2742,12 @@ function parseAocUrl(v){
 }
 /* 「题目来源」这一格允许三种东西：AoC 官网链接 / 别的链接 / 一行纯文字 / 空着。
    空着就是自拟题（real-world AoC）：没有官方题面，但题目、数据、Study 一样能跑。 */
+function isOfficialProblem(p){ return problemSourceInfo(p && p.url).kind === 'official'; }
+/* 官方题按 AoC 的叫法显示「Day 7」；自拟题按「Real World 03」显示，题号补两位。 */
+function problemDayText(p){
+  const day = String(Number(p && p.day) || 0);
+  return isOfficialProblem(p) ? `Day ${day}` : `Real World ${day.padStart(2, '0')}`;
+}
 function problemSourceInfo(v){
   const raw = String(v || '').trim();
   if(!raw) return { kind:'none', href:'', text:'' };
@@ -3392,7 +3398,7 @@ function parseUserDoc(text){
   const id = String(meta.id || '').trim();
   if(!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('关卡 id 不合法；只允许字母、数字、下划线和短横线。');
   const year = Number(meta.year), day = Number(meta.day);
-  if(!(year >= 2015 && year <= 2030 && day >= 1 && day <= 25)) throw new Error('年份/题号不在 AoC 范围。');
+  if(!(year >= 1 && year <= 9999 && day >= 1 && day <= 999)) throw new Error('年份/题号不合法（年份 1–9999，题号 1–999）。');
   const missingSections = ['PROBLEM','SAMPLE','INPUT','STUDY','SUMMARY'].filter(name => !md.includes(`<!-- AOC:${name} -->`) || !md.includes(`<!-- /AOC:${name} -->`));
   if(missingSections.length) throw new Error('缺少分区标记：' + missingSections.join('、'));
   const titleMatch = md.slice(fm[0].length).match(/^#\s+([^\n]+)/m);
@@ -7334,7 +7340,7 @@ function renderProblemPanel(){
     : src.kind === 'link' ? ` · <a href="${escapeHtml(src.href)}" target="_blank" rel="noopener">来源 ↗</a>`
     : src.kind === 'note' ? ` · 来源：${escapeHtml(src.text)}`
     : ' · 自拟题（没有官方链接）';
-  $('#problemMeta').innerHTML = `<b>${p.year} · Day ${p.day}</b> · ${escapeHtml(p.title || '')}${link}`;
+  $('#problemMeta').innerHTML = `<b>${p.year} · ${problemDayText(p)}</b> · ${escapeHtml(p.title || '')}${link}`;
   const statement = String(p.statement || '').trim();
   const statement2 = String(p.statement2 || '').trim();
   const canInlineEdit = !S.demoActive;
@@ -7509,8 +7515,8 @@ function collectProblemForm(){
   let year = Number($('#pmYear').value);
   let day = Number($('#pmDay').value);
   if((!Number.isInteger(year) || !Number.isInteger(day)) && parsed){ year = parsed.year; day = parsed.day; }
-  if(!Number.isInteger(year) || year < 2015 || year > 2030) throw new Error('年份请填 2015–2030（自拟题也用它给文件命名）；粘 AoC 官网链接会自动填。');
-  if(!Number.isInteger(day) || day < 1 || day > 25) throw new Error('题号请填 1–25（自拟题同理）；粘 AoC 官网链接会自动填。');
+  if(!Number.isInteger(year) || year < 1 || year > 9999) throw new Error('年份请填 1–9999（自拟题随便写，它只用来给文件分年）。');
+  if(!Number.isInteger(day) || day < 1 || day > 999) throw new Error('题号请填 1–999（自拟题可以用 03、77 这种编号）。');
   const sampleVar = varHint(String($('#pmSampleVar').value || 's').trim() || 's');
   const inputVar = varHint(String($('#pmInputVar').value || 'd').trim() || 'd');
   if(!validVar(sampleVar)) throw new Error('样例变量名不合法：' + $('#pmSampleVar').value);
@@ -7525,7 +7531,7 @@ function collectProblemForm(){
   }
   return {
     year, day, url,
-    title: $('#pmTitle').value.trim() || `${year} Day ${day}`,
+    title: $('#pmTitle').value.trim() || `${year} ${problemDayText({ url, day })}`,
     statement: $('#pmStatement').value.trim(),
     statement2: $('#pmStatement2').value.trim(),
     sample, sample_var: sampleVar, sample_mode: $('#pmSampleMode').value,
@@ -7577,7 +7583,7 @@ async function submitProblemModal(){
     if(wasNew) await clearLabForProblem();
     await applyProblemData(p);
     await loadProblemList();
-    toast(`已保存 ${p.year} Day ${p.day} · ${data.bytes.toLocaleString()} 字节`);
+    toast(`已保存 ${p.year} ${problemDayText(p)} · ${data.bytes.toLocaleString()} 字节`);
   }catch(e){
     err.hidden = false;
     err.textContent = String(e.message || e);
@@ -7604,7 +7610,7 @@ async function saveProblem(opts = {}){
     renderProblemPanel();
     await loadProblemList();
     scheduleWorkspaceSave();
-    if(!opts.quiet) toast(`已保存 ${problem.year} Day ${problem.day} · ${data.bytes.toLocaleString()} 字节`);
+    if(!opts.quiet) toast(`已保存 ${problem.year} ${problemDayText(problem)} · ${data.bytes.toLocaleString()} 字节`);
     return true;
   }catch(e){
     if(!opts.quiet) toast('保存题目失败：' + String(e.message || e), true);
@@ -7640,7 +7646,7 @@ async function loadProblemList(){
     S.problemList = d.items || [];
     sel.innerHTML = S.problemList.length
       ? `<option value="">${tr('选择题库里的题目…')}</option>` + S.problemList.map(x =>
-          `<option value="${x.year}-${String(x.day).padStart(2,'0')}">${x.year} Day ${String(x.day).padStart(2,'0')} · ${escapeHtml(x.title || '')}</option>`
+          `<option value="${x.year}-${String(x.day).padStart(2,'0')}">${x.year} ${problemDayText(x)} · ${escapeHtml(x.title || '')}</option>`
         ).join('')
       : '<option value="">还没有本地题目</option>';
     if(S.problem) sel.value = problemKey(S.problem);
@@ -7683,7 +7689,7 @@ async function loadProblem(year, day){
     }
     await loadProblemList();
     scheduleWorkspaceSave();
-    toast(`已载入 ${p.year} Day ${p.day} · ${aocStats(p.sample).replace('0 行','无样例')} / ${aocStats(p.input)}`);
+    toast(`已载入 ${p.year} ${problemDayText(p)} · ${aocStats(p.sample).replace('0 行','无样例')} / ${aocStats(p.input)}`);
   }catch(e){
     toast('载入题目失败：' + String(e.message || e), true);
   }
