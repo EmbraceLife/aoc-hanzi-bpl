@@ -1008,6 +1008,9 @@
     width:100%;border:1px solid var(--line);border-radius:8px;background:#fffdf8;color:var(--ink);
     font:12.5px/1.55 var(--mono);padding:7px 8px;outline:none;box-sizing:border-box}
   .pmTop input:focus,.pmBlock textarea:focus,.pmDataBox textarea:focus,.pmDataFoot input:focus,.pmDataFoot select:focus{border-color:var(--accent)}
+  .pmUrlHint{font:10.5px/1.45 var(--mono);color:#8d8678;min-height:15px}
+  .pmUrlHint.warn{color:#a8642c}
+  .pmUrlHint.ok{color:#5d7a4e}
   .pmBlock{margin-bottom:10px}
   .pmBlock textarea{height:180px;resize:vertical;font-family:inherit;font-size:12.5px;line-height:1.7}
   #pmStatement,#pmStatement2{font-size:17px;line-height:1.75}
@@ -1393,7 +1396,7 @@
         <span class="docFolderStatus" id="docStoreStatus">正在读取 IndexedDB…</span>
         <button type="button" class="miniBtn" id="docCleanup" disabled>清空全部草稿</button>
       </div>
-      <div class="problemMeta" id="problemMeta">还没有关卡。点上面「＋ 新建关卡」，粘贴官方 URL、中文题面、sample 和 input。</div>
+      <div class="problemMeta" id="problemMeta">还没有关卡。点上面「＋ 新建关卡」，填中文题面、sample 和 input 就行；官方 URL 留空就是自拟题（real-world AoC）。</div>
       <div class="problemStatement" id="problemStatement" hidden></div>
       <div class="problemDataStrip" id="problemDataStrip" hidden></div>
     </div>
@@ -1580,8 +1583,9 @@
     </div>
     <div class="modalBody">
       <div class="pmTop">
-        <label>官方题目 URL（只记来源）
-          <input id="pmUrl" autocomplete="off" spellcheck="false" placeholder="https://adventofcode.com/2025/day/1">
+        <label>题目来源（可留空）
+          <input id="pmUrl" autocomplete="off" spellcheck="false" placeholder="AoC 官网链接；自拟题可留空，或写一行来源">
+          <span class="pmUrlHint" id="pmUrlHint">留空 = 自拟题（real-world AoC），照样能保存、生成数据格。</span>
         </label>
         <label>年份<input id="pmYear" type="number" min="2015" max="2030" placeholder="2025" inputmode="numeric"></label>
         <label>题号<input id="pmDay" type="number" min="1" max="25" placeholder="1" inputmode="numeric"></label>
@@ -1763,7 +1767,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.169"></script>
+<script src="kb/step_panel.js?v=0.1.170"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2735,6 +2739,19 @@ const AOC_DATA_TAGS = new Set(['AoC 样例', 'AoC 输入', 'AoC 数据']);
 function parseAocUrl(v){
   const m = String(v || '').match(/adventofcode\.com\/(\d{4})\/day\/(\d{1,2})/i);
   return m ? { year:Number(m[1]), day:Number(m[2]) } : null;
+}
+/* 「题目来源」这一格允许三种东西：AoC 官网链接 / 别的链接 / 一行纯文字 / 空着。
+   空着就是自拟题（real-world AoC）：没有官方题面，但题目、数据、Study 一样能跑。 */
+function problemSourceInfo(v){
+  const raw = String(v || '').trim();
+  if(!raw) return { kind:'none', href:'', text:'' };
+  if(/^https?:\/\//i.test(raw)){
+    let host = '';
+    try{ host = new URL(raw).hostname.toLowerCase(); }catch(e){ host = ''; }
+    const official = /(^|\.)adventofcode\.com$/.test(host);
+    return { kind:official ? 'official' : 'link', href:raw, text:raw };
+  }
+  return { kind:'note', href:'', text:raw };
 }
 function problemKey(p){ return p && p.year && p.day ? `${p.year}-${String(p.day).padStart(2,'0')}` : ''; }
 
@@ -7304,7 +7321,7 @@ function renderProblemPanel(){
     return;
   }
   if(!p){
-    $('#problemMeta').textContent = '还没有关卡。点上面「＋ 新建关卡」，粘贴官方 URL、中文题面、sample 和 input。';
+    $('#problemMeta').textContent = '还没有关卡。点上面「＋ 新建关卡」，填中文题面、sample 和 input 就行；官方 URL 留空就是自拟题（real-world AoC）。';
     $('#problemStatement').hidden = true;
     $('#problemDataStrip').hidden = true;
     $('#problemSelect').value = '';
@@ -7312,8 +7329,11 @@ function renderProblemPanel(){
     renderChips();
     return;
   }
-  const url = String(p.url || '').trim();
-  const link = url ? ` · <a href="${escapeHtml(url)}" target="_blank" rel="noopener">官方题面 ↗</a>` : '';
+  const src = problemSourceInfo(p.url);
+  const link = src.kind === 'official' ? ` · <a href="${escapeHtml(src.href)}" target="_blank" rel="noopener">官方题面 ↗</a>`
+    : src.kind === 'link' ? ` · <a href="${escapeHtml(src.href)}" target="_blank" rel="noopener">来源 ↗</a>`
+    : src.kind === 'note' ? ` · 来源：${escapeHtml(src.text)}`
+    : ' · 自拟题（没有官方链接）';
   $('#problemMeta').innerHTML = `<b>${p.year} · Day ${p.day}</b> · ${escapeHtml(p.title || '')}${link}`;
   const statement = String(p.statement || '').trim();
   const statement2 = String(p.statement2 || '').trim();
@@ -7423,6 +7443,25 @@ function handleProblemStatementPaste(e){
     body.dispatchEvent(new Event('input', { bubbles:true }));
   }
 }
+function refreshProblemUrlHint(){
+  const el = $('#pmUrlHint');
+  if(!el) return;
+  const src = problemSourceInfo($('#pmUrl').value);
+  el.classList.remove('warn', 'ok');
+  if(src.kind === 'none'){
+    el.textContent = '留空 = 自拟题（real-world AoC），照样能保存、生成数据格；年份 / 题号照填。';
+    el.classList.add('ok');
+  }else if(src.kind === 'official'){
+    el.textContent = 'AoC 官网链接：年份 / 题号已经自动填上。';
+    el.classList.add('ok');
+  }else if(src.kind === 'link'){
+    el.textContent = '不是 AoC 官网：只当来源链接，年份 / 题号请手填。';
+    el.classList.add('warn');
+  }else{
+    el.textContent = '这一行不是链接：会当来源备注原样显示（自拟题正好用它），年份 / 题号请手填。';
+    el.classList.add('warn');
+  }
+}
 function fillProblemForm(p){
   $('#pmUrl').value = p.url || '';
   $('#pmYear').value = p.year || '';
@@ -7439,6 +7478,7 @@ function fillProblemForm(p){
   $('#pmInputMode').value = p.input_mode || 'lines';
   $('#pmInputAnswer').value = p.input_answer || '';
   updateProblemFormStats();
+  refreshProblemUrlHint();
 }
 function openProblemModal(mode, opts = {}){
   const p = mode === 'edit' && S.problem ? S.problem : {};
@@ -7469,8 +7509,8 @@ function collectProblemForm(){
   let year = Number($('#pmYear').value);
   let day = Number($('#pmDay').value);
   if((!Number.isInteger(year) || !Number.isInteger(day)) && parsed){ year = parsed.year; day = parsed.day; }
-  if(!Number.isInteger(year) || year < 2015 || year > 2030) throw new Error('年份要填 2015–2030，或粘贴含年份/题号的官方 URL。');
-  if(!Number.isInteger(day) || day < 1 || day > 25) throw new Error('题号要填 1–25，或粘贴含年份/题号的官方 URL。');
+  if(!Number.isInteger(year) || year < 2015 || year > 2030) throw new Error('年份请填 2015–2030（自拟题也用它给文件命名）；粘 AoC 官网链接会自动填。');
+  if(!Number.isInteger(day) || day < 1 || day > 25) throw new Error('题号请填 1–25（自拟题同理）；粘 AoC 官网链接会自动填。');
   const sampleVar = varHint(String($('#pmSampleVar').value || 's').trim() || 's');
   const inputVar = varHint(String($('#pmInputVar').value || 'd').trim() || 'd');
   if(!validVar(sampleVar)) throw new Error('样例变量名不合法：' + $('#pmSampleVar').value);
@@ -13513,6 +13553,7 @@ async function boot(){
   $('#pmUrl').addEventListener('input', () => {
     const parsed = parseAocUrl($('#pmUrl').value);
     if(parsed){ $('#pmYear').value = parsed.year; $('#pmDay').value = parsed.day; }
+    refreshProblemUrlHint();
   });
   $('#pmSample').addEventListener('input', updateProblemFormStats);
   $('#pmInput').addEventListener('input', updateProblemFormStats);
