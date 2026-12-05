@@ -124,6 +124,26 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-04">2026-12-04</time><span>0.1.168：总结 / 注释 / 题面三块面板都按真正的 Markdown 渲染（标题、表格、列表、引用、代码块）</span></h2>
+    <p>现象：总结面板按 ⌘↵ 渲染后，<code>## 总结</code> 里的井号原样留在屏幕上，表格只剩一堆 <code>| 数据特征 | 数学工具 |</code> 和 <code>|---|</code>，<code>1. 第一项</code> 也不成列表——那个渲染器只认行内代码和加粗。题面面板、注释面板各有各的一套土办法，能力参差不齐。</p>
+    <p>查证：三个面板各写了一份手搓的 Markdown 解析（<code>summaryMdToHtml</code> / <code>statementMdToHtml</code> / <code>commentMarkdownHtml</code>），前两个只处理段落、<code>-</code> 列表、围栏代码和标题里的一部分；行注释那份其实早就用了 <code>marked</code> + <code>DOMPurify</code>，所以只有它能把表格画出来。</p>
+    <p>改法：</p>
+    <ul>
+      <li>新增 <code>richMarkdownHtml(src, {math})</code>：<code>marked</code>（GFM + 换行即断行）负责标题、表格、有序 / 无序列表、引用、分隔线、围栏代码、链接、图片、删除线；<code>DOMPurify</code> 负责安全，禁掉 script / iframe / 表单控件。</li>
+      <li>总结、题面、注释三处全部改成调它；注释那一路保留“先把公式藏起来再交给 MathJax”的老做法。</li>
+      <li>渲染出来的外链统一 <code>target=_blank</code> + <code>rel=noopener</code>。</li>
+      <li>补 CSS：总结面板给了 h1–h6（h2 用强调色）、表格（表头底色、可横向滚动）、有序列表、引用、分隔线、代码块的样式；题面渲染态同样补齐，表格字号按题面的大字缩到 0.58em；注释预览补上 h5 / h6、分隔线、删除线。</li>
+    </ul>
+    <p>实测（本地 8793，headless Chrome，中文界面，2025 Day 2 文档，塞一段含全部语法的样例）：</p>
+    <ul>
+      <li>总结：h1 ×1、h2 ×1、表格 ×1（3 行 × 3 列，表头 <code>th</code> 3 个）、有序列表、无序列表、引用、分隔线、代码块、加粗 / 斜体 / 行内码 / 删除线 / 外链全部到位，正文里不再出现裸露的 <code>#</code>。</li>
+      <li>题面第一问按 ⌘↵：<code>## 第二关：礼品店</code> 变成标题，列表成 <code>ul</code>，围栏代码成 <code>pre</code>。</li>
+      <li>注释面板点「渲染」：h2、2 列 2 行表格、无序列表、行内码、加粗全部正常。</li>
+      <li>逐步执行回归 <b>27 条全绿</b>。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-04">2026-12-04</time><span>0.1.167：跑不跑不再只看 R——单跑一格也会在状态条上留下“哪一格跑了、别格都没跑”</span></h2>
     <p>现象：0.1.166 之后状态条能报「总共 14 格、跑了 13 格、跳过 Study 对话 · 代码 02 · 第二问·继承第一问」，但只有 R 才会写它。按 ⌘↵ 单跑一格、或者开着「边敲边运行」改一个字，状态条一动不动，看上去像整页刚跑完那 14 格——其实只有一格动过。另外状态条下面还挂着一条静态说明（注释只写在「汉字 BPL」…），占地方又和“跑没跑”无关。</p>
     <p>改法：</p>
