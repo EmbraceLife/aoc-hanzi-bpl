@@ -124,6 +124,25 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>分享库页：五个站排到最前面，每站两条链接（域名 + IP）</span></h2>
+    <p>现象：分享库是别人进站的第一道门，但它原来只讲“这一页里有哪些 AoC 和 Experiment”。想学汉字 BPL 的人从这儿进不去点阵花园、字形卡、数组熔炉、资料库，也不知道这些站叫什么。</p>
+    <p>改法：</p>
+    <ul>
+      <li>在 <code>share.html</code> 标题下面、正文之前加一组「START HERE / 汉字 BPL 的五个站」卡片：点阵花园、汉字字形卡、Array Forge · 数组熔炉、Learning Site · 学习资料库、Advent of Code。每张卡一句话讲这个站是干什么的。</li>
+      <li>每张卡给<b>两条链接</b>：域名版（<code>dot.hanzibpl.com</code> 等）好记，IP 版（<code>139.196.93.152:8770</code> 等）现在就能打开。卡上把完整地址写出来，手机上照着念得出、也点得到。</li>
+      <li>页头那句小字直说：域名还在备案审核，暂时会打不开，两条都可以试。</li>
+      <li>Michael Coldbeck — Writings 不进这一页（它挂在 GitHub Pages 上，跟汉字 BPL 无关）。</li>
+      <li>改的是生成器 <code>deploy/build_share_page.py</code>，不是手改 <code>share.html</code>——以后每次重跑生成器，这一组卡片都在，不会被冲掉。</li>
+    </ul>
+    <p>实测（本地 8793）：</p>
+    <ul>
+      <li>1280 宽：五张卡排成 3 + 2 两行，卡高 212 / 233，两条链接各自一行胶囊，域名橙、IP 绿。</li>
+      <li>390 宽（iPhone）：单列，一张卡 346 宽、190 高；链接加高到 34px 左右，手指好点；整页宽 390 = 屏宽，不横向溢出。</li>
+      <li>重新生成后十条外链都在（五个域名 + 五个 IP），<code>Coldbeck</code> 一次都没出现；AoC 与 Experiment 的分组、归属、分享链接一个字没动。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.179：「新建代码格」分两头——Study 的归 Study，Experiment 的归 Experiment</span></h2>
     <p>现象：页面上只有一个「＋ 新建代码格」，它加在哪一类，取决于“最后一格”是哪一类。最后一格常常是 Study，于是每点一次都往 Study 里加，Experiment 永远加不进去。</p>
     <p>改法：</p>

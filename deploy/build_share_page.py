@@ -232,6 +232,25 @@ PAGE = """<!DOCTYPE html>
   .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--accent);margin:0 0 10px}
   h1{font-size:clamp(30px,6.6vw,46px);line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;font-weight:600}
   .lead{color:#4d4942;font-size:15.5px;margin:0 0 18px;max-width:62em}
+  /* 五个站：域名 + IP 两条链接，排在这一页最前面，路过的人一眼能看到全部入口。 */
+  .sites{margin:4px 0 30px}
+  .sitesHead{margin:0 0 12px}
+  .sitesHead .kicker{margin:0 0 8px}
+  .sitesLead{font-size:12.5px;line-height:1.75;color:var(--muted);margin:0;max-width:64em}
+  .sitesLead b{color:var(--ink);font-weight:600}
+  .siteGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:10px;margin-top:12px}
+  .site{display:flex;flex-direction:column;gap:6px;padding:13px 14px 12px;border:1px solid var(--line);
+    border-radius:12px;background:rgba(255,253,248,.82)}
+  .siteNo{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--accent)}
+  .site h3{margin:0;font-size:15px;line-height:1.4;font-weight:600;letter-spacing:.01em}
+  .site p{margin:0;font-size:12.5px;line-height:1.7;color:#4f4a43}
+  .siteLinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:7px}
+  .siteLink{display:inline-flex;align-items:baseline;gap:5px;padding:4px 9px;border:1px solid var(--line);
+    border-radius:999px;background:#fff;color:var(--accent);font:11px/1.45 var(--mono);white-space:nowrap}
+  .siteLink:hover{border-color:rgba(180,82,42,.55);background:#fff6ec;text-decoration:none}
+  .siteLink .kl{font:9.5px/1 var(--sans);letter-spacing:.06em;color:var(--muted)}
+  .siteLink.ip{color:var(--green)}
+  .siteLink.ip:hover{border-color:rgba(46,125,99,.5);background:#f2f8f4}
   .stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
   .stat{font-family:var(--mono);font-size:11px;color:var(--muted);padding:5px 10px;border:1px solid var(--line);
     border-radius:999px;background:rgba(255,255,255,.62)}
@@ -271,6 +290,10 @@ PAGE = """<!DOCTYPE html>
     .aoc{padding:16px 15px 4px}
     .aocHead h2{font-size:17px}
     .expMeta{font-size:10px}
+    /* 手机上链接就是要手指点，胶囊加高到 34px 左右。 */
+    .siteGrid{grid-template-columns:1fr}
+    .siteLinks{gap:7px}
+    .siteLink{padding:7px 12px;font-size:11.5px}
   }
 </style>
 </head>
@@ -286,7 +309,62 @@ PAGE = """<!DOCTYPE html>
 
   <p class="kicker">MY SHARES / 我的分享库</p>
   <h1>我的分享库</h1>
-  <p class="lead">一篇 Advent of Code 是一个 section；下面挂着我在这篇里做过、并且分享出去的 Experiment 代码块。点 AoC 标题打开这篇关卡，点实验名字只打开那一格代码。</p>
+
+  <section class="sites" id="sites" aria-label="汉字 BPL 的五个站">
+    <div class="sitesHead">
+      <p class="kicker">START HERE / 汉字 BPL 的五个站</p>
+      <p class="sitesLead">想先学汉字 BPL，从这五个站进去。每站给两条链接：<b>域名版</b>好记，<b>IP 版</b>现在就能打开——域名还在备案审核，暂时会打不开，等备案下来两条都能用。</p>
+    </div>
+    <div class="siteGrid">
+      <article class="site">
+        <span class="siteNo">01 · DOT FIELD</span>
+        <h3>点阵花园</h3>
+        <p>一行 BPL 代码画出一幅点阵图——涟漪、素数、干涉、螺旋；点开一层层拆开讲每个符号在干什么。</p>
+        <div class="siteLinks">
+          <a class="siteLink" href="http://dot.hanzibpl.com/" target="_blank" rel="noopener noreferrer"><span class="kl">域名</span>dot.hanzibpl.com</a>
+          <a class="siteLink ip" href="http://139.196.93.152:8770/" target="_blank" rel="noopener noreferrer"><span class="kl">IP</span>139.196.93.152:8770</a>
+        </div>
+      </article>
+      <article class="site">
+        <span class="siteNo">02 · GLYPH TRAINER</span>
+        <h3>汉字字形卡</h3>
+        <p>像 Anki 一样一天十张卡，学会汉字 BPL 的一百个字形；一个点是单目、两个点是双目，答对往上加一格。</p>
+        <div class="siteLinks">
+          <a class="siteLink" href="http://anki.hanzibpl.com/" target="_blank" rel="noopener noreferrer"><span class="kl">域名</span>anki.hanzibpl.com</a>
+          <a class="siteLink ip" href="http://139.196.93.152:8793/" target="_blank" rel="noopener noreferrer"><span class="kl">IP</span>139.196.93.152:8793</a>
+        </div>
+      </article>
+      <article class="site">
+        <span class="siteNo">03 · ARRAY FORGE</span>
+        <h3>Array Forge · 数组熔炉</h3>
+        <p>3D 解谜游戏：数组是发光的塔，字形是你的工具，写一行真的 BPL 把它填满；一百零一个符号，每个都有一关。</p>
+        <div class="siteLinks">
+          <a class="siteLink" href="http://3d.hanzibpl.com/" target="_blank" rel="noopener noreferrer"><span class="kl">域名</span>3d.hanzibpl.com</a>
+          <a class="siteLink ip" href="http://139.196.93.152:8792/" target="_blank" rel="noopener noreferrer"><span class="kl">IP</span>139.196.93.152:8792</a>
+        </div>
+      </article>
+      <article class="site">
+        <span class="siteNo">04 · LEARNING SITE</span>
+        <h3>Learning Site · 学习资料库</h3>
+        <p>两百七十七篇 Markdown 资料的总目录：算术入门、G9 教材、官方文档、算子手册、学习记录、FAQ，每页顶部带代码搜索。</p>
+        <div class="siteLinks">
+          <a class="siteLink" href="http://learn.hanzibpl.com/" target="_blank" rel="noopener noreferrer"><span class="kl">域名</span>learn.hanzibpl.com</a>
+          <a class="siteLink ip" href="http://139.196.93.152:8767/" target="_blank" rel="noopener noreferrer"><span class="kl">IP</span>139.196.93.152:8767</a>
+        </div>
+      </article>
+      <article class="site">
+        <span class="siteNo">05 · ADVENT OF CODE</span>
+        <h3>Advent of Code · 汉字 BPL</h3>
+        <p>我自己的 AoC 解题笔记本：题目工作台、数据面板、动画、Study 对话，用 BPL 真刀真枪解每年的题。</p>
+        <div class="siteLinks">
+          <a class="siteLink" href="http://hanzibpl.com/" target="_blank" rel="noopener noreferrer"><span class="kl">域名</span>hanzibpl.com</a>
+          <a class="siteLink ip" href="http://139.196.93.152/" target="_blank" rel="noopener noreferrer"><span class="kl">IP</span>139.196.93.152</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <p class="lead">下面是这本分享库本身：一篇 Advent of Code 是一个 section；下面挂着我在这篇里做过、并且分享出去的 Experiment 代码块。点 AoC 标题打开这篇关卡，点实验名字只打开那一格代码。</p>
   <div class="stats" id="stats"></div>
 
   <div class="hostBar">
