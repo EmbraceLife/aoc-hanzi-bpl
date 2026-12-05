@@ -582,7 +582,7 @@ window.AOC_STEP = (() => {
           /* 打印出来的文本可能上百万字符（一个 17 万项的区间就是 1.5MB），
              这种文本一进 DOM 就是几秒的排版。超长直接当“没有可显示的文本”。 */
           if (t != null && text.length <= MAX_CHARS) text += String(t);
-          else if (x && x.data && x.data['image/svg+xml']) text = '（引擎返回图形，逐步面板暂不显示）';
+          else if (x && x.data && x.data['image/svg+xml']) text = '（这一句是画图，图形在右边的结果卡里）';
         });
         if (e) return '';
       } catch (e) { return ''; }

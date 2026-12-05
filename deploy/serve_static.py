@@ -181,8 +181,8 @@ def _aoc_parse_problem(text):
         year, day = int(meta.get("year")), int(meta.get("day"))
     except Exception:
         raise ValueError("front matter 缺少 year/day")
-    if not (2015 <= year <= 2030 and 1 <= day <= 25):
-        raise ValueError("year/day 超出 AoC 范围")
+    if not (1 <= year <= 9999 and 1 <= day <= 999):
+        raise ValueError("year/day 不合法（年份 1–9999，题号 1–999）")
     statement = _aoc_extract_between(text, "STATEMENT")
     statement2 = _aoc_extract_between(text, "STATEMENT2")
     sample = _aoc_unfence(_aoc_extract_between(text, "SAMPLE"))
@@ -776,7 +776,7 @@ class NoStoreHandler(SimpleHTTPRequestHandler):
                         if sep:
                             meta[key.strip()] = _aoc_front_value(value)
                     year, day = int(meta.get("year")), int(meta.get("day"))
-                    if not (2015 <= year <= 2030 and 1 <= day <= 25):
+                    if not (1 <= year <= 9999 and 1 <= day <= 999):
                         continue
                     title = meta.get("title") or f"{year} Day {day}"
                     items.append({
@@ -799,8 +799,8 @@ class NoStoreHandler(SimpleHTTPRequestHandler):
             day = int((query.get("day") or [""])[0])
         except Exception:
             return self._json({"error": "year/day 需要是整数"}, 400)
-        if not (2015 <= year <= 2030 and 1 <= day <= 25):
-            return self._json({"error": "year/day 超出 AoC 范围"}, 400)
+        if not (1 <= year <= 9999 and 1 <= day <= 999):
+            return self._json({"error": "year/day 不合法（年份 1–9999，题号 1–999）"}, 400)
         p = _aoc_problem_path(year, day)
         if not p.is_file():
             return self._json({"error": "这道题还没有保存到本地题目库。"}, 404)
@@ -821,8 +821,8 @@ class NoStoreHandler(SimpleHTTPRequestHandler):
             day = int(raw.get("day"))
         except Exception:
             return self._json({"error": "year/day 需要是整数"}, 400)
-        if not (2015 <= year <= 2030 and 1 <= day <= 25):
-            return self._json({"error": "year/day 超出 AoC 范围"}, 400)
+        if not (1 <= year <= 9999 and 1 <= day <= 999):
+            return self._json({"error": "year/day 不合法（年份 1–9999，题号 1–999）"}, 400)
         for key in ("sample", "input", "statement", "statement2"):
             if len(str(raw.get(key) or "")) > 4 * 1024 * 1024:
                 return self._json({"error": f"{key} 超过 4MB"}, 413)

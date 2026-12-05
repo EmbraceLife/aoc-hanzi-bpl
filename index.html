@@ -447,6 +447,11 @@
   .bplRowText .bplBool.t{color:#2f6b3a;background:#edf7ef}
   .bplRowText .bplBool.f{color:#8b3d34;background:#fbeeea}
   .spark{display:block;width:100%;height:34px}
+  /* 引擎作图（•plot）：SVG 用 <img> 装，只当图看、不当代码跑，脚本进不来。 */
+  .svgWrap{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 2px}
+  .bplSvg{display:block;max-width:100%;height:auto;border-radius:6px;background:#fff;
+    box-shadow:0 1px 2px rgba(0,0,0,.07);border:1px solid #ece4d4}
+  .svgNote{font:12px/1.6 var(--mono);color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0}
   .chartHost{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px;min-height:24px}
   .chartToggle{appearance:none;border:1px solid #ddcfb6;background:#fffdf7;color:#6f5a3b;border-radius:7px;
     padding:3px 9px;font:11px/1.5 var(--sans);cursor:pointer}
@@ -1293,6 +1298,8 @@
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">H</span><span>点亮 / 熄灭当前格</span>
             <span class="keysK">N</span><span>当前格 不运行 / 恢复</span>
+            <span class="keysK">E</span><span>当前格结果 全部展开 / 收起</span>
+            <span class="keysK">⇧E</span><span>整页结果 一起展开 / 收起</span>
             <span class="keysK">A</span><span>边敲边运行</span>
             <span class="keysK">R</span><span>整页重跑</span>
             <span class="keysK">P</span><span>AOC / Experiment 工作台</span>
@@ -1768,7 +1775,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.172"></script>
+<script src="kb/step_panel.js?v=0.1.175"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2249,7 +2256,7 @@ function togglePanel(name){
 }
 
 /* ── 键盘快捷键：只在非输入状态生效 ───────────────────────── */
-const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyF:'display', KeyG:'share', KeyH:'hideBlock', KeyN:'noRun', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
+const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyE:'expandAll', KeyF:'display', KeyG:'share', KeyH:'hideBlock', KeyN:'noRun', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
 function isTextEntry(el){
   if(!el) return false;
   const tag = el.tagName;
@@ -2340,6 +2347,19 @@ function handleShortcut(e){
     saveExperimentFile(rec);
     return;
   }
+  /* ⇧E：整页所有结果卡一起开/关「全部展开」。E 只管手边那一格，⇧E 才一次全开。
+     在输入框里不拦，免得想打大写 E 变成开面板。 */
+  if(e.code === 'KeyE' && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !e.isComposing && !document.hidden){
+    if(isTextEntry(e.target) || isTextEntry(document.activeElement)) return;
+    if([...document.querySelectorAll('.modal.on')].length) return;
+    if($('#dataModal') && $('#dataModal').classList.contains('on')) return;
+    const kb = $('#dvkb');
+    if(kb && !kb.hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    toggleAllExpandCards(e.target, true);
+    return;
+  }
   if(!shortcutAllowed(e)) return;
   const action = SHORTCUT_CODES[e.code];
   e.preventDefault();
@@ -2362,6 +2382,9 @@ function handleShortcut(e){
     toggleNoRunAtHand(e.target);
   }else if(action === 'autoAll'){
     toggleAutoAll();
+  }else if(action === 'expandAll'){
+    /* E：手边这一格的结果「全部展开」点亮 / 熄灭。鼠标停在代码或结果上都算手边。 */
+    toggleAllExpandCards(e.target, false);
   }else if(action === 'save'){
     saveAllLocal();
   }else if(action === 'share'){
@@ -2466,13 +2489,17 @@ async function bootBPL(){
 function bplRunRaw(code){
   if(!S.bplReady || !S.bpl) return { err:'BPL 还没就绪' };
   try{
-    const out = [], events = [];
+    const out = [], events = [], svgs = [];
     S.bpl.run(code, ev => {
       events.push(ev);
       const t = ev && ev.data && ev.data['text/plain'];
       if(t != null) out.push(String(t));
+      /* 引擎作图（•plot）会随文字一起递上 image/svg+xml；以前这一路被直接丢掉，
+         现在先收着，由 bplPayloadFromRun 决定画不画。没有图时 svgs 是空的，其余照旧。 */
+      const g = ev && ev.data && ev.data['image/svg+xml'];
+      if(g) svgs.push(String(g));
     });
-    return { text:out.join('\n'), events };
+    return { text:out.join('\n'), events, svgs };
   }catch(e){
     return { err:String(e && (e.display || e.message) || e) };
   }
@@ -2532,6 +2559,13 @@ function isCommentOnly(code){
 }
 function bplPayloadFromRun(r, full){
   let texts = (r.events || []).map(x => x.data && x.data['text/plain']).filter(x => x != null).map(x => String(x));
+  /* 有图就先画图。•plot 的文字输出只是那张图的规格（["data":… "palette":…]），
+     摆出来既啰嗦又会被误读，所以只在它确实像一句人话时才当图注。 */
+  const svgs = (r.svgs || []).filter(Boolean);
+  if(svgs.length){
+    const note = texts.filter(t => !/^\s*\[\s*"(data|mark|palette|x|y|labels|series)"/.test(t)).join('\n').trim();
+    return { kind:'image', svgs, text:note };
+  }
   /* 打印出来的字符串可能几 MB（Day 2 的 `出是 长们` 一次 400 万字符）。
      这种时候不但不能再 eval 一遍去取结构化值，文本本身也要先截短。 */
   const totalChars = texts.reduce((a, t) => a + t.length, 0);
@@ -2584,6 +2618,23 @@ async function runBPLChunks(code, trace, stop){
     const hasPrint = /[⎕□]←|出是/.test(c.text);
     const def = bplDefinition(c.text);
     const asg = def ? null : bplAssignment(c.text);
+    /* 作图这一行和“求值”走的不是一条路：•plot 的产物是 SVG，eval 只会拿回那张规格坐标。
+       所以先把带 •plot / •mime 的行单独跑一遍，看有没有图；没图就完全按原来的走法继续，
+       一个分支都不多走。 */
+    if(/•\s*(plot|mime)/.test(c.text)){
+      const t0g = performance.now();
+      /* 写成「画 是 … •plot 格」时，引擎只把图存进变量、不显示它，也就没有 SVG 可接。
+         所以后面补一句「画」把它显示出来：还是同一次运行，赋值不会做第二遍。 */
+      const probe = (asg && asg.name && /•\s*plot/.test(c.text)) ? (full + '\n' + asg.name) : full;
+      const rg = bplRunRaw(probe);
+      const tv = { ms:Math.round(performance.now() - t0g), assign:!!asg, assignName:asg ? asg.name : '' };
+      if(rg.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(rg.err) }); rec(c, Object.assign({ err:bplErrText(rg.err) }, tv)); continue; }
+      if(rg.svgs && rg.svgs.length){
+        items.push({ start:c.start, end:c.end, code:c.text, payload:bplPayloadFromRun(rg, full) });
+        rec(c, Object.assign({ ...traceText(String(rg.text || '')) }, tv));
+        continue;
+      }
+    }
     /* 一行只算一遍。没有打印就走 eval：值算出来、顺手留在会话里；
        有打印就走 run：值算出来、打印文本也一起拿到。绝不为了同一个值再算第二遍。 */
     if(!hasPrint){
@@ -9921,6 +9972,7 @@ function payloadSummary(p){
     return `${box}${p.nested ? '嵌套数组' : '数列'} · ${fmt(p.row_count)} 项${tt ? ' · ' + tt : ''}${pv.truncated ? ` · 显示前 ${pv.head} 项和后 ${pv.tail} 项` : ''}`;
   }
   if(p.kind === 'scalar') return box + '标量 · 数字';
+  if(p.kind === 'image') return `${box}图形 · SVG${(p.svgs || []).length > 1 ? ' · ' + p.svgs.length + ' 张' : ''}`;
   if(p.kind === 'exact') return box + ((p.text === '$t' || p.text === '$f') ? '布尔' : '精确值');
   if(p.kind === 'text') return box + (p.quote ? '字符串' : '文字');
   if(p.kind === 'lines') return `${box}多行 · ${(p.lines || []).length} 段`;
@@ -9999,6 +10051,18 @@ function renderPayloadCore(p, meta){
     let h = `<div class="linesWrap${aligned ? ' aligned' : ''}">`;
     lines.forEach((t, i) => { h += `<div class="lineItem"><span class="lineNo">${i+1}</span><pre>${escapeHtml(aligned ? aligned[i] : t)}</pre></div>`; });
     return h + '</div>';
+  }
+  if(p.kind === 'image'){
+    const list = (p.svgs || []).slice(0, 6);
+    let h = `<div class="statLine">图形 · SVG${list.length > 1 ? ' · ' + list.length + ' 张' : ''}</div><div class="svgWrap">`;
+    /* 只当图看：<img> 里的 SVG 不执行脚本，也碰不到页面上的任何东西。
+       顺带白拿一件事——SVG 自带的 <animate> / CSS 动画在 <img> 里照样会动。 */
+    list.forEach((svg, i) => {
+      h += `<img class="bplSvg" alt="BPL 图形 ${i + 1}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}">`;
+    });
+    h += '</div>';
+    if(p.text && String(p.text).trim()) h += `<div class="svgNote">${escapeHtml(p.text)}</div>`;
+    return h;
   }
   const box = p.boxed ? '包着 · ' : '';
   if(p.kind === 'scalar'){
@@ -10392,6 +10456,38 @@ function applyAllExpand(card, on){
       it.open = false;
     }
   });
+}
+/* E / ⇧E：不点按钮也能开「全部展开」。
+   E 只管“手边这一格”（鼠标停着 → 光标所在 → 屏幕中间），⇧E 一次开关整页所有结果卡。
+   走的是同一个 applyAllExpand：只把行打开，不重算；慢行照旧留着“精确展开每一步”。 */
+function resAllState(card){
+  const b = card && card.querySelector('.resHead .resAll');
+  return !!(b && b.getAttribute('aria-pressed') === 'true');
+}
+function toggleAllExpandCards(target, wholePage){
+  const cards = [...document.querySelectorAll('.resCard')].filter(c => c.querySelector('.resHead .resAll'));
+  if(!cards.length){ toast('页面上还没有结果卡：先跑一次。', true); return; }
+  if(wholePage){
+    // 只要还有没亮的，就全部点亮；全亮着时才一起收起。
+    const turnOn = cards.some(c => !resAllState(c));
+    cards.forEach(c => applyAllExpand(c, turnOn));
+    toast(turnOn ? `整页 ${cards.length} 张结果卡都点亮了「全部展开」（⇧E 再收起）`
+                 : `整页 ${cards.length} 张结果卡的「全部展开」都熄灭了（⇧E 再点亮）`);
+    return;
+  }
+  const rec = recForDisplayShortcut(target);
+  const card = rec && rec.resCard;
+  if(!card){
+    // 手边什么都没认出来：退一步，也按整页处理，别按了没反应。
+    toggleAllExpandCards(target, true);
+    return;
+  }
+  const on = !resAllState(card);
+  applyAllExpand(card, on);
+  flashRow(rec);
+  const label = rowLabel(rec);
+  toast(on ? `${label}：结果已全部展开（E 再按一次收起；⇧E 整页一起）`
+           : `${label}：结果已收起（E 再按一次展开）`);
 }
 document.addEventListener('click', e => {
   const btn = e.target && e.target.closest && e.target.closest('.resAll');
@@ -10931,7 +11027,7 @@ function addRow(opts = {}){
   };
   row.innerHTML = `
     <div class="resCard">
-      <div class="resHead"><span class="resHeadL"><strong>结果</strong><button type="button" class="resAll" aria-pressed="false" title="全部展开：只展开每一行的结果，不触发逐步执行（默认关闭）"><span class="knob" aria-hidden="true"></span><span class="resAllLabel">全部展开</span></button></span><span class="resCount"></span></div>
+      <div class="resHead"><span class="resHeadL"><strong>结果</strong><button type="button" class="resAll" aria-pressed="false" title="全部展开：只展开每一行的结果，不触发逐步执行（默认关闭）；快捷键 E 开关当前这一格，⇧E 开关整页"><span class="knob" aria-hidden="true"></span><span class="resAllLabel">全部展开</span></button></span><span class="resCount"></span></div>
       <div class="resBody"><div class="placeholder">点右侧“运行”，结果会出现在这里。</div></div>
     </div>
     <div class="codeCard">
