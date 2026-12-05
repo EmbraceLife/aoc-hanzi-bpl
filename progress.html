@@ -124,6 +124,17 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-04">2026-12-04</time><span>0.1.169：删掉顶部的「Day1 极简」入口和它那一页</span></h2>
+    <p>需求：顶部那一排入口里的「Day1 极简」已经用不上了，连同它打开的页面一起删掉。</p>
+    <p>改法：</p>
+    <ul>
+      <li>去掉 <code>index.html</code> 顶部导航里的 <code>&lt;a class="vbtn" href="labs/day1_dial.html"&gt;Day1 极简&lt;/a&gt;</code>，现在只剩「AoC 解题」和「进展日志」两个入口。</li>
+      <li>删掉 <code>labs/day1_dial.html</code> 与其数据文件 <code>labs/day1_dial.bpl</code>（同一份页面，别无引用；<code>labs/llm_course.html</code> 不动）。</li>
+    </ul>
+    <p>实测（本地 8793，headless Chrome）：导航只剩「AoC 解题 / 进展日志」，页面里已经没有指向 <code>day1_dial</code> 的链接，打开页面不再请求那两个文件。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-04">2026-12-04</time><span>0.1.168：总结 / 注释 / 题面三块面板都按真正的 Markdown 渲染（标题、表格、列表、引用、代码块）</span></h2>
     <p>现象：总结面板按 ⌘↵ 渲染后，<code>## 总结</code> 里的井号原样留在屏幕上，表格只剩一堆 <code>| 数据特征 | 数学工具 |</code> 和 <code>|---|</code>，<code>1. 第一项</code> 也不成列表——那个渲染器只认行内代码和加粗。题面面板、注释面板各有各的一套土办法，能力参差不齐。</p>
     <p>查证：三个面板各写了一份手搓的 Markdown 解析（<code>summaryMdToHtml</code> / <code>statementMdToHtml</code> / <code>commentMarkdownHtml</code>），前两个只处理段落、<code>-</code> 列表、围栏代码和标题里的一部分；行注释那份其实早就用了 <code>marked</code> + <code>DOMPurify</code>，所以只有它能把表格画出来。</p>
