@@ -1215,7 +1215,9 @@ window.AOC_STEP = (() => {
     requestAnimationFrame(() => {
       list.querySelectorAll('.stepSrc, .stepSym').forEach(fitCodeRow);
       const body = host.closest('.resBody');
-      if (body) {
+      // 鼠标正 hover 着、那一条飘在外面时，结果框的滚动量是和代码行对齐的基准，
+      // 这里绝不能动（一动整排结果就错行）。
+      if (body && body.dataset.peekFreeze !== '1') {
         const br = body.getBoundingClientRect(), hr = host.getBoundingClientRect();
         if (hr.top < br.top || hr.bottom > br.bottom) body.scrollTop += hr.top - br.top - 8;
       }
@@ -1273,7 +1275,7 @@ window.AOC_STEP = (() => {
       // 直接拿它当 scrollTop 会把结果框拉回顶部（注释多时看起来就是“跳回最上面”）。
       // 这里只按屏幕坐标补差：host 已经露在可视区里就不动；露出去才滚到它。
       const body = host.closest('.resBody');
-      if(body){
+      if(body && body.dataset.peekFreeze !== '1'){
         const br = body.getBoundingClientRect(), hr = host.getBoundingClientRect();
         if(hr.top < br.top || hr.bottom > br.bottom){
           body.scrollTop = Math.max(0, body.scrollTop + hr.top - br.top - 8);

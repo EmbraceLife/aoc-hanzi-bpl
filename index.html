@@ -550,21 +550,25 @@
   .resCard.allExpand .diagItem.bare[open].hasScroll > .diagVal{padding-right:10px}
   .resCard.allExpand .diagItem.bare[open].hasScroll > .diagScroll{display:none}
 
-  /* 鼠标从代码横着扫进结果卡、展开某一行时：这一行整段给出来——
-     行内不再有自己的滚动条，整张卡临时长高；鼠标离开立刻收回原来的高度。
-     这就是「展开就完整展开，不用上下搓滚轮」那一条。 */
-  .resCard.hoverFull{height:auto!important;max-height:none!important}
-  .resCard.hoverFull .resBody{flex:0 0 auto;overflow:visible}
-  .resCard.hoverFull .diagWrap.lineAligned .diagItem.bare[open] > .diagVal{
-    max-height:none;
-    overflow:visible;
-    overscroll-behavior:auto;
+  /* 鼠标从代码横着扫进结果卡、展开某一行时：这一条自己“飘”出来，整段摆开。
+     关键是不动整张卡的高度、也不动结果框的滚动位置——结果行是靠“滚动位置”
+     和代码行对齐的，一动它整块就会跳行（0.1.176 的病根就在这）。
+     所以只把这一条临时改成 position:fixed，钉在它原来的位置往下长，
+     别的行一点不挪。鼠标离开再落回原位。 */
+  .resCard .diagItem.peekItem{
+    position:fixed!important;margin:0!important;z-index:60;right:auto!important;min-height:0!important;
+    background:#fffdf8;border:1px solid #e0d6c2;border-radius:11px;
+    box-shadow:0 18px 42px rgba(60,46,26,.20),0 2px 6px rgba(60,46,26,.08);
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
   }
-  .resCard.hoverFull .diagItem.bare[open].hasScroll > .diagVal{padding-right:10px}
-  .resCard.hoverFull .diagItem.bare[open].hasScroll > .diagScroll{display:none}
-  /* 值里面自己的小窗也一起放开：长向量 / 宽表不再各带一根内滚动条。 */
-  .resCard.hoverFull .vecList,
-  .resCard.hoverFull .tableWrap{max-height:none;overflow:visible}
+  .resCard .diagItem.peekItem.bad{background:#fdf7f4;border-color:#eccdc3}
+  /* 飘出来的这一条：里面的值不再有max-height，也没有自己的滚动条。 */
+  .resCard .diagItem.peekItem > .diagVal{
+    max-height:none!important;overflow:visible!important;overscroll-behavior:auto;padding-right:12px!important;
+  }
+  .resCard .diagItem.peekItem > .diagScroll{display:none!important}
+  .resCard .diagItem.peekItem .vecList,
+  .resCard .diagItem.peekItem .tableWrap{max-height:none!important;overflow:visible!important}
 
   .diagScrollThumb{position:absolute;left:2px;width:7px;border-radius:8px;background:#b9a789;cursor:grab;
     box-shadow:0 0 0 1px rgba(255,253,248,.45)}
@@ -1791,7 +1795,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.176"></script>
+<script src="kb/step_panel.js?v=0.1.177"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -10609,27 +10613,97 @@ function wireHoverResultCard(card){
   // 按纵向坐标找最近的行头，直接打开那一条，保证从代码第 16 行水平移过来
   // 打开的是第 16 行，而不是还盖在上面的第 13 行。
   const recOfCard = () => (S.rows || []).find(r => r.resCard === card) || null;
-  /* 展开之后按“整段内容都摊开”的高度重排一次：卡会临时长高，
-     行内滚动条不出现。只有卡真的长高了，才需要这步，所以放在打开之后。 */
-  const refitFull = () => {
+  /* 展开某一条时，让它自己“飘”出来整段摊开：临时改成 position:fixed，
+     钉在它当下所在的那个位置（和原来像素级一样，看不出换了层），
+     高度交给内容，往下要多少给多少，行内滚动条不再出现。
+     整张卡的高度、结果框的滚动位置一律不碰——这两样正是“和代码行对齐”的
+     基准，一碰就会整块跳行（0.1.176 从第 32 行跳到第 8 行就是这么来的）。 */
+  let peekIt = null;    // 正在飘的那一条
+  let peekBox = null;   // 它相对结果卡左上角的偏移，用来跟随页面滚动
+  const placePeek = () => {
+    if(!peekIt || !peekBox) return;
+    const cr = card.getBoundingClientRect();
     const rec = recOfCard();
-    if(!rec) return;
-    /* 第一次重排常常量到“还在长”的高度（图、字体、懒渲染都晚一步），
-       所以隔一拍再量一次：卡长到能装下整段内容为止，不然底下会露出去一截。 */
-    const once = () => {
-      if(!card.classList.contains('hoverFull')) return;
-      layoutResultLines(rec);
-      const wrap = rec.resBody.querySelector('.diagWrap');
-      if(!wrap) return;
-      let bottom = 0;
-      wrap.querySelectorAll('.diagItem[open]').forEach(it => {
-        bottom = Math.max(bottom, it.offsetTop + it.offsetHeight);
-      });
-      const cur = parseFloat(wrap.style.minHeight) || 0;
-      if(bottom > cur + 1) wrap.style.minHeight = Math.ceil(bottom + 8) + 'px';
-    };
-    requestAnimationFrame(() => { once(); setTimeout(once, 180); });
+    // 「逐步执行」那些“把这一块滚进视野”的逻辑会偷偷动结果框的滚动量，
+    // 一动整排结果就又错行了。这里每次都把它按原值放回去。
+    if(rec && Math.abs(rec.resBody.scrollTop - peekBox.scroll) > 1) rec.resBody.scrollTop = peekBox.scroll;
+    const anchor = cr.top + peekBox.dy;
+    const vh = window.innerHeight;
+    peekIt.style.left = Math.round(cr.left + peekBox.dx) + 'px';
+    peekIt.style.width = Math.round(peekBox.w) + 'px';
+    peekIt.style.maxHeight = 'none';
+    const need = peekIt.getBoundingClientRect().height;
+    // 默认就钉在它原来那一行上（和代码行严丝合缝）。
+    // 只有内容比“从这一行到屏幕底边”还高、整段摆不下时，才把这一条整体往上挪一点，
+    // 挪到能完整看见为止——宁可它往上让一让，也不塞进小窗里让人搓滚轮。
+    let top = anchor;
+    if(anchor + need > vh - 12) top = Math.max(8, vh - 12 - need);
+    peekIt.style.top = Math.round(top) + 'px';
+    // 内容比整块屏幕还高才轮到它自己滚（这种长度谁也没法一屏放下）。
+    peekIt.style.maxHeight = Math.min(need, vh - 24) + 'px';
   };
+  const closePeek = (relayout = true) => {
+    if(!peekIt) return;
+    const it = peekIt;
+    const rec = recOfCard();
+    peekIt = null;
+    peekBox = null;
+    it.classList.remove('peekItem');
+    if(rec && rec.resBody) delete rec.resBody.dataset.peekFreeze;
+    it.style.left = '';
+    it.style.top = '';
+    it.style.width = '';
+    it.style.maxHeight = '';
+    delete it._peekTop;
+    delete it._peekH;
+    if(relayout && rec) layoutResultLines(rec);
+  };
+  const openPeek = it => {
+    const rec = recOfCard();
+    if(!rec || !it || window.innerWidth <= 980) return;
+    if(card.classList.contains('allExpand')) return;
+    const wrap = rec.resBody.querySelector('.diagWrap');
+    if(!wrap || !wrap.classList.contains('lineAligned')) return;
+    if(peekIt === it){ placePeek(); return; }
+    // 换到另一条时，把上一条收回折叠态：不然它会以“展开的方框”留在原地，
+    // 挡住下面几行（同一时间只让一条是开的）。
+    const prev = peekIt;
+    if(prev && prev !== it && prev.open && prev.dataset.manualOpen !== '1'){
+      prev.open = false;
+      suppressed.add(prev);
+    }
+    closePeek(false);
+    // 记下它在 wrap 里的原位置与高度：它挪出文档流后，下面这些量还得按老地方算，
+    // 不然结果框的 scrollHeight 会缩水、滚动量被夹回去，整块又跳一次。
+    it._peekTop = it.offsetTop;
+    it._peekH = it.offsetHeight;
+    const r = it.getBoundingClientRect();
+    const cr = card.getBoundingClientRect();
+    // 记住结果框此刻的滚动位置：飘着的这一条必须和它对得上，谁都不许推它。
+    peekBox = { dx: r.left - cr.left, dy: r.top - cr.top, w: r.width, scroll: rec.resBody.scrollTop };
+    rec.resBody.dataset.peekFreeze = '1';
+    peekIt = it;
+    it.classList.add('peekItem');
+    /* 刚打开这一瞬间量到的高度常常偏小（内容要晚一拍才铺开），
+       所以隔一两拍再量一次：真的长高了就重新摆一下位置。 */
+    const settle = () => { if(peekIt === it) placePeek(); };
+    placePeek();
+    requestAnimationFrame(settle);
+    setTimeout(settle, 160);
+    setTimeout(settle, 420);
+  };
+  // 页面滚动时它跟着卡一起走，不会浮在半空和下面的内容脱节。
+  window.addEventListener('scroll', () => { if(peekIt) placePeek(); }, { passive:true });
+  window.addEventListener('resize', () => {
+    if(!peekIt) return;
+    if(window.innerWidth <= 980) closePeek();
+    else placePeek();
+  });
+  // 飘着的那一条自己被折叠/展开了（比如点了行头），高度变了就重新摆正。
+  card.addEventListener('toggle', e => {
+    if(!peekIt || e.target !== peekIt) return;
+    requestAnimationFrame(() => { if(peekIt) placePeek(); });
+  }, true);
   card.addEventListener('pointerenter', e => {
     if(allOn()) return;
     const its = [...card.querySelectorAll('.diagItem[data-line-start]')];
@@ -10665,15 +10739,13 @@ function wireHoverResultCard(card){
       hit.dataset.manualOpen = '0';
       suppressed.delete(hit);
     }
-    card.classList.add('hoverFull');
-    refitFull();
+    openPeek(hit);
   });
   card.addEventListener('pointerover', e => {
     const d = e.target.closest && e.target.closest('details.diagItem');
     if(!d || !card.contains(d) || d.open || d.dataset.manualOpen === '1' || suppressed.has(d)) return;
     d.open = true;
-    card.classList.add('hoverFull');
-    refitFull();
+    openPeek(d);
   });
   card.addEventListener('pointerleave', () => {
     if(allOn()) return;
@@ -10681,12 +10753,8 @@ function wireHoverResultCard(card){
       if(d.dataset.manualOpen !== '1') d.open = false;
     });
     card.querySelectorAll('details.diagItem').forEach(d => suppressed.delete(d));
-    /* 收回「完整展开」：高度交回给和代码框同高的那套排版。 */
-    if(card.classList.contains('hoverFull')){
-      card.classList.remove('hoverFull');
-      const rec = recOfCard();
-      if(rec) requestAnimationFrame(() => paintResultLayout(rec));
-    }
+    /* 飘出来的那一条落回原位。 */
+    closePeek();
   });
   card.addEventListener('click', e => {
     const sum = e.target.closest && e.target.closest('summary.diagHead');
@@ -10796,6 +10864,7 @@ function resetResultLineLayout(rec, keepScroll){
     wrap.style.minHeight = '';
     wrap.style.removeProperty('--resultLineH');
     wrap.querySelectorAll('.diagItem[data-line-start]').forEach(it => {
+      if(it.classList.contains('peekItem')) return;   // 正飘在外面的那一条不归这里管
       it.style.marginTop = '';
       it.style.minHeight = '';
       it.style.position = '';
@@ -10880,6 +10949,14 @@ function layoutResultLines(rec){
   let maxBottom = 0;
   let pushDown = 0;
   items.forEach(it => {
+    // 鼠标正 hover 着、飘在外面的那一条：位置由 openPeek 钉着，这里不摆它，
+    // 但仍按它原来的位置和高度占位——否则下面的总高度算小、滚动量被夹回，
+    // 整块结果又会往上跳一次。
+    if(it.classList.contains('peekItem')){
+      maxBottom = Math.max(maxBottom, (it._peekTop || 0) + (it._peekH || 0));
+      if(it.classList.contains('bad')) pushDown += Math.max(0, (it._peekH || 0) - lineH) + 4;
+      return;
+    }
     const startLine = Math.max(1, parseInt(it.dataset.lineStart, 10) || 1);
     const target = lineTop(startLine) + pushDown;
     // 赋值行 .def 里面还有一层 steps 折叠，它也有 summary；必须只量最外层的 diagHead，
