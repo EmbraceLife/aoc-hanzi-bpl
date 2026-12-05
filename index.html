@@ -1240,6 +1240,80 @@
     .stepRow{grid-template-columns:52px minmax(0,1fr);gap:8px}
     .stepRow canvas{width:52px;height:52px}
   }
+  /* ── 手机读态：只读代码，不跑、不改、不翻译 ───────────────────────
+     开关是 body.readonly-deck（窄屏 ≤820px 或 ?read=1 才加），桌面永不命中。
+     顶栏只留：展示（改成「全部收起」）· 中英文 · 进展日志 · 分享库 · 版本历史；
+     每格只留：展示 · 代码编号与名字 · 汉字/符号下拉。其余一律不显示。 */
+  .readonly-deck .wrap{padding-top:10px}
+  .readonly-deck .chrome{margin-top:-10px}
+  .readonly-deck header.top{flex-direction:row!important;align-items:center!important;
+    flex-wrap:nowrap!important;margin:0 0 2px!important;padding-bottom:2px!important}
+  .readonly-deck .chrome h1{font-size:13px;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .readonly-deck .headRight{width:auto!important;margin-left:auto!important;flex:0 0 auto!important;gap:5px!important}
+  .readonly-deck #searchOpen,
+  .readonly-deck #autoAll,
+  .readonly-deck #kbCycle,
+  .readonly-deck #bplState,
+  .readonly-deck .ghLink,
+  .readonly-deck .keysWrap,
+  .readonly-deck nav.viewswitch .vbtn:not([href]){display:none!important}
+  .readonly-deck .navLine{margin-top:4px;flex-wrap:nowrap!important}
+  .readonly-deck .navLine .viewswitch{flex:0 0 auto!important;min-width:0!important}
+  .readonly-deck .navLine .panelToggles{flex:1 1 auto!important;width:auto!important;
+    min-width:0!important;flex-wrap:nowrap!important;justify-content:flex-end}
+  .readonly-deck .panelToggles > .ptool:not(.library):not(.version){display:none!important}
+  .readonly-deck .vbtn{padding:5px 10px!important}
+  /* 读态里「展示」不再表示「标记为展示」，而是「这一格开着」：只给正在开的那一格上金框 */
+  .readonly-deck .displayToggle.on{border-color:#3d3830;background:#26231e;color:#8d877b;box-shadow:none}
+  .readonly-deck .displayToggle.on .eyeSvg{color:#807a6e}
+  .readonly-deck .labrow:not(.displayFolded) .displayToggle{border-color:#b8860b;
+    background:linear-gradient(180deg,#4a3814,#33260d);color:#f0c75e}
+  .readonly-deck .labrow:not(.displayFolded) .displayToggle .eyeSvg{color:#f0c75e}
+  /* 面板、目录、新建条、表头：读代码时统统让位 */
+  .readonly-deck #panelDock,
+  .readonly-deck #studyToc,
+  .readonly-deck #tocToggle,
+  .readonly-deck .labhead,
+  .readonly-deck .addRow,
+  .readonly-deck #studyAddRow,
+  .readonly-deck #labAddRow,
+  .readonly-deck #quickStartEn{display:none!important}
+  /* 每格：只留一条窄横条；点它展开，再点收起 */
+  .readonly-deck .rows{gap:8px}
+  .readonly-deck .labrow{grid-template-columns:1fr!important;gap:0}
+  .readonly-deck .labrow .resCard{display:none!important}
+  .readonly-deck .labrow.displayFolded .codeBar{border-bottom:0}
+  .readonly-deck .codeCard{border-radius:12px}
+  .readonly-deck .codeBar{padding:8px 10px!important;gap:7px!important;flex-wrap:nowrap!important}
+  .readonly-deck .codeBar .noRunToggle,
+  .readonly-deck .codeBar .translate,
+  .readonly-deck .codeBar .run,
+  .readonly-deck .codeBar .autoRun,
+  .readonly-deck .codeBar .expBtn,
+  .readonly-deck .codeBar .foldHint,
+  .readonly-deck .codeBar .foldBadge,
+  .readonly-deck .codeBar .barActions{display:none!important}
+  .readonly-deck .codeBar .spacer{display:none}
+  .readonly-deck .codeBar .langSel{margin-left:auto}
+  .readonly-deck .stepTag{border-style:solid!important;pointer-events:none;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+  .readonly-deck .stepTag[contenteditable="true"]::after{content:""!important}
+  .readonly-deck .paneHead,
+  .readonly-deck .commentAdd,
+  .readonly-deck .commentFold,
+  .readonly-deck .codeFoot,
+  .readonly-deck .studyNote,
+  .readonly-deck .lineCommentMark{display:none!important}
+  .readonly-deck .lineNumsInner span{grid-template-columns:0 minmax(0,1fr)}
+  .readonly-deck .lineNums{width:52px}
+  .readonly-deck .lineNumsInner{padding-right:0}
+  .readonly-deck .lineNumsInner span{padding-right:8px}
+  .readonly-deck .codePaintInner,
+  .readonly-deck textarea.code{padding-left:52px}
+  /* 手也点不进去：不弹键盘、不误改；底下那层彩色高亮照常显示 */
+  .readonly-deck textarea.code{pointer-events:none;cursor:default;caret-color:transparent}
+  .readonly-deck textarea.code::selection{background:transparent}
+  .readonly-deck .codeEditor{overflow:visible}
 </style>
 <link rel="stylesheet" href="kb/kb.css?v=0.1.98p">
 
@@ -1807,7 +1881,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.179"></script>
+<script src="kb/step_panel.js?v=0.1.180"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2071,6 +2145,7 @@ function setLocale(locale, opts = {}){
     btn.__aocI18nZh = null;
     btn.textContent = tr('运行 · ' + (LANG_META[lang] ? LANG_META[lang].short : '符号'));
   });
+  if(typeof paintReadModeChrome === 'function') paintReadModeChrome();
   if(!opts.quiet) toast(next === 'en' ? 'Interface: English' : '界面：中文', false);
 }
 function paintQuickStart(){
@@ -2140,6 +2215,28 @@ const S = {
   storageMode:'unknown', storageModeExplicit:false, serverWrites:false,
   workspaceReady:false,
 };
+
+/* ── 手机读态：只看代码，不跑、不改、不翻译 ───────────────────────
+   触发条件：窄屏（≤820px）＋ 地址里带着某一篇分享（?share=…）。
+   ?read=1 强制进（桌面也能进，方便验收），?read=0 强制不进。
+   只给 body 加一个类，其余全靠 CSS；折叠走 rec.readOpen，任何时刻只开一格。
+   空着打开首页仍走原来的手机界面——不然手机上就没地方选关卡了。 */
+const READ_MODE = (() => {
+  let q = '';
+  try{ q = new URLSearchParams(location.search).get('read'); }catch(e){}
+  if(q === '0' || q === 'off') return false;
+  if(q === '1' || q === 'on') return true;
+  try{ if(!(window.matchMedia && matchMedia('(max-width: 820px)').matches)) return false; }catch(e){ return false; }
+  try{
+    const share = String(new URLSearchParams(location.search).get('share') || '').trim();
+    return /^[A-Za-z0-9]{16,40}$/.test(share);
+  }catch(e){ return false; }
+})();
+S.readMode = READ_MODE;
+if(READ_MODE){
+  document.body.classList.add('readonly-deck');
+  document.documentElement.setAttribute('data-read-mode', '1');
+}
 
 /* ── BPL 符号颜色：六种高亮色，选一次全站记住 ─────────────────
    每种符号色都带一个“搭配色”，专门给自定义函数名；这样函数名
@@ -11704,12 +11801,13 @@ function syncDisplayRow(rec){
 }
 function applyDisplayRow(rec){
   if(!rec || !rec.row) return;
-  const folded = !!S.displayOnly && !rec.display;
+  /* 读态：折起来只看横条，点开只看这一格；跟「展示」标记无关，也不写回文档。 */
+  const folded = S.readMode ? !rec.readOpen : (!!S.displayOnly && !rec.display);
   rec.displayFolded = folded;
   rec.row.classList.toggle('displayFolded', folded);
   /* 顶部「展示」亮着 + 这一格标了展示 = 这一格是拿来当展品的：
      代码整块摊开，不设 760px 上限，也不留自己的纵向滚动条。 */
-  const fullCode = !folded && !!S.displayOnly && !!rec.display;
+  const fullCode = S.readMode ? !folded : (!folded && !!S.displayOnly && !!rec.display);
   const codeModeChanged = rec._codeFull !== fullCode;
   rec._codeFull = fullCode;
   rec.row.classList.toggle('codeFull', fullCode);
@@ -11725,7 +11823,7 @@ function applyDisplayRow(rec){
       rec.resCard.style.maxHeight = '';
     }
     rec.resBody.scrollTop = 0;
-  }else{
+  }else if(!S.readMode){
     paintResultLayout(rec);
   }
 }
@@ -11743,6 +11841,8 @@ function syncDisplayOnly(){
 }
 function toggleDisplayRow(rec, opts){
   if(!rec) return;
+  /* 读态里那颗眼睛不是「展示标记」，就是这一格的开 / 关。 */
+  if(S.readMode){ toggleReadRow(rec); return; }
   rec.display = !rec.display;
   syncDisplayRow(rec);
   applyDisplayRow(rec);
@@ -11935,7 +12035,57 @@ function toggleDisplayAtHand(target){
     toast(S.displayOnly ? `${label} 已熄灭，收拢了。` : `${label} 已熄灭：按 F 时它会收拢。`);
   }
 }
+/* ── 读态：一次只开一格 ─────────────────────────────────────────
+   点横条（或那颗眼睛）→ 这一格开、别的全收；再点同一格 → 收回横条。
+   开的时候把这一格挪到屏幕顶上（8px），长代码整段摊开、页面滚到底都能连着看。 */
+function toggleReadRow(rec){
+  if(!rec || !rec.row) return;
+  const open = !rec.readOpen;
+  (S.rows || []).forEach(other => {
+    if(other !== rec && other.readOpen){
+      other.readOpen = false;
+      applyDisplayRow(other);
+    }
+  });
+  rec.readOpen = open;
+  applyDisplayRow(rec);
+  if(open){
+    let placed = false;
+    const place = () => {
+      if(placed || !rec.readOpen) return;
+      placed = true;
+      const box = rec.row.getBoundingClientRect();
+      if(box.top < 0 || box.top > innerHeight * 0.42) window.scrollBy(0, box.top - 8);
+    };
+    requestAnimationFrame(place);
+    setTimeout(place, 120);
+  }
+}
+function collapseAllReadRows(){
+  let any = false;
+  (S.rows || []).forEach(rec => {
+    if(rec.readOpen){ rec.readOpen = false; applyDisplayRow(rec); any = true; }
+  });
+  return any;
+}
+/* 读态里顶栏那颗眼睛改名叫「全部收起」：一眼回到全折叠。 */
+function paintReadModeChrome(){
+  if(!S.readMode) return;
+  const btn = $('#displayOnly');
+  if(!btn) return;
+  const label = btn.querySelector('span:last-child');
+  const en = (typeof I18N_LOCALE !== 'undefined' && I18N_LOCALE === 'en');
+  if(label) label.textContent = en ? 'Collapse all' : '全部收起';
+  btn.title = en ? 'Collapse every code block back to a bar' : '把所有代码块收回去，只留横条';
+  btn.setAttribute('aria-pressed', 'false');
+}
 function toggleDisplayOnly(){
+  if(S.readMode){
+    const any = collapseAllReadRows();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    toast(any ? '已全部收起。' : '已经全是折叠的横条了。');
+    return;
+  }
   S.displayOnly = !S.displayOnly;
   if(!S.displayOnly) clearKbCaret();
   syncDisplayOnly();
@@ -13646,6 +13796,20 @@ async function boot(){
   };
   wireAddBtn('#addStudy', 'study');
   wireAddBtn('#addBottom', 'lab');
+  /* 读态：整条代码横条都能点。点空白处展开 / 收起，点下拉和眼睛交给它们自己。 */
+  ['#aocDataRows', '#studyRows', '#labRows'].forEach(sel => {
+    const box = $(sel);
+    if(!box) return;
+    box.addEventListener('click', ev => {
+      if(!S.readMode) return;
+      const bar = ev.target.closest('.codeBar');
+      if(!bar) return;
+      if(ev.target.closest('select, .displayToggle')) return;
+      const rec = recOfRowEl(bar.closest('.labrow'));
+      if(rec) toggleReadRow(rec);
+    });
+  });
+  paintReadModeChrome();
   $('#resetBtn').addEventListener('click', resetAll);
   $('#autoAll').addEventListener('click', toggleAutoAll);
   $('#displayOnly').addEventListener('click', toggleDisplayOnly);
