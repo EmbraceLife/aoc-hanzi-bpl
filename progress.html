@@ -124,6 +124,26 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-05">2026-12-05</time><span>0.1.176：鼠标扫进结果卡，展开的那一行就整段展开——不用再搓滚轮</span></h2>
+    <p>现象：从右边代码往左滑到它对应的结果，那一条确实会展开，但只在结果卡里开一扇小窗：行内值最高 clamp(300px, 46vh, 480px) 带一根常驻滚动条，向量 / 表格自己还有 380 / 420 的盖子。想看全，就得在巴掌大的框里上下搓滚轮，上下两头的内容永远看不全。</p>
+    <p>改法：</p>
+    <ul>
+      <li>鼠标进到某条结果并把它打开时，给整张结果卡打上 <code>hoverFull</code>：卡的高度从「和代码框同高」临时改成按内容长，行内值去掉 max-height、藏掉那根自绘滚动条。</li>
+      <li>值里面的小窗也一起放开：<code>.vecList</code>（380px）、<code>.tableWrap</code>（420px）在 hoverFull 下不再各自带滚动条。</li>
+      <li>展开后按真实高度重排两次（下一帧 + 180ms）：图片、字体、懒渲染经常晚一步，只量一次会让卡短一截、内容从底边露出去。</li>
+      <li>鼠标离开：状态照旧收回（打开的行收起、卡回到和代码框同高），<code>hoverFull</code> 摘掉，高度交回原来的排版。</li>
+      <li>「全部展开」点亮时不受影响——那种情况本来就整卡摊开，hover 不再插一脚。</li>
+    </ul>
+    <p>实测（本地 8793，headless Chrome，中文界面，2026 · Real World 03）：</p>
+    <ul>
+      <li>一行 <code>1+1+1+…（12 项）</code>：进卡后卡高 526 → 1464 px，那条值 945 px 整段给出，<code>resBody</code> 的 clientHeight 和 scrollHeight 都是 1398（没有内滚动）。</li>
+      <li>往值里塞 80 行 <code>vecList</code>：不 hover 时 <code>max-height 380px</code>、内容 3429 px；hover 后 <code>max-height none</code>、卡长到 3734 px、client == scroll == 3429，一根内滚动条都没有。</li>
+      <li>鼠标移开：卡高回到 526 px，行收起，<code>resBody</code> 恢复原来的小窗滚动（收起态的老样子）。</li>
+      <li>逐步执行回归 <b>27 条全绿</b>。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-05">2026-12-05</time><span>0.1.175：E 开关当前这一格的「全部展开」，⇧E 一次开关整页</span></h2>
     <p>需求：每张结果卡头上那个「全部展开」只能拿鼠标点。一边读结果一边点按钮，手要来回跑；希望能用键盘点亮 / 熄灭它。</p>
     <p>改法：</p>

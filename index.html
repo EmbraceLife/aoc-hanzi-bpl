@@ -550,6 +550,22 @@
   .resCard.allExpand .diagItem.bare[open].hasScroll > .diagVal{padding-right:10px}
   .resCard.allExpand .diagItem.bare[open].hasScroll > .diagScroll{display:none}
 
+  /* 鼠标从代码横着扫进结果卡、展开某一行时：这一行整段给出来——
+     行内不再有自己的滚动条，整张卡临时长高；鼠标离开立刻收回原来的高度。
+     这就是「展开就完整展开，不用上下搓滚轮」那一条。 */
+  .resCard.hoverFull{height:auto!important;max-height:none!important}
+  .resCard.hoverFull .resBody{flex:0 0 auto;overflow:visible}
+  .resCard.hoverFull .diagWrap.lineAligned .diagItem.bare[open] > .diagVal{
+    max-height:none;
+    overflow:visible;
+    overscroll-behavior:auto;
+  }
+  .resCard.hoverFull .diagItem.bare[open].hasScroll > .diagVal{padding-right:10px}
+  .resCard.hoverFull .diagItem.bare[open].hasScroll > .diagScroll{display:none}
+  /* 值里面自己的小窗也一起放开：长向量 / 宽表不再各带一根内滚动条。 */
+  .resCard.hoverFull .vecList,
+  .resCard.hoverFull .tableWrap{max-height:none;overflow:visible}
+
   .diagScrollThumb{position:absolute;left:2px;width:7px;border-radius:8px;background:#b9a789;cursor:grab;
     box-shadow:0 0 0 1px rgba(255,253,248,.45)}
   .diagVal .statLine{margin-bottom:4px}
@@ -1775,7 +1791,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.175"></script>
+<script src="kb/step_panel.js?v=0.1.176"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -10592,6 +10608,28 @@ function wireHoverResultCard(card){
   // 只靠 pointerover 看 DOM，会一直命中那条展开的 body。这里在鼠标“进入结果框”时
   // 按纵向坐标找最近的行头，直接打开那一条，保证从代码第 16 行水平移过来
   // 打开的是第 16 行，而不是还盖在上面的第 13 行。
+  const recOfCard = () => (S.rows || []).find(r => r.resCard === card) || null;
+  /* 展开之后按“整段内容都摊开”的高度重排一次：卡会临时长高，
+     行内滚动条不出现。只有卡真的长高了，才需要这步，所以放在打开之后。 */
+  const refitFull = () => {
+    const rec = recOfCard();
+    if(!rec) return;
+    /* 第一次重排常常量到“还在长”的高度（图、字体、懒渲染都晚一步），
+       所以隔一拍再量一次：卡长到能装下整段内容为止，不然底下会露出去一截。 */
+    const once = () => {
+      if(!card.classList.contains('hoverFull')) return;
+      layoutResultLines(rec);
+      const wrap = rec.resBody.querySelector('.diagWrap');
+      if(!wrap) return;
+      let bottom = 0;
+      wrap.querySelectorAll('.diagItem[open]').forEach(it => {
+        bottom = Math.max(bottom, it.offsetTop + it.offsetHeight);
+      });
+      const cur = parseFloat(wrap.style.minHeight) || 0;
+      if(bottom > cur + 1) wrap.style.minHeight = Math.ceil(bottom + 8) + 'px';
+    };
+    requestAnimationFrame(() => { once(); setTimeout(once, 180); });
+  };
   card.addEventListener('pointerenter', e => {
     if(allOn()) return;
     const its = [...card.querySelectorAll('.diagItem[data-line-start]')];
@@ -10627,11 +10665,15 @@ function wireHoverResultCard(card){
       hit.dataset.manualOpen = '0';
       suppressed.delete(hit);
     }
+    card.classList.add('hoverFull');
+    refitFull();
   });
   card.addEventListener('pointerover', e => {
     const d = e.target.closest && e.target.closest('details.diagItem');
     if(!d || !card.contains(d) || d.open || d.dataset.manualOpen === '1' || suppressed.has(d)) return;
     d.open = true;
+    card.classList.add('hoverFull');
+    refitFull();
   });
   card.addEventListener('pointerleave', () => {
     if(allOn()) return;
@@ -10639,6 +10681,12 @@ function wireHoverResultCard(card){
       if(d.dataset.manualOpen !== '1') d.open = false;
     });
     card.querySelectorAll('details.diagItem').forEach(d => suppressed.delete(d));
+    /* 收回「完整展开」：高度交回给和代码框同高的那套排版。 */
+    if(card.classList.contains('hoverFull')){
+      card.classList.remove('hoverFull');
+      const rec = recOfCard();
+      if(rec) requestAnimationFrame(() => paintResultLayout(rec));
+    }
   });
   card.addEventListener('click', e => {
     const sum = e.target.closest && e.target.closest('summary.diagHead');
