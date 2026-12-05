@@ -819,6 +819,7 @@
   .plus:hover{background:#3d362b;border-color:#74664f}
   .plus.barPlus{width:21px;height:21px;font-size:12px;flex:0 0 auto;vertical-align:middle}
   .addRow{display:grid;grid-template-columns:minmax(340px,.92fr) minmax(420px,1.08fr);gap:14px;margin-top:14px}
+  .addRow.addRowStudy{margin-top:10px;margin-bottom:2px}
   .addCode{grid-column:2;border:1px dashed #c7beab;border-radius:13px;background:#f9f5e9;padding:10px 13px;
     display:flex;align-items:center;justify-content:space-between;color:#8b8272;font-size:12.5px}
   .addCode button{border:1px solid #c9bfab;background:#fffdf8;border-radius:8px;padding:6px 10px;font-size:11.5px;font-family:inherit;color:#6d6456;cursor:pointer}
@@ -1532,16 +1533,22 @@
     <div>代码 · 官方 notebook 逐格</div>
   </div>
   <div class="rows" id="studyRows"></div>
+  <div class="addRow addRowStudy" id="studyAddRow">
+    <div class="addCode">
+      <span>在末尾继续写一格</span>
+      <button type="button" id="addStudy" title="在 Study 对话这一类末尾新建一个空代码格，不会跑到 Experiment 去">＋ 新建 Study 格</button>
+    </div>
+  </div>
 
   <div class="labhead">
     <div>结果 · Experiment</div>
     <div>代码 · 从上往下共享变量</div>
   </div>
   <div class="rows" id="labRows"></div>
-  <div class="addRow">
+  <div class="addRow" id="labAddRow">
     <div class="addCode">
       <span>在末尾继续写一格</span>
-      <button type="button" id="addBottom">＋ 新建代码格</button>
+      <button type="button" id="addBottom" title="在 Experiment 这一类末尾新建一个空代码格，不会跑到 Study 去">＋ 新建 Experiment 格</button>
     </div>
   </div>
 
@@ -1800,7 +1807,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.178"></script>
+<script src="kb/step_panel.js?v=0.1.179"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -5432,6 +5439,8 @@ async function openUserDoc(doc, opts = {}){
   updateSummaryMeta();
   const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = !!doc.expOnly;
   $('#studyHead').hidden = !!doc.expOnly;
+  /* 纯 Experiment 的文档没有 Study 区，那块“新建 Study 格”也一起藏起来。 */
+  const studyAdd = $('#studyAddRow'); if(studyAdd) studyAdd.hidden = !!doc.expOnly;
   syncStudyActionButtons();
   const shareBar = $('#studyShareBar');
   if(shareBar) shareBar.hidden = !(isDemo && doc.sharedGistId);
@@ -7013,8 +7022,10 @@ function setDemoEditorLock(locked, opts = {}){
   if(studyNew) studyNew.disabled = !!locked || !S.currentDocId;
   const studyLoad = $('#studyLoadCurrent');
   if(studyLoad) studyLoad.disabled = !!locked || !S.currentDocId;
-  const addBottom = $('#addBottom');
-  if(addBottom) addBottom.disabled = !!locked;
+  ['#addBottom','#addStudy'].forEach(id => {
+    const b = $(id);
+    if(b) b.disabled = !!locked;
+  });
 }
 function clearDocView(){
   S.currentDocId = null;
@@ -13597,11 +13608,44 @@ async function boot(){
   bindKeysTip();
   bindLanguageToggle();
   S.rows = [];
-  $('#addBottom').addEventListener('click', () => {
-    const last = S.rows[S.rows.length - 1];
-    const row = last ? insertAfter(last) : addRow();
-    row.ta.focus();
-  });
+  /* 「新建代码格」分两个按钮：Study 那头只往 Study 加，Experiment 那头只往 Experiment 加。
+     以前只有一个、跟着“最后一格”的类别走：最后一格恰好是 Study，就永远加进 Study。 */
+  const addRowIn = kind => {
+    const lang = readLocaleStart() === 'en' ? 'bpl' : 'zh';
+    /* 认“哪一格在哪个区”只看 DOM 归属：#studyRows 里的才算 Study，
+       #labRows 里的才算 Experiment；数据格住在 #aocDataRows，两个按钮都不认它。 */
+    const inBox = id => (S.rows || []).filter(r => r && r.row && r.row.isConnected && r.row.parentElement && r.row.parentElement.id === id);
+    if(kind === 'study'){
+      const head = $('#studyHead');
+      if(head) head.hidden = false;
+      const last = inBox('studyRows').pop();
+      if(last) return insertAfter(last);
+      /* 一篇 Study 都还没有：先建一格，再把它排到实验区前面，别让整页重跑时 Study 跑到实验后面。 */
+      const rec = addRow({ lang, study:true, container:$('#studyRows') });
+      const firstExp = inBox('labRows')[0];
+      if(firstExp){
+        const at = S.rows.indexOf(firstExp);
+        S.rows = S.rows.filter(x => x !== rec);
+        S.rows.splice(Math.max(0, at), 0, rec);
+        renumber();
+      }
+      return rec;
+    }
+    const last = inBox('labRows').pop();
+    if(last) return insertAfter(last);
+    return addRow({ lang, container:$('#labRows') });
+  };
+  const wireAddBtn = (id, kind) => {
+    const btn = $(id);
+    if(!btn) return;
+    btn.addEventListener('click', () => {
+      const row = addRowIn(kind);
+      const ta = row && row.tas && row.tas[row.lang];
+      if(ta) ta.focus();
+    });
+  };
+  wireAddBtn('#addStudy', 'study');
+  wireAddBtn('#addBottom', 'lab');
   $('#resetBtn').addEventListener('click', resetAll);
   $('#autoAll').addEventListener('click', toggleAutoAll);
   $('#displayOnly').addEventListener('click', toggleDisplayOnly);

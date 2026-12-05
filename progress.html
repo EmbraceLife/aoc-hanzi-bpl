@@ -124,6 +124,26 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.179：「新建代码格」分两头——Study 的归 Study，Experiment 的归 Experiment</span></h2>
+    <p>现象：页面上只有一个「＋ 新建代码格」，它加在哪一类，取决于“最后一格”是哪一类。最后一格常常是 Study，于是每点一次都往 Study 里加，Experiment 永远加不进去。</p>
+    <p>改法：</p>
+    <ul>
+      <li>拆成两个按钮，各自跟着自己那一区的末尾走：<b>＋ 新建 Study 格</b> 放在 Study 对话的最后（右边代码那一栏），<b>＋ 新建 Experiment 格</b> 放在 Experiment 的最后。</li>
+      <li>类别不再靠“最后一格”猜，只看这一格住在哪个容器里：住在 <code>#studyRows</code> 的算 Study，住在 <code>#labRows</code> 的算 Experiment；数据格住在 <code>#aocDataRows</code>，两个按钮都不认它（以前 Experiment 按钮会误把新格插到数据区后面）。</li>
+      <li>文档里一格 Study 都还没有时，点 Study 按钮会先建一格，再把它排到实验区前面——整页重跑仍然是 Study 先跑，不会跑到实验后面。</li>
+      <li>纯 Experiment 的文档没有 Study 区，那块「新建 Study 格」一起藏起来；文档锁定时两个按钮一起禁用。</li>
+      <li>新格建好后焦点直接进它的代码框，接着就能打代码。</li>
+    </ul>
+    <p>实测（本地 8793，headless Chrome，中文界面）：</p>
+    <ul>
+      <li>新建的关卡初始是 <code>数据 01 + Study 代码 01</code>：连点两次 Study → <code>#studyRows</code> 3 格、<code>#labRows</code> 0 格，<code>S.rows</code> 顺序 <code>D S S S</code>，焦点落在 <code>studyRows</code> 的代码框里。</li>
+      <li>接着连点两次 Experiment → <code>#labRows</code> 2 格，顺序 <code>D S S S E E</code>，焦点落在 <code>labRows</code> 的代码框里；数据区一格没多。</li>
+      <li>把 Study 格全删光（<code>D E E</code>）后再点 Study → <code>D S E E</code>，Study 区标题自动显示；再点 Experiment → <code>D S E E E</code>；再点 Study → <code>D S S E E E</code>，始终 Study 在前、Experiment 在后。</li>
+      <li>逐步执行回归 <b>27 条全绿</b>；0.1.178 的 ↓↑ 金框换格、H 开关未受影响。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-05">2026-12-05</time><span>0.1.178：展示模式下 ↓↑ 换格，金框指路，H 开关它</span></h2>
     <p>需求：在「展示」模式里讲东西时不想摸鼠标——ESC 从代码框跳出来以后，按 ↓ / ↑ 在一格一格之间走，眼下这一格整块亮一道金边；再按 H 就把这一格展开 / 收起。</p>
     <p>改法：</p>
