@@ -1105,6 +1105,10 @@
   .studyToc.open + .tocToggle{left:min(308px,86vw)}
   .tocToggle[aria-expanded="true"]{background:#f2dfc4;color:var(--ink)}
   .labrow.tocFlash .codeCard{box-shadow:0 0 0 2px rgba(180,82,42,.55),0 10px 28px rgba(66,53,32,.10)}
+  /* ↓↑ 换格的「键盘光标」：整格（结果卡 + 代码卡）一起亮一道金边，一眼看到自己在哪一格 */
+  .labrow.kbFocus .codeCard,
+  .labrow.kbFocus .resCard{border-color:#d9a63a;
+    box-shadow:0 0 0 2px rgba(217,166,58,.92),0 0 0 6px rgba(217,166,58,.15),0 10px 26px rgba(66,53,32,.14)}
   @media(max-width:980px){
     .studyToc{width:min(86vw,330px)}
     .studyToc.open + .tocToggle{left:min(86vw,330px)}
@@ -1316,7 +1320,8 @@
             <span class="keysK">⌥⌘S</span><span>导出当前 Experiment（.exp.md）</span>
             <span class="keysK">G</span><span>分享到 Gist</span>
             <span class="keysK">F</span><span>展示</span>
-            <span class="keysK">H</span><span>点亮 / 熄灭当前格</span>
+            <span class="keysK">H</span><span>点亮 / 熄灭当前格（金框优先）</span>
+            <span class="keysK">↓ ↑</span><span>展示模式下换一格（金框）</span>
             <span class="keysK">N</span><span>当前格 不运行 / 恢复</span>
             <span class="keysK">E</span><span>当前格结果 全部展开 / 收起</span>
             <span class="keysK">⇧E</span><span>整页结果 一起展开 / 收起</span>
@@ -1795,7 +1800,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.177"></script>
+<script src="kb/step_panel.js?v=0.1.178"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2300,6 +2305,15 @@ function recAtKeyboardFocus(target){
   return row ? S.rows.find(r => r.row === row) : null;
 }
 function handleShortcut(e){
+  /* ↓ / ↑：展示模式下在代码块之间换一格（金边）。不改代码、不跑代码。 */
+  if((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && e.keyCode !== 229){
+    if(kbCaretReady(e) && kbVisibleRows().length){
+      e.preventDefault();
+      e.stopPropagation();
+      moveKbCaret(e.code === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+  }
   // ⌘S / Ctrl+S 直接触发“写入文件夹”，不用先打开题目面板再找按钮。
   // 即使焦点在代码或输入框里也拦下来，避免浏览器弹出“保存网页”。
   if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === 'KeyS'){
@@ -11306,7 +11320,13 @@ function addRow(opts = {}){
     if(ct){
       ct.addEventListener('focus', () => setActiveLang(rec, l));
       ct.addEventListener('keydown', e => {
-        if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); ct.blur(); return; }
+        if(e.key === 'Escape'){
+          e.preventDefault(); e.stopPropagation();
+          const row = ct.closest('.labrow');
+          ct.blur();
+          if(S.displayOnly && row) setKbCaret(row, { reveal:false });
+          return;
+        }
         // 和行注释弹窗一致：⌘↵ 在编辑和 Markdown 渲染之间来回切。
         if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){
           e.preventDefault(); e.stopPropagation();
@@ -11366,7 +11386,14 @@ function addRow(opts = {}){
       }
       if(e.key === 'Escape'){
         e.preventDefault(); e.stopPropagation();
-        if(activeMulti(ta)) clearMultiCursor(ta); else ta.blur();
+        if(activeMulti(ta)) clearMultiCursor(ta);
+        else{
+          /* ESC 跳出编辑后，光标停在这一格上（只在展示模式下亮金边），
+             接着按 ↓ / ↑ 就能从这一格往下 / 往上走。 */
+          const row = ta.closest('.labrow');
+          ta.blur();
+          if(S.displayOnly && row) setKbCaret(row, { reveal:false });
+        }
         return;
       }
       if((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === '/' || e.code === 'Slash')){
@@ -11701,7 +11728,7 @@ function syncDisplayOnly(){
   btn.setAttribute('aria-pressed', S.displayOnly ? 'true' : 'false');
   btn.title = (S.displayOnly
     ? '已开启：只展开标记为「展示」的代码块，其余代码和结果全部折叠'
-    : '关闭：所有代码块展开；打开后只展开标记为「展示」的代码块') + '（F 筛全屏；H 开关鼠标所在那一格）';
+    : '关闭：所有代码块展开；打开后只展开标记为「展示」的代码块') + '（F 筛全屏；↓↑ 换格；H 开关金框那一格）';
 }
 function toggleDisplayRow(rec, opts){
   if(!rec) return;
@@ -11790,8 +11817,86 @@ function reportSingleAbort(rec){
   if(!status || !rec) return;
   status.textContent = `已打断：${rowLabel(rec)}（你按了别的格子，这一格没跑完）`;
 }
+/* ── ↓↑：在代码块之间走一格（只在「展示」筛选下生效）────────────
+   一格 = 代码卡 + 它左边那张结果卡，两者算同一个格子。
+   光标挪到哪一格，那一格整块亮金边；这一步只改外观和滚动位置，
+   不碰代码、不碰结果框的滚动量（0.1.177 那套对齐照旧）。
+   走到一格以后：H 展开 / 折叠它，E 展开它的结果，N 让它不运行。 */
+const KB_ROW_SELECTOR = '#labRows .labrow, #studyRows .labrow, #aocDataRows .labrow';
+let kbCaretRow = null;
+function kbVisibleRows(){
+  return [...document.querySelectorAll(KB_ROW_SELECTOR)].filter(row => {
+    if(row.offsetParent === null) return false;      // 面板收着 / 整段 display:none
+    return row.getBoundingClientRect().height > 0;
+  });
+}
+function kbCaretRec(){
+  if(!kbCaretRow) return null;
+  if(!kbCaretRow.isConnected || kbCaretRow.offsetParent === null){ kbCaretRow = null; return null; }
+  return recOfRowEl(kbCaretRow);
+}
+function setKbCaret(row, opts){
+  const o = opts || {};
+  if(kbCaretRow && kbCaretRow !== row) kbCaretRow.classList.remove('kbFocus');
+  kbCaretRow = row || null;
+  if(kbCaretRow) kbCaretRow.classList.add('kbFocus');
+  if(kbCaretRow && o.reveal !== false) revealKbRow(kbCaretRow);
+}
+function clearKbCaret(){
+  if(kbCaretRow) kbCaretRow.classList.remove('kbFocus');
+  kbCaretRow = null;
+}
+/* 只滚页面，不滚结果框：滚完仍由 layoutResultLines 自己维持左右对齐。 */
+function revealKbRow(row){
+  const r = row.getBoundingClientRect();
+  const vh = window.innerHeight, topPad = 66, bottomPad = 14;
+  if(r.height >= vh - topPad - bottomPad){
+    if(r.top < topPad) window.scrollBy({ top: r.top - topPad, behavior:'smooth' });
+    return;
+  }
+  if(r.top < topPad) window.scrollBy({ top: r.top - topPad, behavior:'smooth' });
+  else if(r.bottom > vh - bottomPad) window.scrollBy({ top: r.bottom - (vh - bottomPad), behavior:'smooth' });
+}
+function kbCaretReady(e){
+  if(!S.displayOnly) return false;
+  if(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
+  if(e.defaultPrevented || document.hidden) return false;
+  if(isTextEntry(e.target) || isTextEntry(document.activeElement)) return false;
+  if([...document.querySelectorAll('.modal.on')].length) return false;
+  if($('#dataModal') && $('#dataModal').classList.contains('on')) return false;
+  const kb = $('#dvkb');
+  if(kb && !kb.hidden) return false;
+  return true;
+}
+function moveKbCaret(dir){
+  const rows = kbVisibleRows();
+  if(!rows.length) return false;
+  const at = kbCaretRow ? rows.indexOf(kbCaretRow) : -1;
+  if(at < 0){
+    /* 还没点亮过：先认领屏幕正中间最近的那一格，第一下只让人看见光在哪。 */
+    const cy = window.innerHeight / 2;
+    let best = rows[0], bestDist = Infinity;
+    for(const row of rows){
+      const r = row.getBoundingClientRect();
+      const mid = (Math.max(r.top, 0) + Math.min(r.bottom, window.innerHeight)) / 2;
+      const d = Math.abs(mid - cy);
+      if(d < bestDist){ bestDist = d; best = row; }
+    }
+    setKbCaret(best, { reveal:true });
+    return true;
+  }
+  const next = rows[Math.max(0, Math.min(rows.length - 1, at + dir))];
+  if(!next) return false;
+  setKbCaret(next, { reveal:true });
+  return true;
+}
 function recForDisplayShortcut(target){
-  return recUnderMouse() || recAtKeyboardFocus(target) || recAtScreenCenter();
+  const hover = recUnderMouse();
+  const caret = kbCaretRec();
+  /* 金框优先：键盘刚走过的那一格就是“眼前这一格”；
+     但鼠标真的指着某一格时听鼠标的，不然两套指法会打架。 */
+  if(caret && !hover) return caret;
+  return hover || recAtKeyboardFocus(target) || caret || recAtScreenCenter();
 }
 function flashRow(rec){
   if(!rec || !rec.row) return;
@@ -11809,7 +11914,10 @@ function toggleDisplayAtHand(target){
   }
   flashRow(rec);
   const label = tr(rec.codeNo && rec.codeNo.textContent ? rec.codeNo.textContent.trim() : '这一格');
+  const wasCaret = kbCaretRow === rec.row;
   toggleDisplayRow(rec, { quiet:true });
+  /* 键盘走过来的那一格：展开后可能长过屏幕下沿，跟上它，别让金框跑出去。 */
+  if(wasCaret) setTimeout(() => revealKbRow(rec.row), 60);
   if(rec.display){
     toast(S.displayOnly ? `${label} 已点亮，留在页面上。` : `${label} 已点亮：按 F 就只看它这一格。`);
   }else{
@@ -11818,6 +11926,7 @@ function toggleDisplayAtHand(target){
 }
 function toggleDisplayOnly(){
   S.displayOnly = !S.displayOnly;
+  if(!S.displayOnly) clearKbCaret();
   syncDisplayOnly();
   applyDisplayFilter();
   scheduleWorkspaceSave();
