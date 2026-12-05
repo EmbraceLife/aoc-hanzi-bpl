@@ -368,6 +368,7 @@
   table.dataPreviewTable tr.dataExtra[hidden]{display:none}
   .dataPreviewFoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-top:1px solid #eee6d7;font-size:11px;color:var(--muted)}
   .dataPreviewFoot .miniBtn{padding:4px 8px;font-size:11px}
+  .dataPreviewFoot .dataFootBtns{display:flex;align-items:center;gap:6px;margin-left:auto}
   .dataPreviewFoot .missing{color:#a35a20}
 
   .labhead{display:grid;grid-template-columns:minmax(340px,.92fr) minmax(420px,1.08fr);gap:14px;
@@ -1428,7 +1429,7 @@
   <section class="panel" id="dataPanel">
     <div class="panelhead">
       <h2>数据</h2>
-      <span class="hint">样例 s / 完整输入 d · 长表默认只展示前 10 行，可展开</span>
+      <span class="hint">样例 s / 完整输入 d · 长表默认只展示前 10 行，可展开 · 数据由题目生成；贴错了点卡片里的「编辑」重贴</span>
     </div>
     <div class="dataBody">
       <div class="dataPreviewGrid" id="problemDataPreview"></div>
@@ -1767,7 +1768,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.171"></script>
+<script src="kb/step_panel.js?v=0.1.172"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -7168,10 +7169,10 @@ function dataPreviewModel(text, mode){
 function dataPreviewCard(name, label, text, mode, kind, answer){
   const model = dataPreviewModel(text, mode);
   if(!model.total){
-    return `<div class="dataPreviewCard">
-      <div class="dataPreviewHead"><b>${escapeHtml(name)} · ${label}</b><span class="dataShape">0 行</span>
-        <button type="button" class="miniBtn" data-edit="1">去编辑</button></div>
-      <div class="dataPreviewFoot"><span class="missing">还没有粘贴${label}；点「编辑」把 AoC 页面里的文本贴进来。</span></div>
+    return `<div class="dataPreviewCard" data-kind="${kind}">
+      <div class="dataPreviewHead"><b>${escapeHtml(name)} · ${label}</b><span class="dataShape">0 行</span></div>
+      <div class="dataPreviewFoot"><span class="missing">还没有粘贴${label}；点「编辑」把 AoC 页面里的文本贴进来。</span>
+        <span class="dataFootBtns"><button type="button" class="miniBtn" data-edit="${kind}">编辑</button></span></div>
     </div>`;
   }
   let head = '', body = '';
@@ -7190,8 +7191,11 @@ function dataPreviewCard(name, label, text, mode, kind, answer){
   const extra = model.total - DATA_PREVIEW_LIMIT;
   const foot = [
     answer ? `<span>${kind === 'sample' ? '样例答案' : '整题答案'} ${escapeHtml(answer)}</span>` : `<span>${kind === 'sample' ? '小样例题' : '完整题数据'}</span>`,
-    extra > 0 ? `<button type="button" class="miniBtn" data-expand="${kind}">展开全部 ${model.total} 行</button>` : '',
-    `<button type="button" class="miniBtn" data-load="${kind}">载入到代码区</button>`,
+    `<span class="dataFootBtns">` + [
+      extra > 0 ? `<button type="button" class="miniBtn" data-expand="${kind}">展开全部 ${model.total} 行</button>` : '',
+      `<button type="button" class="miniBtn" data-edit="${kind}" title="改${kind === 'sample' ? '样例' : '完整输入'}原文；保存后重新生成代码格">编辑</button>`,
+      `<button type="button" class="miniBtn" data-load="${kind}">载入到代码区</button>`,
+    ].join('') + `</span>`,
   ].join('');
   return `<div class="dataPreviewCard" data-kind="${kind}">
     <div class="dataPreviewHead"><b>${escapeHtml(name)} · ${label}</b><span class="dataShape">${model.shape}</span></div>
@@ -7498,7 +7502,13 @@ function openProblemModal(mode, opts = {}){
   $('#pmError').textContent = '';
   $('#problemModal').classList.add('on');
   $('#problemModal').setAttribute('aria-hidden', 'false');
-  setTimeout(() => $('#pmUrl').focus(), 40);
+  const focusKind = opts.focus === 'sample' || opts.focus === 'input' ? opts.focus : '';
+  setTimeout(() => {
+    const el = focusKind === 'sample' ? $('#pmSample') : focusKind === 'input' ? $('#pmInput') : $('#pmUrl');
+    if(!el) return;
+    el.focus();
+    if(focusKind) el.scrollIntoView({ block:'center' });
+  }, 40);
 }
 function closeProblemModal(){
   $('#problemModal').classList.remove('on');
@@ -13553,7 +13563,8 @@ async function boot(){
   $('#problemDataPreview').addEventListener('click', e => {
     const expand = e.target.closest('[data-expand]');
     if(expand){ expandDataPreview(expand.getAttribute('data-expand')); return; }
-    if(e.target.closest('[data-edit]')){ openProblemModal('edit'); return; }
+    const editBtn = e.target.closest('[data-edit]');
+    if(editBtn){ openProblemModal('edit', { focus: editBtn.getAttribute('data-edit') }); return; }
     if(e.target.closest('[data-load]')){ loadProblemData(); }
   });
   $('#pmUrl').addEventListener('input', () => {
