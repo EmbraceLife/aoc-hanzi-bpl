@@ -137,6 +137,23 @@
   </section>
 
   <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.185 · 手机读态不再跑代码，也不再等 30MB 引擎</span></h2>
+    <p>现象：在手机上从分享库点进 2025 Day 1，等得有点久；等完之后屏幕最下方弹出一条「自动运行完成：2 格」。读态本来是只看代码，这两件事都不该发生。</p>
+    <p>根因两条：</p>
+    <ul>
+      <li>启动时载入分享文档成功，紧接着无条件调了一次 <code>scheduleStudyAutoRun(600)</code>，把整篇 Study 从头跑一遍。读态里结果卡是隐藏的，跑完也看不见，只剩那条提示。</li>
+      <li>引擎 <code>bpl-core.wasm</code> 有 30MB，而且 <code>fetch</code> 里写着 <code>cache:'no-store'</code>，每打开一次就从头重下一次；手机上这一下就是最重的等待。</li>
+    </ul>
+    <p>改法：</p>
+    <ul>
+      <li><code>scheduleStudyAutoRun()</code> 开头加一道闸：读态直接返回。启动处两处调用也各自加了 <code>!S.readMode</code>，双保险。</li>
+      <li>读态干脆不启动引擎（<code>bootBPL()</code> 跳过）：只显示代码文字，一个字节都不用算；读态里 <code>S.autoAll</code> 也置 false。</li>
+      <li>wasm 改成 <code>engine/bpl-core.wasm?v=0.1.101</code>，去掉 <code>no-store</code>，交给浏览器缓存；以后升级引擎改这个版本号即可。</li>
+    </ul>
+    <p>实测（390 宽、模拟 20 Mbps / 150ms 延迟）：读态首屏 16.6 秒 → 8.0 秒；整页传输 33.5MB → 2.5MB，读态里 0 次 wasm 请求；底部不再出现「自动运行完成」。反向验证：同一链接加 <code>?read=0</code>（非读态）仍会弹 <code>Auto-run done: 2 steps</code>，引擎照常就绪，桌面行为一个字没变。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.184 · 收起题目后，顶栏留一句「这是哪一关」</span></h2>
     <p>现象：按 P 收起题目面板之后，屏幕上就没有任何地方写着当前是哪一关。读到一半切去别的文档，再回来会分不清；手机读态尤其明显——那个模式把 AOC、数据、Study 那几个按钮全藏了，只剩代码，连年份都看不到。</p>
     <p>改法：在「进展日志」右边补一个纯文字的标签，无边框、灰字、前面一条细分隔线。题目面板收起时出现，展开时消失。判的是面板看不看得见（<code>offsetParent</code>），不是 P 键——点按钮、刷新页面（面板状态有持久化）、进只读读态，这些路径都会让面板消失，绑按键会漏。</p>

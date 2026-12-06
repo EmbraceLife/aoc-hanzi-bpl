@@ -1899,7 +1899,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.184"></script>
+<script src="kb/step_panel.js?v=0.1.185"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2291,6 +2291,7 @@ function hardenReadMode(){
   });
 }
 if(READ_MODE){
+  S.autoAll = false;
   document.body.classList.add('readonly-deck');
   document.documentElement.setAttribute('data-read-mode', '1');
   // 新行、切语言都会重建 DOM，所以盯着点，一出现可编辑的东西就摘掉。
@@ -2658,7 +2659,9 @@ async function bootBPL(){
   const pill = $('#bplState');
   try{
     const mod = await import('./engine/basedpl_wasm.js?v=0.1.101');
-    const res = await fetch('engine/bpl-core.wasm', { cache:'no-store' });
+    /* 30MB 的引擎别再每次强制重下：带上版本号走浏览器缓存，
+       引擎升级时改这里的版本号就能换新的。 */
+    const res = await fetch('engine/bpl-core.wasm?v=0.1.101');
     if(!res.ok) throw new Error('取不到引擎文件（' + res.status + '）');
     const buf = new Uint8Array(await res.arrayBuffer());
     await mod.default({ module_or_path:buf });
@@ -9532,7 +9535,7 @@ async function loadStudy(item, opts = {}){
     });
   }
   S.studyLoaded = item;
-  setAllAutoRun(true, { schedule:false });
+  if(!S.readMode) setAllAutoRun(true, { schedule:false });
   setSummaryValue(parseStudySummary(md), false);
   updateSummaryIndexEntry();
   const saveBtn = $('#saveStudy'); if(saveBtn) saveBtn.disabled = false;
@@ -9555,6 +9558,9 @@ async function loadStudy(item, opts = {}){
 /* 载入/恢复完成后，等数据和 BPL 会话都就绪，自动把这一篇全部跑一遍。
    如果上一轮还没跑完，就排队等它结束；新载入会自动作废旧的那一轮。 */
 function scheduleStudyAutoRun(delay = 450){
+  /* 读态是「只读代码」：不跑、不改、不翻译。跑代码既拖慢手机首屏，
+     又会在屏幕底部弹一条「自动运行完成」，读者并不需要结果。 */
+  if(S.readMode) return;
   clearTimeout(studyAutoTimer);
   const id = S.studyLoaded ? S.studyLoaded.id : '';
   if(!id) return;
@@ -14459,7 +14465,8 @@ async function boot(){
 
   await loadStorageMode();
   await loadFolderHandle();
-  await bootBPL();
+  /* 读态只显示代码文字，引擎（30MB wasm）一个字都不用算，就别让手机先等它。 */
+  if(!S.readMode) await bootBPL();
   try{
     await loadCatalog();
   }catch(e){
@@ -14491,12 +14498,14 @@ async function boot(){
   if(sharedLoaded){
     S.workspaceReady = true;
     renderDocList();
-    scheduleStudyAutoRun(600);
+    /* 读态只看代码，一格都不跑：以前这里会把整篇 Study 自动跑一遍，
+       手机上既拖慢首屏，又在屏幕底部弹出「自动运行完成」。 */
+    if(!S.readMode) scheduleStudyAutoRun(600);
   }else if(restoredUserDoc){
     S.workspaceReady = true;
     renderDocList();
     scheduleWorkspaceSave({ markDoc:false });
-    scheduleStudyAutoRun(600);
+    if(!S.readMode) scheduleStudyAutoRun(600);
   }else{
     try{
       await restoreWorkspaceState();
