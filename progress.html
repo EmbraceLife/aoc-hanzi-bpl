@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 70 条">独立站日志 <b>70</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 71 条">独立站日志 <b>71</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -123,6 +123,18 @@
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
+  <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>删掉两个不会再用的页面：Iverson 算术试作与 LLM 十关课程</span></h2>
+    <p>整理目录时发现两个页面从上线后就没再动过，也一直没从首页链过去：一个是 <code>iverson/arithmetic_ch1a.html</code>（照着 Iverson《Arithmetic》第一章做的试作），一个是 <code>labs/llm_course.html</code>（十关讲 Transformer 的课程页）。既然不再用，留着只会让「哪些文件要发布」这件事更难判断，索性删掉。</p>
+    <ul>
+      <li>两个页面连同 <code>iverson/</code>、<code>labs/</code> 两个目录一起删；<code>tests/llm_course_smoke.py</code> 也一并删——它测的就是那个页面，页面没了它只会一直失败。</li>
+      <li><code>training_lab.html</code> 页头原来有一个「十关课程 ↗」的入口指向 <code>labs/llm_course.html</code>，现在把那颗按钮去掉，免得点了是 404。训练页和训练实验页本身保留不动。</li>
+      <li>发布白名单跟着改：<code>deploy/build_cloud.py</code> 不再复制 <code>iverson</code> 与 <code>labs</code>；<code>README.md</code> 里那行公开文件清单也删掉了。</li>
+      <li>发布脚本知道了「删」这件事：源码里没有、公开仓库里还留着的旧页面（目前是 <code>iverson/</code>）会在下次发布时一起 <code>git rm</code>，不会线上留一份打不开的旧页。</li>
+      <li>顺带把 <code>training.html</code> / <code>training_lab.html</code> 划进「不自动推」：它们是你手工发布的老页面，源码版和线上版不是同一份，自动覆盖反而会出事。</li>
+    </ul>
+    <p>记录一下留在别处的东西：<code>content/study/arithmetic/*.md</code>（这几节的 Study 正文）和 <code>docs/bpl_llm_course_plan.md</code>（课程的设计记录）都保留，前者还是站内的学习笔记，后者是历史记录，不影响访问。</p>
+  </section>
   <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.186 · 读态顶栏：把「分享库」换成「分享页」，按钮名缩到两三个字</span></h2>
     <p>读态（手机窄屏 + <code>?share=</code>）顶栏那一行一直很挤：日志、分享库、文档名、版本历史，四个东西抢一条 390px 的宽度。更要紧的是那个「分享库 2」按钮：它打开的是这台手机自己 localStorage 里的分享库，可读态是来看别人分享的，本地大概率是空的，点了等于点进一个空仓库。</p>
