@@ -1881,7 +1881,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.180"></script>
+<script src="kb/step_panel.js?v=0.1.181"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -14161,13 +14161,20 @@ async function boot(){
   syncChromeH();
   addEventListener('resize', syncChromeH);
   let resultLayoutTimer = 0;
+  let lastLayoutW = innerWidth;
   addEventListener('resize', () => {
+    // 手机浏览器一滚动就收放地址栏，只改高度、狂发 resize。
+    // 代码块高度只跟宽度（换行）有关，宽度没变就不该重排——重排会把滚动位置打乱（上滑时"卡一下、弹回上面"就是这个）。
+    if(innerWidth === lastLayoutW) return;
+    lastLayoutW = innerWidth;
     clearTimeout(resultLayoutTimer);
     resultLayoutTimer = setTimeout(() => {
-      refreshAllResultLayouts();
+      const keepY = scrollY;
+      if(!S.readMode) refreshAllResultLayouts();
       document.querySelectorAll('textarea.code').forEach(ta => {
         if(ta.offsetWidth > 0) fitCode(ta);
       });
+      if(Math.abs(scrollY - keepY) > 2) window.scrollTo(0, keepY);
     }, 80);
   });
   const panels = readPanelState();

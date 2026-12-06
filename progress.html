@@ -124,6 +124,25 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.181 · 手机读态：上滑不再“卡一下弹回最上面”</span></h2>
+    <p>现象：手机上滑着看长代码，稍微用点力，页面先顿一下，然后整页跳回最上面，惯性没了。</p>
+    <p>根因：手机浏览器一滚动就收放地址栏，每收放一次就发一个 <code>resize</code>。原来的 resize 处理器（<code>index.html</code> 末尾）是“<b>任何</b> resize 都重排”：80ms 后 <code>refreshAllResultLayouts()</code> + 给每个可见 <code>textarea.code</code> 重新 <code>fitCode()</code>。而 <code>fitCode</code> 会先把高度设成 <code>auto</code> 再按 <code>scrollHeight</code> 设回去——这一瞬间展开的那一格（3000～4000 高）塌掉又长回来，滚动位置就被浏览器重算，于是“顿一下 + 弹回上面”。</p>
+    <p>改法：</p>
+    <ul>
+      <li>只有<b>宽度</b>变了才重排。<code>innerWidth</code> 没变就直接 return——地址栏收放只改高度，跟代码换行无关，本来就不该动。</li>
+      <li>重排前后记住 <code>scrollY</code>，差超过 2px 就还原（横竖屏旋转时手不在屏幕上，还原是安全的）。</li>
+      <li>读态里跳过 <code>refreshAllResultLayouts()</code>：结果卡在读态本来就不显示。</li>
+    </ul>
+    <p>实测（本地 8793，390×844，打开 105 行的第 7 格，滚到 1256，再手动派发一次 <code>resize</code>）：</p>
+    <ul>
+      <li>改之前：全折叠 82 → 82（不动）；开短格 295 → 195；开长格 1256 → 195。</li>
+      <li>改之后：82 → 82、295 → 295、1256 → 1256，三次都原地不动。</li>
+      <li>宽度真变了（390 → 430 → 390）仍然照常重排：代码 3929 高度、整页 4856，滚动位置 1256 一直没丢。</li>
+      <li>读态其它行为回归：折叠 16 格、点开单格、换格、全部收起、桌面零影响，全部照旧。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.180 · 手机读态：只看代码，任何时刻只开一格</span></h2>
     <p>现象：把页面塞进手机（390px），第一格代码落在 y≈2419，差不多要划三屏才见到代码；一格默认全展开能到 762 高，一页 15 屏。手指点进 textarea 会弹键盘、会改字。屏幕上还挂着「边敲边运行」「无键盘」「AOC 解题」「总结/数据/动画/Study 对话/保存 Study」这些按钮——在手机上既占地方又容易误点。</p>
     <p>改法：给 <code>body</code> 加一个 <code>readonly-deck</code> 类，其余全部靠 CSS 收起来，不动任何原有逻辑。</p>
