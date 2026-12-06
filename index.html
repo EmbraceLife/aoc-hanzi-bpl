@@ -6135,6 +6135,8 @@ function shareRememberEntry(docId, data, fileNames, meta){
   const when = docNow();
   const id = String(data.id);
   const provider = String((meta && meta.provider) || 'github');
+  // 记下这份分享来自哪个文件夹：分享库页要按文件夹筛选，事后靠文件名反查经常撞上改名。
+  const folder = String((meta && meta.folder) || (S.folderHandle && S.folderHandle.name) || '');
   const lib = shareLibraryRead();
   let entry = lib.find(x => String(x.id) === id && String(x.provider || 'github') === provider);
   const docTitle = String((meta && meta.title) || '').replace(/\s+/g, ' ').trim();
@@ -6145,6 +6147,7 @@ function shareRememberEntry(docId, data, fileNames, meta){
     if(aocRef) entry.aoc = aocRef;
     entry.updated = when;
     entry.files = Array.isArray(fileNames) ? fileNames.slice() : [];
+    if(folder) entry.folder = folder;
     entry.kind = String((meta && meta.kind) || entry.kind || shareKindFromFiles(entry.files));
     entry.url = sharePageUrl(id, '', provider);
     entry.gistUrl = data.html_url || entry.gistUrl || '';
@@ -6161,6 +6164,7 @@ function shareRememberEntry(docId, data, fileNames, meta){
       created:when,
       updated:when,
       files:Array.isArray(fileNames) ? fileNames.slice() : [],
+      folder,
       kind:String((meta && meta.kind) || shareKindFromFiles(fileNames)),
       url:sharePageUrl(id, '', provider),
       gistUrl:data.html_url || '',

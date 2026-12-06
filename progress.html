@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 71 条">独立站日志 <b>71</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 72 条">独立站日志 <b>72</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -123,6 +123,19 @@
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
+  <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>分享库加「按文件夹筛选」：11 篇实验、9 条分享，终于能按 bpl_experiments 归堆看</span></h2>
+    <p>分享库页一直只有一个组织维度：一篇 AoC 一个 section，Experiment 挂在它下面。可磁盘上是另一套分法——<code>bpl_experiments/</code> 里躺着 11 篇 exp.md，分享出去 9 篇，散落在 Day 1、Day 2 好几个 section 里。想按文件夹检查「这一堆到底分享了哪些」，只能一条条翻。</p>
+    <p>这次在「用哪个站点打开」下面加了一条筛选卡：</p>
+    <ul>
+      <li>胶囊按文件夹列，写着「已分享 / 文件夹总篇数」：<code>bpl_experiments 9/11</code>、<code>aoc_2025_levels 2/4</code>、<code>2026_real_world_aoc 1/2</code>，另有一个「全部」。</li>
+      <li>选中一个文件夹，页面从 AoC 分组切成扁平列表：一条分享一张卡，最新的排最前。关卡卡显示标题和打开链接，实验卡显示「隶属哪篇 AoC」，两种都带时间和 Gist 链接。</li>
+      <li>不选文件夹就还是原来的分组视图，一个字没动；选中状态写进 URL 的 <code>?folder=</code>，刷新、转发都还在，中英文都跟得上。</li>
+      <li>文件夹从哪来：以后分享时直接把浏览器当前绑定的文件夹名记进分享记录（<code>index.html</code> 的 <code>shareRememberEntry</code>）；老记录按「记录自带 → 文件名唯一匹配 → 手工表」的顺序认，手工表是新加的 <code>user_levels/share-library-folders.json</code>。</li>
+    </ul>
+    <p>现状是 12 条分享全部归位，没有一条落到「未归类」。其中 4 条得手工补：两条是分享之后文件改了名（Day 1 的 aoc.md 已变成「秘密入口17-49」），一条分享的是「我的副本」、磁盘上根本没有这份，还有几条实验文件后来也改过名。这也说明「分享时顺手记下文件夹」比事后猜靠谱得多。</p>
+    <p>踩了一个小坑：筛选函数一开始接的是外层包装对象，不是分享记录本身，结果选中文件夹后一张卡都不出；改成把 <code>entry</code> 传进去，9 张卡立刻出来了。</p>
+  </section>
   <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>删掉两个不会再用的页面：Iverson 算术试作与 LLM 十关课程</span></h2>
     <p>整理目录时发现两个页面从上线后就没再动过，也一直没从首页链过去：一个是 <code>iverson/arithmetic_ch1a.html</code>（照着 Iverson《Arithmetic》第一章做的试作），一个是 <code>labs/llm_course.html</code>（十关讲 Transformer 的课程页）。既然不再用，留着只会让「哪些文件要发布」这件事更难判断，索性删掉。</p>

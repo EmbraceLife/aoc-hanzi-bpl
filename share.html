@@ -67,6 +67,33 @@
   .hostPills button.on{background:var(--accent);color:#fff7ed}
   .hostBar .hint{font-size:11.5px;color:var(--muted);margin:0}
   .hostBar .hint b{color:var(--ink);font-weight:600}
+  /* 按文件夹筛选：一条独立的卡，和“用哪个站点打开”并排但不抢戏。 */
+  .folderBar{margin:10px 0 6px;padding:11px 12px 10px;border:1px solid var(--line);border-radius:12px;
+    background:rgba(255,253,248,.78)}
+  .folderBar .label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--muted);margin:0 0 8px}
+  .folderPills{display:flex;flex-wrap:wrap;gap:6px}
+  .fchip{display:inline-flex;align-items:baseline;gap:5px;padding:5px 10px;border:1px solid var(--line);
+    border-radius:999px;background:#fff;color:#5d574d;font:11px/1.4 var(--mono);cursor:pointer}
+  .fchip:hover{border-color:rgba(180,82,42,.45);color:var(--ink)}
+  .fchip.on{background:var(--accent);border-color:var(--accent);color:#fff7ed}
+  .fchip .n{font-size:9.5px;opacity:.72}
+  .fchip.on .n{opacity:.9}
+  .folderBar .hint{font-size:11.5px;line-height:1.7;color:var(--muted);margin:8px 0 0}
+  .folderBar .hint b{color:var(--ink);font-weight:600}
+  /* 选中文件夹后的扁平列表：一条分享一张卡。 */
+  .fcard{background:rgba(255,253,248,.78);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:12px 0}
+  .fcard .fhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 5px}
+  .fcard h3{margin:0;font-size:17px;line-height:1.45;font-weight:600;letter-spacing:.01em}
+  .fcard h3 a{color:var(--ink)}
+  .fcard h3 a:hover{color:var(--accent);text-decoration:none}
+  .fcard .kind{flex:0 0 auto;font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;padding:3px 7px;
+    border-radius:999px;background:#efe7d7;color:#6d6557}
+  .fcard .kind.exp{background:#e6f1ea;color:var(--green)}
+  .fmeta{display:flex;flex-wrap:wrap;column-gap:9px;row-gap:1px;font-family:var(--mono);font-size:10.5px;line-height:1.7;color:#8c8271;margin:0}
+  .fmeta .dot{opacity:.4;padding:0 4px}
+  .fmeta .belong{color:var(--green)}
+  .fmeta a{color:#8c8271;border-bottom:1px dotted rgba(140,130,113,.5)}
+  .fmeta a:hover{color:var(--accent);text-decoration:none}
   .aoc{background:rgba(255,253,248,.78);border:1px solid var(--line);border-radius:14px;padding:18px 20px 8px;margin:18px 0}
   .aocHead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 4px}
   .day{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:#fff7ed;background:var(--green);
@@ -95,6 +122,7 @@
     /* 窄屏上开关会换到第二行，靠右站着，不然会像掉队的一颗按钮 */
     .langToggle{margin-left:auto}
     .aoc{padding:16px 15px 4px}
+    .fcard{padding:13px 15px}
     .aocHead h2{font-size:17px}
     .expMeta{font-size:10px}
     /* 手机上链接就是要手指点，胶囊加高到 34px 左右。 */
@@ -176,7 +204,7 @@
     </div>
   </section>
 
-  <p class="lead" data-zh="下面是这本分享库本身：一篇 Advent of Code 是一个 section；下面挂着我在这篇里做过、并且分享出去的 Experiment 代码块。点 AoC 标题打开这篇关卡，点实验名字只打开那一格代码。" data-en="Below is the library itself: one Advent of Code write-up is a section, and hanging under it are the Experiment blocks I built inside it and shared. Click an AoC title to open that level; click an experiment name to open just that one block.">下面是这本分享库本身：一篇 Advent of Code 是一个 section；下面挂着我在这篇里做过、并且分享出去的 Experiment 代码块。点 AoC 标题打开这篇关卡，点实验名字只打开那一格代码。</p>
+  <p class="lead" data-zh="下面是这本分享库本身：一篇 Advent of Code 是一个 section；下面挂着我在这篇里做过、并且分享出去的 Experiment 代码块。点 AoC 标题打开这篇关卡，点实验名字只打开那一格代码。想按文件夹看，用下面那条筛选。" data-en="Below is the library itself: one Advent of Code write-up is a section, and hanging under it are the Experiment blocks I built inside it and shared. Click an AoC title to open that level; click an experiment name to open just that one block. To browse by folder, use the filter bar below.">下面是这本分享库本身：一篇 Advent of Code 是一个 section；下面挂着我在这篇里做过、并且分享出去的 Experiment 代码块。点 AoC 标题打开这篇关卡，点实验名字只打开那一格代码。想按文件夹看，用下面那条筛选。</p>
   <div class="stats" id="stats"></div>
 
   <div class="hostBar">
@@ -190,6 +218,12 @@
     <p class="hint" id="hostHint">现在：<b id="hostNow">—</b></p>
   </div>
 
+  <div class="folderBar" id="folderBar">
+    <span class="label" data-zh="按文件夹筛选" data-en="FILTER BY FOLDER">按文件夹筛选</span>
+    <div class="folderPills" id="folderPills"></div>
+    <p class="hint" id="folderHint"></p>
+  </div>
+
   <div id="groups"></div>
 
   <div class="rule"></div>
@@ -197,9 +231,9 @@
 </div>
 
 <script>
-const SHARE_DATA = {"schema":"aoc.sharePage.v1","generatedAt":"2026-12-06T11:29:55+08:00","source":"aoc-share-library-20261206-1116.json","latest":"2026-12-06T03:16:23.817Z","groups":[{"aoc":{"id":"aoc-2025-01-study","title":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼","short":"AoC 2025 Day 1 · 秘密入口","slug":"AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼","no":"01"},"level":{"id":"a05f3aab05be0a4fdfcbb6925b76a9a8","docId":"aoc-2025-01-study","title":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼","name":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼 · 12-05 21:00","nameEdited":false,"created":"2026-12-05T13:00:43.365Z","updated":"2026-12-05T13:00:43.365Z","files":["01-AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼.aoc.md","01-AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼.summary.md","01-AoC-2025-Day-1-秘密入口--anim-day1-dial.aoc-anim.html"],"kind":"level","url":"http://localhost:8792/?share=a05f3aab05be0a4fdfcbb6925b76a9a8","gistUrl":"https://gist.github.com/EmbraceLife/a05f3aab05be0a4fdfcbb6925b76a9a8","provider":"github"},"experiments":[{"id":"088db610a008e5fa570333970de3ed6d","docId":"exp:exp-104de197","title":"上·下·吃透","name":"上·下·吃透 · 12-06 08:27","nameEdited":false,"created":"2026-12-06T00:27:32.489Z","updated":"2026-12-06T03:16:23.817Z","files":["上-下-吃透.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=088db610a008e5fa570333970de3ed6d","gistUrl":"https://gist.github.com/EmbraceLife/088db610a008e5fa570333970de3ed6d","provider":"github","aoc":{"id":"aoc-2025-01-study","title":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼","slug":"AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼","no":"01"}}]},{"aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进","short":"AoC 2025 Day 2 · 礼品商店","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"},"level":{"id":"62a5d0b259741488c93e8ce14e5a6b8a","docId":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","name":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本） · 12-03 06:03","nameEdited":false,"created":"2026-12-02T22:03:57.054Z","updated":"2026-12-05T12:35:11.884Z","files":["01-AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本.aoc.md","01-AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本.summary.md"],"kind":"level","url":"http://localhost:8792/?share=62a5d0b259741488c93e8ce14e5a6b8a","gistUrl":"https://gist.github.com/EmbraceLife/62a5d0b259741488c93e8ce14e5a6b8a","provider":"github"},"experiments":[{"id":"0d2680d735691893e035837986b351cd","docId":"exp-share:0d2680d735691893e035837986b351cd","title":"prefs·精确值","name":"prefs·精确值 · 12-04 19:57","nameEdited":false,"created":"2026-12-04T11:57:06.533Z","updated":"2026-12-04T11:57:22.199Z","files":["prefs-精确值.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=0d2680d735691893e035837986b351cd","gistUrl":"https://gist.github.com/EmbraceLife/0d2680d735691893e035837986b351cd","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"}},{"id":"bc767c6ee44116038417bb212e680bbc","docId":"exp:exp-5e381d4d","title":"遍·复·吃透","name":"遍·复·吃透 · 12-03 18:27","nameEdited":false,"created":"2026-12-03T10:27:00.541Z","updated":"2026-12-03T10:27:00.541Z","files":["遍-复-吃透.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=bc767c6ee44116038417bb212e680bbc","gistUrl":"https://gist.github.com/EmbraceLife/bc767c6ee44116038417bb212e680bbc","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"}},{"id":"0cbf969f684fc03838a4b560a4f04380","docId":"exp:exp-ba0870bf","title":"包·讲透","name":"包·讲透 · 12-03 08:16","nameEdited":false,"created":"2026-12-03T00:16:51.969Z","updated":"2026-12-03T03:40:12.790Z","files":["包-讲透.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=0cbf969f684fc03838a4b560a4f04380","gistUrl":"https://gist.github.com/EmbraceLife/0cbf969f684fc03838a4b560a4f04380","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"}},{"id":"a0fc4c36a61ab8cc90794eca6cc6e914","docId":"exp-share:a0fc4c36a61ab8cc90794eca6cc6e914","title":"包·单双目·与选的搭配","name":"包·单双目·与选的搭配 · 12-03 07:05","nameEdited":false,"created":"2026-12-02T23:05:08.009Z","updated":"2026-12-02T23:23:16.134Z","files":["包-单双目-与选的搭配.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=a0fc4c36a61ab8cc90794eca6cc6e914","gistUrl":"https://gist.github.com/EmbraceLife/a0fc4c36a61ab8cc90794eca6cc6e914","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"}},{"id":"0f7dda5cdbc7a634405885918deae262","docId":"exp-share:0f7dda5cdbc7a634405885918deae262","title":"单·组·数","name":"单·组·数 · 12-02 15:06","nameEdited":false,"created":"2026-12-02T07:06:19.036Z","updated":"2026-12-02T22:43:06.055Z","files":["单-组-数.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=0f7dda5cdbc7a634405885918deae262","gistUrl":"https://gist.github.com/EmbraceLife/0f7dda5cdbc7a634405885918deae262","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进","short":"AoC 2025 Day 2 · 礼品商店","slug":"01-AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进","no":"01"}},{"id":"03febe2a1af007a3c7c4afd731e0c8ab","docId":"exp-share:03febe2a1af007a3c7c4afd731e0c8ab","title":"单·组·数·加总","name":"单·组·数 · 12-02 15:15","nameEdited":false,"created":"2026-12-02T07:15:57.017Z","updated":"2026-12-02T10:42:52.920Z","files":["单-组-数-加总.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=03febe2a1af007a3c7c4afd731e0c8ab","gistUrl":"https://gist.github.com/EmbraceLife/03febe2a1af007a3c7c4afd731e0c8ab","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进","short":"AoC 2025 Day 2 · 礼品商店","slug":"01-AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进","no":"01"}}]},{"aoc":{"id":"doc-mxa0mlkw-qur2w","title":"Carlo Transformer","short":"Carlo Transformer","slug":"","no":""},"level":{"id":"5808de360f9b1918964b6281fce2dd72","docId":"doc-mxa0mlkw-qur2w","title":"Carlo Transformer","name":"Carlo Transformer · 12-06 08:11","nameEdited":false,"created":"2026-12-06T00:11:58.427Z","updated":"2026-12-06T00:11:58.427Z","files":["02-Carlo-Transformer.aoc.md","02-Carlo-Transformer.summary.md"],"kind":"level","url":"http://localhost:8792/?share=5808de360f9b1918964b6281fce2dd72","gistUrl":"https://gist.github.com/EmbraceLife/5808de360f9b1918964b6281fce2dd72","provider":"github"},"experiments":[]}],"orphans":[{"id":"fc89adb2a7934ee991f7051a950cff0c","docId":"exp:exp-01129931","title":"标·加总·单组·价","name":"标·加总·单组·价 · 12-02 21:02","nameEdited":false,"created":"2026-12-02T13:02:09.328Z","updated":"2026-12-02T22:01:16.791Z","files":["标-加总-单组-价.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=fc89adb2a7934ee991f7051a950cff0c","gistUrl":"https://gist.github.com/EmbraceLife/fc89adb2a7934ee991f7051a950cff0c","provider":"github"}]};
-const SOURCE_FILE = "aoc-share-library-20261206-1116.json";
-const GENERATED_AT = "2026-12-06 11:29";
+const SHARE_DATA = {"schema":"aoc.sharePage.v1","generatedAt":"2026-12-06T19:04:34+08:00","source":"aoc-share-library-20261206-1647.json","latest":"2026-12-06T08:47:35.624Z","groups":[{"aoc":{"id":"aoc-2025-01-study","title":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼","short":"AoC 2025 Day 1 · 秘密入口","slug":"AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼","no":"01"},"level":{"id":"a05f3aab05be0a4fdfcbb6925b76a9a8","docId":"aoc-2025-01-study","title":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼","name":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼 · 12-05 21:00","nameEdited":false,"created":"2026-12-05T13:00:43.365Z","updated":"2026-12-05T13:00:43.365Z","files":["01-AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼.aoc.md","01-AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼.summary.md","01-AoC-2025-Day-1-秘密入口--anim-day1-dial.aoc-anim.html"],"kind":"level","url":"http://localhost:8792/?share=a05f3aab05be0a4fdfcbb6925b76a9a8","gistUrl":"https://gist.github.com/EmbraceLife/a05f3aab05be0a4fdfcbb6925b76a9a8","provider":"github","folder":"aoc_2025_levels"},"experiments":[{"id":"900c412dd5defddb3388dbf3b6fdf383","docId":"exp:exp-49b4cb28","title":"大·小·加减乘·活用","name":"大·小·加减乘·活用 · 12-06 16:47","nameEdited":false,"created":"2026-12-06T08:47:35.624Z","updated":"2026-12-06T08:47:35.624Z","files":["大-小-加减乘-活用.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=900c412dd5defddb3388dbf3b6fdf383","gistUrl":"https://gist.github.com/EmbraceLife/900c412dd5defddb3388dbf3b6fdf383","provider":"github","aoc":{"id":"aoc-2025-01-study","title":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼","slug":"AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼","no":"01"},"folder":"bpl_experiments"},{"id":"088db610a008e5fa570333970de3ed6d","docId":"exp:exp-104de197","title":"上·下·吃透","name":"上·下·吃透 · 12-06 08:27","nameEdited":false,"created":"2026-12-06T00:27:32.489Z","updated":"2026-12-06T03:16:23.817Z","files":["上-下-吃透.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=088db610a008e5fa570333970de3ed6d","gistUrl":"https://gist.github.com/EmbraceLife/088db610a008e5fa570333970de3ed6d","provider":"github","aoc":{"id":"aoc-2025-01-study","title":"AoC 2025 Day 1 · 秘密入口 · 从 Carlo 实验提炼","slug":"AoC-2025-Day-1-秘密入口-从-Carlo-实验提炼","no":"01"},"folder":"bpl_experiments"}]},{"aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进","short":"AoC 2025 Day 2 · 礼品商店","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"},"level":{"id":"62a5d0b259741488c93e8ce14e5a6b8a","docId":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","name":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本） · 12-03 06:03","nameEdited":false,"created":"2026-12-02T22:03:57.054Z","updated":"2026-12-05T12:35:11.884Z","files":["01-AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本.aoc.md","01-AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本.summary.md"],"kind":"level","url":"http://localhost:8792/?share=62a5d0b259741488c93e8ce14e5a6b8a","gistUrl":"https://gist.github.com/EmbraceLife/62a5d0b259741488c93e8ce14e5a6b8a","provider":"github","folder":"aoc_2025_levels"},"experiments":[{"id":"0d2680d735691893e035837986b351cd","docId":"exp-share:0d2680d735691893e035837986b351cd","title":"prefs·精确值","name":"prefs·精确值 · 12-04 19:57","nameEdited":false,"created":"2026-12-04T11:57:06.533Z","updated":"2026-12-04T11:57:22.199Z","files":["prefs-精确值.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=0d2680d735691893e035837986b351cd","gistUrl":"https://gist.github.com/EmbraceLife/0d2680d735691893e035837986b351cd","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"},"folder":"bpl_experiments"},{"id":"bc767c6ee44116038417bb212e680bbc","docId":"exp:exp-5e381d4d","title":"遍·复·吃透","name":"遍·复·吃透 · 12-03 18:27","nameEdited":false,"created":"2026-12-03T10:27:00.541Z","updated":"2026-12-03T10:27:00.541Z","files":["遍-复-吃透.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=bc767c6ee44116038417bb212e680bbc","gistUrl":"https://gist.github.com/EmbraceLife/bc767c6ee44116038417bb212e680bbc","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"},"folder":"bpl_experiments"},{"id":"0cbf969f684fc03838a4b560a4f04380","docId":"exp:exp-ba0870bf","title":"包·讲透","name":"包·讲透 · 12-03 08:16","nameEdited":false,"created":"2026-12-03T00:16:51.969Z","updated":"2026-12-03T03:40:12.790Z","files":["包-讲透.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=0cbf969f684fc03838a4b560a4f04380","gistUrl":"https://gist.github.com/EmbraceLife/0cbf969f684fc03838a4b560a4f04380","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"},"folder":"bpl_experiments"},{"id":"a0fc4c36a61ab8cc90794eca6cc6e914","docId":"exp-share:a0fc4c36a61ab8cc90794eca6cc6e914","title":"包·单双目·与选的搭配","name":"包·单双目·与选的搭配 · 12-03 07:05","nameEdited":false,"created":"2026-12-02T23:05:08.009Z","updated":"2026-12-02T23:23:16.134Z","files":["包-单双目-与选的搭配.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=a0fc4c36a61ab8cc90794eca6cc6e914","gistUrl":"https://gist.github.com/EmbraceLife/a0fc4c36a61ab8cc90794eca6cc6e914","provider":"github","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进（我的副本）","slug":"AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进-我的副本","no":"01"},"folder":"bpl_experiments"},{"id":"0f7dda5cdbc7a634405885918deae262","docId":"exp-share:0f7dda5cdbc7a634405885918deae262","title":"单·组·数","name":"单·组·数 · 12-02 15:06","nameEdited":false,"created":"2026-12-02T07:06:19.036Z","updated":"2026-12-02T22:43:06.055Z","files":["单-组-数.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=0f7dda5cdbc7a634405885918deae262","gistUrl":"https://gist.github.com/EmbraceLife/0f7dda5cdbc7a634405885918deae262","provider":"github","folder":"bpl_experiments","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进","short":"AoC 2025 Day 2 · 礼品商店","slug":"01-AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进","no":"01"}},{"id":"03febe2a1af007a3c7c4afd731e0c8ab","docId":"exp-share:03febe2a1af007a3c7c4afd731e0c8ab","title":"单·组·数·加总","name":"单·组·数 · 12-02 15:15","nameEdited":false,"created":"2026-12-02T07:15:57.017Z","updated":"2026-12-02T10:42:52.920Z","files":["单-组-数-加总.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=03febe2a1af007a3c7c4afd731e0c8ab","gistUrl":"https://gist.github.com/EmbraceLife/03febe2a1af007a3c7c4afd731e0c8ab","provider":"github","folder":"bpl_experiments","aoc":{"id":"doc-mx37eq52-mjrwh","title":"AoC 2025 Day 2 · 礼品商店 · 从 Carlo 广播筛选法改进","short":"AoC 2025 Day 2 · 礼品商店","slug":"01-AoC-2025-Day-2-礼品商店-从-Carlo-广播筛选法改进","no":"01"}}]},{"aoc":{"id":"doc-mxa0mlkw-qur2w","title":"Carlo Transformer","short":"Carlo Transformer","slug":"","no":""},"level":{"id":"5808de360f9b1918964b6281fce2dd72","docId":"doc-mxa0mlkw-qur2w","title":"Carlo Transformer","name":"Carlo Transformer · 12-06 08:11","nameEdited":false,"created":"2026-12-06T00:11:58.427Z","updated":"2026-12-06T00:11:58.427Z","files":["02-Carlo-Transformer.aoc.md","02-Carlo-Transformer.summary.md"],"kind":"level","url":"http://localhost:8792/?share=5808de360f9b1918964b6281fce2dd72","gistUrl":"https://gist.github.com/EmbraceLife/5808de360f9b1918964b6281fce2dd72","provider":"github","folder":"2026_real_world_aoc"},"experiments":[]}],"orphans":[{"id":"fc89adb2a7934ee991f7051a950cff0c","docId":"exp:exp-01129931","title":"标·加总·单组·价","name":"标·加总·单组·价 · 12-02 21:02","nameEdited":false,"created":"2026-12-02T13:02:09.328Z","updated":"2026-12-02T22:01:16.791Z","files":["标-加总-单组-价.exp.md"],"kind":"experiment","url":"http://localhost:8792/?share=fc89adb2a7934ee991f7051a950cff0c","gistUrl":"https://gist.github.com/EmbraceLife/fc89adb2a7934ee991f7051a950cff0c","provider":"github","folder":"bpl_experiments"}],"folders":[{"name":"bpl_experiments","shared":9,"total":11},{"name":"aoc_2025_levels","shared":2,"total":4},{"name":"2026_real_world_aoc","shared":1,"total":2}]};
+const SOURCE_FILE = "aoc-share-library-20261206-1647.json";
+const GENERATED_AT = "2026-12-06 19:04";
 
 /* ── 界面语言 ────────────────────────────────────────────────
    整页只有中英两种，不需要翻译框架：静态文字写在 data-zh / data-en 上，
@@ -220,13 +254,20 @@ const T = {
     orphanMeta:'这些分享记录里没有 aoc 字段，也没在关卡文件里找到 expUid；补上归属后会移到对应 AoC 下面。',
     emptyAll:'分享库还是空的：在解题页里分享一篇关卡或一个 Experiment，重新生成这一页即可。',
     belong:title => `<span class="belong">隶属 ${title}</span><span class="dot">·</span>`,
+    allFolders:'全部',
+    unsorted:'未归类',
+    folderHint:'选一个文件夹，只看从这里分享出去的条目，最新的排最前。',
+    folderHintOne:(name, shared, total) => `<b>${name}</b>：文件夹里共 ${total} 篇，已分享 ${shared} 篇。`,
+    folderHintNone:n => `有 ${n} 条分享还没认出文件夹；在 <code>user_levels/share-library-folders.json</code> 里补一行就能归位。`,
+    emptyFolder:'这个文件夹还没有分享出去的条目。',
+    kindLevel:'关卡',
     blockLabel:name => `代码块「${name}」`,
     untitledExp:'未命名实验',
     untitled:'未命名',
     hint:(host, base) => `现在：<b id="hostNow">${host}（${base}）</b>；所有链接都指向这个站点的同一个 <code>?share=</code>，内容不会复制成三份。`,
     foot:`生成自 <code>${SOURCE_FILE}</code> · ${GENERATED_AT}<br>`
       + `分享库更新后，在源码目录里用 <code>python3 deploy/build_share_page.py --write-back</code> 重跑一次即可刷新这一页；`
-      + `归属靠 Experiment 的 <code>aoc</code> 字段，缺了会拿 <code>expUid</code> 去关卡文件里找。`,
+      + `归属靠 Experiment 的 <code>aoc</code> 字段，缺了会拿 <code>expUid</code> 去关卡文件里找。文件夹优先用分享时记下的 <code>folder</code>，老记录靠文件名或 <code>user_levels/share-library-folders.json</code> 兜底。`,
   },
   en:{
     localHost:'local localhost',
@@ -243,13 +284,20 @@ const T = {
     orphanMeta:'These entries carry no aoc field, and their expUid matched no level file; once attached they move under that AoC.',
     emptyAll:'The library is still empty: share a level or an Experiment from the solver, then rebuild this page.',
     belong:title => `<span class="belong">under ${title}</span><span class="dot">·</span>`,
+    allFolders:'All',
+    unsorted:'Unsorted',
+    folderHint:'Pick a folder to see every share that started there, newest first.',
+    folderHintOne:(name, shared, total) => `<b>${name}</b>: ${shared} of ${total} documents shared.`,
+    folderHintNone:n => `${n} shares could not be traced to a folder yet; add a line to <code>user_levels/share-library-folders.json</code> to place them.`,
+    emptyFolder:'Nothing shared from this folder yet.',
+    kindLevel:'LEVEL',
     blockLabel:name => `block “${name}”`,
     untitledExp:'Untitled experiment',
     untitled:'untitled',
     hint:(host, base) => `Now: <b id="hostNow">${host} (${base})</b>; every link points at the same <code>?share=</code> on this host, nothing is copied three times.`,
     foot:`Generated from <code>${SOURCE_FILE}</code> · ${GENERATED_AT}<br>`
       + `After the library changes, rerun <code>python3 deploy/build_share_page.py --write-back</code> in the source folder to refresh this page. `
-      + `Ownership comes from the Experiment's <code>aoc</code> field; when it is missing, <code>expUid</code> is matched against the level files.`,
+      + `Ownership comes from the Experiment's <code>aoc</code> field; when it is missing, <code>expUid</code> is matched against the level files. Folders come from the <code>folder</code> recorded at share time; older entries fall back to file names or <code>user_levels/share-library-folders.json</code>.`,
   },
 };
 function readLang(){
@@ -291,6 +339,43 @@ const HOSTS = {
 };
 let hostMode = 'auto';
 
+/* ── 文件夹筛选 ─────────────────────────────────────────────
+   '' = 全部；FOLDER_NONE = 没认出文件夹的；其它就是 user_levels 下的第一层文件夹名。
+   默认保持按 AoC 分组，选中文件夹后切成扁平列表：一条分享一张卡，最新的排最前。 */
+const FOLDER_NONE = '__none__';
+let folderFilter = readFolderFilter();
+function readFolderFilter(){
+  const q = new URLSearchParams(location.search).get('folder');
+  if(q != null) return q;
+  try{
+    const v = localStorage.getItem('aoc:share:folder');
+    if(v != null) return v;
+  }catch(e){}
+  return '';
+}
+function folderOf(x){ return String((x && x.folder) || ''); }
+function folderMatches(x){
+  const f = folderOf(x);
+  return folderFilter === FOLDER_NONE ? !f : f === folderFilter;
+}
+function allShareEntries(){
+  const out = [];
+  for(const g of (SHARE_DATA.groups || [])){
+    if(g.level) out.push({kind:'level', entry:g.level, aoc:g.aoc});
+    for(const x of (g.experiments || [])) out.push({kind:'experiment', entry:x, aoc:g.aoc});
+  }
+  for(const x of (SHARE_DATA.orphans || [])) out.push({kind:'experiment', entry:x, aoc:null});
+  return out;
+}
+function folderCounts(){
+  const m = new Map();
+  for(const it of allShareEntries()){
+    const f = folderOf(it.entry);
+    m.set(f, (m.get(f) || 0) + 1);
+  }
+  return m;
+}
+
 function autoBase(){
   const u = new URL(location.href);
   u.search = '';
@@ -330,6 +415,59 @@ function dayBadge(aoc){
   return aoc.no ? 'NO.' + aoc.no : 'AOC';
 }
 
+function renderFolderBar(){
+  const t = L();
+  const counts = folderCounts();
+  const total = allShareEntries().length;
+  const chips = [
+    `<button type="button" class="fchip${folderFilter === '' ? ' on' : ''}" data-folder="">${esc(t.allFolders)}<span class="n">${total}</span></button>`,
+  ];
+  for(const f of (SHARE_DATA.folders || [])){
+    const n = counts.get(f.name) || 0;
+    if(!n) continue;
+    chips.push(`<button type="button" class="fchip${folderFilter === f.name ? ' on' : ''}" data-folder="${esc(f.name)}">`
+      + `${esc(f.name)}<span class="n">${n}/${f.total || n}</span></button>`);
+  }
+  const left = counts.get('') || 0;
+  if(left){
+    chips.push(`<button type="button" class="fchip${folderFilter === FOLDER_NONE ? ' on' : ''}" data-folder="${FOLDER_NONE}">`
+      + `${esc(t.unsorted)}<span class="n">${left}</span></button>`);
+  }
+  document.getElementById('folderPills').innerHTML = chips.join('');
+
+  const hint = document.getElementById('folderHint');
+  if(folderFilter === ''){
+    hint.innerHTML = t.folderHint;
+  }else if(folderFilter === FOLDER_NONE){
+    hint.innerHTML = t.folderHintNone(left);
+  }else{
+    const f = (SHARE_DATA.folders || []).find(x => x.name === folderFilter) || { name: folderFilter, total: 0 };
+    const n = counts.get(folderFilter) || 0;
+    hint.innerHTML = t.folderHintOne(esc(f.name), n, f.total || n);
+  }
+}
+
+function folderCard(item){
+  const t = L();
+  const e = item.entry;
+  const provider = e.provider || 'github';
+  const when = fmtTime(e.updated || e.created);
+  const gist = provider === 'gitee' ? ('Gitee ' + String(e.id || '')) : ('Gist ' + String(e.id || '').slice(0, 8));
+  const isLevel = item.kind === 'level';
+  const title = e.title || (isLevel ? t.untitled : t.untitledExp);
+  const head = e.id ? `<a href="${esc(shareLink(e.id, provider))}">${esc(title)}</a>` : esc(title);
+  const meta = [
+    `<span>${esc(isLevel ? t.kindLevel : 'Experiment')}</span>`,
+    item.aoc ? `<span class="belong">${LANG === 'en' ? 'under' : '隶属'} ${esc(item.aoc.short || item.aoc.title)}</span>` : '',
+    when ? `<span>${esc(when)}</span>` : '',
+    `<a href="${esc(e.gistUrl || '#')}" target="_blank" rel="noopener noreferrer">${esc(gist)}</a>`,
+  ].filter(Boolean).join('');
+  return `<article class="fcard">`
+    + `<div class="fhead"><span class="kind${isLevel ? '' : ' exp'}">${isLevel ? 'AOC' : 'EXP'}</span><h3>${head}</h3></div>`
+    + `<p class="fmeta">${meta}</p>`
+    + `</article>`;
+}
+
 function renderStats(){
   const t = L();
   const g = SHARE_DATA.groups || [];
@@ -365,6 +503,18 @@ function expItem(entry, aocTitle){
 function renderGroups(){
   const t = L();
   const box = document.getElementById('groups');
+  if(folderFilter !== ''){
+    const items = allShareEntries().filter(it => folderMatches(it.entry)).sort((a, b) => {
+      const ka = String(a.entry.updated || a.entry.created || '');
+      const kb = String(b.entry.updated || b.entry.created || '');
+      return kb.localeCompare(ka);
+    });
+    box.innerHTML = items.length
+      ? items.map(folderCard).join('')
+      : `<p class="empty">${esc(t.emptyFolder)}</p>`;
+    document.getElementById('hostHint').innerHTML = t.hint(esc(hostLabel()), esc(baseUrl()));
+    return;
+  }
   const parts = [];
   for(const group of (SHARE_DATA.groups || [])){
     const aoc = group.aoc || {};
@@ -415,6 +565,9 @@ function paintLang(){
   applyStaticLang();
   paintHostPills();
   renderStats();
+  const known = new Set(allShareEntries().map(x => folderOf(x.entry)));
+  if(folderFilter !== '' && folderFilter !== FOLDER_NONE && !known.has(folderFilter)) folderFilter = '';
+  renderFolderBar();
   renderGroups();
   renderFoot();
 }
@@ -434,6 +587,20 @@ document.getElementById('hostPills').addEventListener('click', ev => {
   if(!btn) return;
   hostMode = btn.dataset.host;
   paintHostPills();
+  renderGroups();
+});
+
+document.getElementById('folderPills').addEventListener('click', ev => {
+  const btn = ev.target.closest('button[data-folder]');
+  if(!btn) return;
+  const next = btn.getAttribute('data-folder') || '';
+  if(next === folderFilter) return;
+  folderFilter = next;
+  try{ localStorage.setItem('aoc:share:folder', next); }catch(e){}
+  const u = new URL(location.href);
+  if(next) u.searchParams.set('folder', next); else u.searchParams.delete('folder');
+  try{ history.replaceState(null, '', u); }catch(e){}
+  renderFolderBar();
   renderGroups();
 });
 
