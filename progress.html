@@ -124,6 +124,30 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.182 · 手机读态：一个能打字的地方都不留</span></h2>
+    <p>现象：点折叠横条，手会落进代码块标题里——标题变成一条输入框、光标闪闪、文字被挤成「sub_ru」。读态本来是只看不改，这是最不该出现的一个口子。</p>
+    <p>根因：标题 <code>.stepTag</code> 一直带着 <code>contenteditable="true"</code>（桌面靠它改名），我只加了 <code>pointer-events:none</code>。<code>pointer-events:none</code> 挡得住点击，挡不住 <code>contenteditable</code> 自己抢焦点——iOS 尤其如此，编辑模式走的是另一条命中路径。</p>
+    <p>改法（只在读态里做，桌面一个字不动）：</p>
+    <ul>
+      <li>把标题的 <code>contenteditable</code> 属性直接摘掉，加 <code>tabindex="-1"</code>，并清掉「点一下就能改名字」那条 title。</li>
+      <li>代码 textarea 除了 <code>pointer-events:none</code>，再设 <code>readOnly</code> + <code>tabindex="-1"</code>：点不进、弹不出键盘、光标也不会落进去。</li>
+      <li>其它 <code>[contenteditable="true"]</code>（题面、注释框）一并摘掉——读态里它们本来都藏着。</li>
+      <li><code>focusin</code> 兜底：万一还有东西抢到焦点，立刻 <code>blur()</code>。</li>
+      <li><code>MutationObserver</code> 盯着：新行、切中英文重建 DOM 之后，重新上锁（用 rAF 合流，不会每帧跑）。</li>
+      <li>顺手把以前存下的「边敲边运行」在读态里全部熄火——读态不该跑任何东西（原来会自己跑完 3/4 格还弹一条提示）。</li>
+      <li>空标题原来靠 <code>:empty:before</code> 显示「给这一格起个名字」，摘掉 contenteditable 后这条规则失效、只剩一个空胶囊；改成读态显示「未命名」（英文 Untitled）。</li>
+    </ul>
+    <p>实测（本地 8793，390×844）：</p>
+    <ul>
+      <li>进页面：<code>[contenteditable="true"]</code> 数量 0，16 个 textarea 全部 readOnly，<code>activeElement</code> 是 BODY。</li>
+      <li>点标题：那一格正常展开，<code>activeElement</code> 还是 BODY，标题文字原样，没有输入框、没有光标。</li>
+      <li>点横条空白、点代码正文：同样 BODY，不弹键盘，改不了字。</li>
+      <li>切 EN：按钮变 Collapse all，空标题变 Untitled，仍然 0 个可编辑元素。</li>
+      <li>桌面 1440：16 个标题照旧 <code>contenteditable="true"</code>、textarea 不 readOnly，改名功能没动。</li>
+    </ul>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.181 · 手机读态：上滑不再“卡一下弹回最上面”</span></h2>
     <p>现象：手机上滑着看长代码，稍微用点力，页面先顿一下，然后整页跳回最上面，惯性没了。</p>
     <p>根因：手机浏览器一滚动就收放地址栏，每收放一次就发一个 <code>resize</code>。原来的 resize 处理器（<code>index.html</code> 末尾）是“<b>任何</b> resize 都重排”：80ms 后 <code>refreshAllResultLayouts()</code> + 给每个可见 <code>textarea.code</code> 重新 <code>fitCode()</code>。而 <code>fitCode</code> 会先把高度设成 <code>auto</code> 再按 <code>scrollHeight</code> 设回去——这一瞬间展开的那一格（3000～4000 高）塌掉又长回来，滚动位置就被浏览器重算，于是“顿一下 + 弹回上面”。</p>

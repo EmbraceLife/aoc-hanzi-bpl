@@ -1298,6 +1298,8 @@
   .readonly-deck .stepTag{border-style:solid!important;pointer-events:none;min-width:0;
     overflow:hidden;text-overflow:ellipsis;max-width:42vw}
   .readonly-deck .stepTag[contenteditable="true"]::after{content:""!important}
+  .readonly-deck .stepTag{cursor:default;-webkit-user-select:none;user-select:none}
+  .readonly-deck .stepTag[data-empty-label]:empty::before{content:attr(data-empty-label);color:#8d8170}
   .readonly-deck .paneHead,
   .readonly-deck .commentAdd,
   .readonly-deck .commentFold,
@@ -1881,7 +1883,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.181"></script>
+<script src="kb/step_panel.js?v=0.1.182"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2233,9 +2235,64 @@ const READ_MODE = (() => {
   }catch(e){ return false; }
 })();
 S.readMode = READ_MODE;
+/* 读态就该点不动任何能打字的地方。iOS 上 contenteditable 即使 pointer-events:none
+   也还能被点进去（DIV 的编辑模式走另一条命中路径），所以这里直接把属性摘掉。 */
+function hardenReadMode(){
+  if(!S.readMode) return;
+  document.querySelectorAll('.stepTag[contenteditable]').forEach(el => {
+    el.removeAttribute('contenteditable');
+    el.setAttribute('tabindex', '-1');
+    el.setAttribute('spellcheck', 'false');
+    const t = el.getAttribute('title') || '';
+    if(t) el.setAttribute('title', '');
+  });
+  document.querySelectorAll('.stepTag').forEach(el => {
+    const empty = !el.textContent.trim();
+    if(empty){
+      const en = (typeof I18N_LOCALE !== 'undefined' && I18N_LOCALE === 'en');
+      el.setAttribute('data-empty-label', en ? 'Untitled' : '未命名');
+    } else if(el.hasAttribute('data-empty-label')){
+      el.removeAttribute('data-empty-label');
+    }
+  });
+  // 读态不跑任何东西：以前存下的「边敲边运行」一律熄火，省电也省心跳。
+  if(Array.isArray(S.rows)){
+    let touched = false;
+    S.rows.forEach(rec => {
+      if(rec && rec.autoRun){ rec.autoRun = false; clearTimeout(rec.autoTimer); rec.autoTimer = null; rec.autoPending = false; touched = true; }
+    });
+    if(touched && typeof syncAutoAll === 'function') syncAutoAll();
+  }
+  // 读态里任何 contenteditable 都没有存在的理由（题面、注释框也都藏起来了），一并不给编辑。
+  document.querySelectorAll('[contenteditable="true"]').forEach(el => {
+    el.removeAttribute('contenteditable');
+    el.setAttribute('tabindex', '-1');
+  });
+  document.querySelectorAll('textarea.code').forEach(ta => {
+    if(!ta.readOnly) ta.readOnly = true;
+    if(ta.tabIndex !== -1) ta.tabIndex = -1;
+  });
+}
 if(READ_MODE){
   document.body.classList.add('readonly-deck');
   document.documentElement.setAttribute('data-read-mode', '1');
+  // 新行、切语言都会重建 DOM，所以盯着点，一出现可编辑的东西就摘掉。
+  let hardenQueued = false;
+  const queueHarden = () => {
+    if(hardenQueued) return;
+    hardenQueued = true;
+    requestAnimationFrame(() => { hardenQueued = false; hardenReadMode(); });
+  };
+  try{
+    new MutationObserver(queueHarden).observe(document.documentElement, { childList:true, subtree:true });
+  }catch(e){}
+  // 兜底：万一还有东西抢到焦点，立刻放开。
+  document.addEventListener('focusin', e => {
+    const t = e.target;
+    if(!t || !t.matches) return;
+    if(t.matches('textarea, input, [contenteditable="true"]')) { try{ t.blur(); }catch(_){} }
+  }, true);
+  hardenReadMode();
 }
 
 /* ── BPL 符号颜色：六种高亮色，选一次全站记住 ─────────────────
@@ -12078,6 +12135,7 @@ function paintReadModeChrome(){
   if(label) label.textContent = en ? 'Collapse all' : '全部收起';
   btn.title = en ? 'Collapse every code block back to a bar' : '把所有代码块收回去，只留横条';
   btn.setAttribute('aria-pressed', 'false');
+  if(typeof hardenReadMode === 'function') hardenReadMode();   // 切语言会重建标题，重新上锁
 }
 function toggleDisplayOnly(){
   if(S.readMode){
