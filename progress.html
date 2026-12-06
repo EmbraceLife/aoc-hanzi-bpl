@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 69 条">独立站日志 <b>69</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 70 条">独立站日志 <b>70</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -123,6 +123,19 @@
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
+  <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.186 · 读态顶栏：把「分享库」换成「分享页」，按钮名缩到两三个字</span></h2>
+    <p>读态（手机窄屏 + <code>?share=</code>）顶栏那一行一直很挤：日志、分享库、文档名、版本历史，四个东西抢一条 390px 的宽度。更要紧的是那个「分享库 2」按钮：它打开的是这台手机自己 localStorage 里的分享库，可读态是来看别人分享的，本地大概率是空的，点了等于点进一个空仓库。</p>
+    <p>改法：</p>
+    <ul>
+      <li>读态去掉「分享库」按钮，换成「分享页」，点了跳 <code>share.html</code>——就是那个网页版清单，所有 AoC 和 Experiment 都列在里面，还能切中英。</li>
+      <li>三个名字各缩一刀：进展日志 → <b>日志</b>、版本历史 / 切换 → <b>版本历史</b>、分享库页 → <b>分享页</b>。英文分别是 Log / Versions / Share page。</li>
+      <li>做法是同一按钮里放两套字：长的 <code>.lblFull</code>、短的 <code>.lblShort</code>，CSS 按读态显隐，不靠 JS 改字宽；切语言时由 <code>paintReadModeChrome()</code> 统一刷新短名和悬停提示，这几处都标了 <code>data-i18n-ignore</code>，免得被翻译流程覆盖。</li>
+      <li>窄到 320px 时，文档名标签让出空间、自己省略，按钮不再被挤到换行；实测中英在 390 / 320 下都不溢出不重叠。</li>
+      <li>桌面一个字没动：还是「进展日志」「分享库」「版本历史 / 切换」，读态的隐藏规则只对 <code>readonly-deck</code> 生效。</li>
+    </ul>
+    <p>顺带记一个坑：<code>share.html</code> 是 <code>deploy/build_share_page.py</code> 生成的，每跑一次连 <code>generatedAt</code> 都会变，提交前要还原，否则 diff 里永远多一行时间戳。</p>
+  </section>
   <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>分享库页 · 右上角加中英文切换</span></h2>
     <p>分享库这一页从头到尾只有中文，英文读者点进来只能看图猜。这次在右上角加了「中文 / EN」那个开关，位置和解题页顶栏那个一样。</p>

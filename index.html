@@ -160,6 +160,9 @@
   .vbtn:hover{border-color:var(--accent)}
   .vbtn.on{background:var(--ink);border-color:var(--ink);color:#fffdf8}
   .vbtn.on small{color:#cfc7bb}
+  /* 同一个按钮备两套字：桌面用全称，手机读态用短名（日志 / 版本历史），省一格宽度 */
+  .lblShort{display:none}
+  .readOnlyLink{display:none}
   .navLine{display:flex;align-items:center;gap:6px;min-width:0}
   @media (max-width:760px){
     .navLine{flex-wrap:wrap}
@@ -1270,14 +1273,21 @@
   .readonly-deck .ghLink,
   .readonly-deck .keysWrap,
   .readonly-deck nav.viewswitch .vbtn:not([href]){display:none!important}
-  .readonly-deck .navLine{margin-top:4px;flex-wrap:nowrap!important}
-  .readonly-deck .navLine .viewswitch{flex:0 0 auto!important;min-width:0!important}
-  .readonly-deck .navLine .panelToggles{flex:1 1 auto!important;width:auto!important;
-    min-width:0!important;flex-wrap:nowrap!important;justify-content:flex-end}
-  .readonly-deck .panelToggles > .ptool:not(.library):not(.version){display:none!important}
+  .readonly-deck .navLine{margin-top:4px;flex-wrap:nowrap!important;gap:5px!important}
+  .readonly-deck .navLine .viewswitch{flex:0 1 auto!important;min-width:0!important;overflow:hidden}
+  /* 左边这三块（日志 / 分享页 / 关卡名）里，只有关卡名可以让位：
+     按钮保持自己的宽度，剩下的地方全给标签，标签用省略号收尾。 */
+  .readonly-deck .navLine .viewswitch .vbtn{flex:0 0 auto!important;padding:5px 8px!important}
+  .readonly-deck .navLine .panelToggles{flex:0 0 auto!important;width:auto!important;
+    min-width:0!important;flex-wrap:nowrap!important;justify-content:flex-end;margin-left:auto!important}
+  .readonly-deck .panelToggles > .ptool:not(.version){display:none!important}
+  /* 读态只留「版本历史」，字也缩成四个字；「分享库」（打开本地 localStorage 的那个）直接不给 */
+  .readonly-deck .lblFull{display:none}
+  .readonly-deck .lblShort{display:inline}
+  .readonly-deck .readOnlyLink{display:inline-flex}
   .readonly-deck .vbtn{padding:5px 10px!important}
   /* 读态是最需要这块标签的地方：AOC / 数据 / Study 按钮都没了，屏幕上只剩它说明这是哪一关 */
-  .readonly-deck .docBadge{max-width:10em;font-size:10.5px;padding-left:6px}
+  .readonly-deck .docBadge{flex:1 1 auto;min-width:0;max-width:none;font-size:10.5px;padding-left:6px;text-align:left}
   /* 读态里「展示」不再表示「标记为展示」，而是「这一格开着」：只给正在开的那一格上金框 */
   .readonly-deck .displayToggle.on{border-color:#3d3830;background:#26231e;color:#8d877b;box-shadow:none}
   .readonly-deck .displayToggle.on .eyeSvg{color:#807a6e}
@@ -1378,7 +1388,10 @@
   <div class="navLine">
     <nav class="viewswitch" role="group" aria-label="Advent of Code">
       <button type="button" class="vbtn on" aria-current="page" title="Advent of Code · 原始输入与汉字 BPL"><b>AoC 解题</b></button>
-      <a class="vbtn" href="progress.html" title="从 BPL Series 工作区到独立站的构建日志"><b>进展日志</b></a>
+      <a class="vbtn" id="progressLink" href="progress.html" title="从 BPL Series 工作区到独立站的构建日志"><b><span class="lblFull">进展日志</span><span class="lblShort" data-i18n-ignore>日志</span></b></a>
+      <!-- 读态专用：回到分享库网页（share.html）。手机上那个打开本地分享库的按钮在读态里没有意义，
+           读者看完一篇想回清单，需要的是这个链接。桌面不显示。 -->
+      <a class="vbtn readOnlyLink" id="sharePageLink" href="share.html" data-i18n-ignore><b id="sharePageLabel">分享页</b></a>
       <span class="docBadge" id="docBadge" hidden data-i18n-ignore></span>
     </nav>
     <div class="panelToggles" role="group" aria-label="面板开关与保存">
@@ -1390,7 +1403,7 @@
       <button type="button" class="ptool save" id="saveStudy" title="保存到当前浏览器的我的关卡草稿，不会写本地文件；按 S 保存浏览器草稿，⌘S / Ctrl+S 才写入已绑定文件夹" aria-keyshortcuts="S" disabled>保存 Study</button>
       <button type="button" class="ptool share" id="shareTop" title="分享当前我的关卡到公开 Gist 或 Gitee 仓库（快捷键 G）" aria-keyshortcuts="G" disabled>分享</button>
       <button type="button" class="ptool library" id="shareLibraryTop" title="查看分享库：所有分享过的 Gist / Gitee 仓库、复制链接、改名">分享库<span class="shareLibBadge" id="shareLibraryBadge" hidden></span></button>
-      <button type="button" class="ptool version" id="shareVersionTop" hidden title="这个分享有多个版本；点这里打开版本列表，切换旧版">版本历史 / 切换</button>
+      <button type="button" class="ptool version" id="shareVersionTop" hidden title="这个分享有多个版本；点这里打开版本列表，切换旧版"><span class="lblFull">版本历史 / 切换</span><span class="lblShort" data-i18n-ignore>版本历史</span></button>
       <span class="keysWrap">
         <button type="button" class="keysBtn" id="keysBtn" aria-describedby="keysTip" aria-controls="keysTip" aria-expanded="false" aria-label="快捷键" title="快捷键">快捷键</button>
         <span class="keysTip" id="keysTip" role="tooltip">
@@ -1899,7 +1912,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.185"></script>
+<script src="kb/step_panel.js?v=0.1.186"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -12260,10 +12273,22 @@ function collapseAllReadRows(){
 /* 读态里顶栏那颗眼睛改名叫「全部收起」：一眼回到全折叠。 */
 function paintReadModeChrome(){
   if(!S.readMode) return;
+  const en = (typeof I18N_LOCALE !== 'undefined' && I18N_LOCALE === 'en');
+  /* 顶栏那三块字在读态里换成短名：手机上每一格宽度都要省着用。
+     这几处都带 data-i18n-ignore，所以由这里统一负责两种语言。 */
+  const shortLog = document.querySelector('#progressLink .lblShort');
+  if(shortLog) shortLog.textContent = en ? 'Log' : '日志';
+  const shortVer = document.querySelector('#shareVersionTop .lblShort');
+  if(shortVer) shortVer.textContent = en ? 'Versions' : '版本历史';
+  const pageLink = $('#sharePageLink');
+  if(pageLink){
+    const pageLabel = $('#sharePageLabel');
+    if(pageLabel) pageLabel.textContent = en ? 'Share page' : '分享页';
+    pageLink.title = en ? 'Back to the share library page' : '回到分享库网页：所有 AoC 与 Experiment 的清单';
+  }
   const btn = $('#displayOnly');
   if(!btn) return;
   const label = btn.querySelector('span:last-child');
-  const en = (typeof I18N_LOCALE !== 'undefined' && I18N_LOCALE === 'en');
   if(label) label.textContent = en ? 'Collapse all' : '全部收起';
   btn.title = en ? 'Collapse every code block back to a bar' : '把所有代码块收回去，只留横条';
   btn.setAttribute('aria-pressed', 'false');
