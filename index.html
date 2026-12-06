@@ -3044,6 +3044,23 @@ const USER_DOC_CLOUD_TIP = 20 * 1024 * 1024;
 const AOC_DATA_INLINE_LIMIT = 500_000;
 // Phase 8：用公开 GitHub Gist 做只读分享。GitHub REST API 的单文件 inline content 上限是 1MB。
 const SHARE_GIST_API = 'https://api.github.com/gists';
+/* 打开分享链接时最慢的一段是 GitHub API（国内要好几秒）。读态里先把这一枪打出去，
+   让它在其余初始化（脚本、数据目录）同时跑，而不是等所有东西都就绪了才排队。 */
+let SHARE_GIST_PREFETCH = null;
+function prefetchSharedGist(){
+  try{
+    const id = shareIdFromQuery();
+    if(!id) return;
+    if(shareProviderFromQuery() !== 'github') return;
+    const rev = shareRevFromQuery();
+    const endpoint = SHARE_GIST_API + '/' + encodeURIComponent(id) + (rev ? '/' + encodeURIComponent(rev) : '');
+    SHARE_GIST_PREFETCH = {
+      endpoint,
+      promise: fetch(endpoint, { headers:{ 'Accept':'application/vnd.github+json' }, cache:'no-store' })
+        .catch(e => { console.warn('分享预取失败：', e); return null; }),
+    };
+  }catch(e){ SHARE_GIST_PREFETCH = null; }
+}
 const SHARE_GITEE_API = 'https://gitee.com/api/v5';
 
 const SHARE_TOKEN_KEY = 'aoc:v1:gistToken';
@@ -7043,10 +7060,18 @@ async function loadSharedGist(id, rev, provider){
   if(p === 'gitee') return loadSharedGitee(id, rev);
   const sha = String(rev || '').trim();
   const endpoint = SHARE_GIST_API + '/' + encodeURIComponent(id) + (sha ? '/' + encodeURIComponent(sha) : '');
-  const res = await fetch(endpoint, {
-    headers: { 'Accept': 'application/vnd.github+json' },
-    cache: 'no-store',
-  });
+  let res;
+  if(SHARE_GIST_PREFETCH && SHARE_GIST_PREFETCH.endpoint === endpoint){
+    /* 启动时已经发出去了，这里直接等它的结果，不再发第二枪。 */
+    res = await SHARE_GIST_PREFETCH.promise;
+    SHARE_GIST_PREFETCH = null;
+    if(!res) throw new Error('Gist 读取失败：网络没有返回');
+  }else{
+    res = await fetch(endpoint, {
+      headers: { 'Accept': 'application/vnd.github+json' },
+      cache: 'no-store',
+    });
+  }
   let gist = null;
   try{ gist = await res.json(); }catch(e){}
   if(!res.ok){
@@ -14463,14 +14488,22 @@ async function boot(){
   $('#varInput').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); confirmAssign(); } });
   $('#modalConfirm').addEventListener('click', confirmAssign);
 
-  await loadStorageMode();
-  await loadFolderHandle();
-  /* 读态只显示代码文字，引擎（30MB wasm）一个字都不用算，就别让手机先等它。 */
-  if(!S.readMode) await bootBPL();
-  try{
-    await loadCatalog();
-  }catch(e){
-    toast('数据目录读取失败：' + String(e.message || e), true);
+  prefetchSharedGist();
+  /* 读态只显示代码文字：引擎（30MB wasm）、模式探测、数据目录都用不上，别让手机先等它们。 */
+  if(!S.readMode){
+    await loadStorageMode();
+    await loadFolderHandle();
+    await bootBPL();
+  }else{
+    S.storageMode = 'cloud';
+    S.serverWrites = false;
+  }
+  if(!S.readMode){
+    try{
+      await loadCatalog();
+    }catch(e){
+      toast('数据目录读取失败：' + String(e.message || e), true);
+    }
   }
   renderProblemPanel();
   if(S.storageMode !== 'cloud'){
