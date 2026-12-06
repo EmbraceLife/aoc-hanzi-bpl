@@ -168,6 +168,19 @@
     .keyHint{flex:1 1 100%;white-space:normal;margin-left:0;line-height:1.45}
   }
   .navLine .viewswitch{flex:1 1 auto;min-width:0}
+  /* 文档名标签：只在题目面板收起时出现，纯文字、无边框，长标题自动省略 */
+  .docBadge{flex:0 1 auto;min-width:0;max-width:20em;align-self:center;
+    padding-left:8px;border-left:1px solid var(--line);
+    font-size:11.5px;line-height:1.35;color:var(--muted);letter-spacing:.01em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .docBadge[hidden]{display:none}
+  /* 窄屏：手机上顶栏按钮是均分撑满的，标签跟着缩，右对齐看着才不像是掉队的字 */
+  @media (max-width:980px){
+    .docBadge{max-width:12em;font-size:11px;text-align:right}
+  }
+  @media (max-width:520px){
+    .docBadge{max-width:9.5em}
+  }
   .panelToggles{display:flex;gap:5px;flex:0 0 auto;align-items:center}
   .keyHint{font-size:10.5px;color:var(--muted);white-space:nowrap;letter-spacing:.02em;margin-left:3px}
   .keysWrap{position:relative;display:inline-flex;align-items:center;margin-left:3px}
@@ -1263,6 +1276,8 @@
     min-width:0!important;flex-wrap:nowrap!important;justify-content:flex-end}
   .readonly-deck .panelToggles > .ptool:not(.library):not(.version){display:none!important}
   .readonly-deck .vbtn{padding:5px 10px!important}
+  /* 读态是最需要这块标签的地方：AOC / 数据 / Study 按钮都没了，屏幕上只剩它说明这是哪一关 */
+  .readonly-deck .docBadge{max-width:10em;font-size:10.5px;padding-left:6px}
   /* 读态里「展示」不再表示「标记为展示」，而是「这一格开着」：只给正在开的那一格上金框 */
   .readonly-deck .displayToggle.on{border-color:#3d3830;background:#26231e;color:#8d877b;box-shadow:none}
   .readonly-deck .displayToggle.on .eyeSvg{color:#807a6e}
@@ -1364,6 +1379,7 @@
     <nav class="viewswitch" role="group" aria-label="Advent of Code">
       <button type="button" class="vbtn on" aria-current="page" title="Advent of Code · 原始输入与汉字 BPL"><b>AoC 解题</b></button>
       <a class="vbtn" href="progress.html" title="从 BPL Series 工作区到独立站的构建日志"><b>进展日志</b></a>
+      <span class="docBadge" id="docBadge" hidden data-i18n-ignore></span>
     </nav>
     <div class="panelToggles" role="group" aria-label="面板开关与保存">
       <button type="button" class="ptool on" id="toggleSummary" aria-expanded="true" aria-controls="summaryPanel" title="展开或收起总结面板（快捷键 M）" aria-keyshortcuts="M"><span>总结</span><span class="pt-chev">▾</span></button>
@@ -1883,7 +1899,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.183"></script>
+<script src="kb/step_panel.js?v=0.1.184"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2125,6 +2141,7 @@ function setLocale(locale, opts = {}){
   document.documentElement.setAttribute('data-locale', next);
   paintLanguageButtons();
   paintQuickStart();
+  if(typeof syncDocBadge === 'function') syncDocBadge();
   try{ localStorage.setItem(AOC_LOCALE_KEY, next); }catch(e){}
   applyI18n(document.body);
   if(typeof searchPaintMode === 'function') searchPaintMode();
@@ -2435,6 +2452,7 @@ function setPanelOpen(name, open, persist){
   });
   if(anchor) requestAnimationFrame(() => restoreViewAnchor(anchor));
   if(persist) writePanelState();
+  syncDocBadge();
 }
 function togglePanel(name){
   const panel = name === 'summary' ? $('#summaryPanel') : name === 'problem' ? $('#problemPanel') : name === 'data' ? $('#dataPanel') : name === 'anim' ? $('#animPanel') : $('#studyPanel');
@@ -7597,7 +7615,54 @@ async function applyProblemData(problem){
   }
   return recs;
 }
+/* ── 文档名标签：题目面板收起后，顶栏「进展日志」右边补一句「这是哪一关」 ──
+   为什么要这块：收起面板后屏幕上没有任何地方写着当前关卡，切来切去容易搞混。
+   规则：AoC 官方 = 年份 · Day N · 题名主干；real world = 年份 · Real World NN · 题名主干；
+   Experiment = 文档名本身。太长交给 CSS 省略，悬停看全名。 */
+function docNameShort(p, compact){
+  if(!p) return '';
+  const en = I18N_LOCALE === 'en';
+  // 「（我的副本）」是复制文档时自动加的后缀，标签里不要它
+  const raw = String(p.title || '').replace(/\s+/g, ' ').replace(/\s*[（(](?:我的副本|本地副本|副本)[)）]/g, '').trim();
+  const rawFull = String(p.title || '').replace(/\s+/g, ' ').trim();
+  if(p.isExperiment) return raw || rawFull || (en ? 'Untitled Experiment' : '未命名 Experiment');
+  const year = String(p.year || '').trim();
+  const day = String(Number(p.day) || 0);
+  const kicker = isOfficialProblem(p) ? `Day ${day}` : `Real World ${day.padStart(2, '0')}`;
+  // 题名里常常已经写了一遍「AoC 2025 Day 2」，先剥掉，免得标签里出现两次年份
+  const official = isOfficialProblem(p);
+  // 手机顶栏放不下几个字：AoC 变「2025 D2」、自拟题变「2025 RW03」，题名留给悬停
+  if(compact) return [year, official ? `D${day}` : `RW${day.padStart(2, '0')}`].filter(Boolean).join(' ');
+  let main = raw
+    .replace(/^AoC\s*\d{4}\s*Day\s*\d*\s*[·:：\-–—｜|]?\s*/i, '')
+    .replace(/^AoC\s*\d{4}\s*Real[\s-]*World\s*\d*\s*[·:：\-–—｜|]?\s*/i, '')
+    .trim();
+  main = main.split(/\s+[·｜|]\s+/)[0]
+    .replace(/\s*[（(](?:我的副本|本地副本|副本)[)）]/g, '')
+    .trim();
+  return [year, kicker, main].filter(Boolean).join(' · ');
+}
+function syncDocBadge(){
+  const el = $('#docBadge');
+  if(!el) return;
+  const panel = $('#problemPanel');
+  const p = S.problem;
+  // 判「面板现在看不看得见」，不判 P 键：点 AOC 按钮、刷新页面（面板状态有持久化）、
+  // 进只读读态，都会让面板消失，绑按键会漏掉这些情况。
+  const visible = !!panel && !panel.hidden && panel.offsetParent !== null;
+  const show = !!p && !visible;
+  el.hidden = !show;
+  if(!show){ el.textContent = ''; el.removeAttribute('title'); return; }
+  const compact = innerWidth <= 560;
+  const label = docNameShort(p, compact);
+  el.textContent = label;
+  el.title = String(p.title || '').trim() && String(p.title).trim() !== label ? `${label}\n${String(p.title).trim()}` : label;
+}
 function renderProblemPanel(){
+  renderProblemPanelCore();
+  syncDocBadge();
+}
+function renderProblemPanelCore(){
   const p = S.problem;
   $('#problemEdit').disabled = !p;
   $('#problemSaveInline').disabled = !p;
@@ -14261,6 +14326,7 @@ async function boot(){
     // 代码块高度只跟宽度（换行）有关，宽度没变就不该重排——重排会把滚动位置打乱（上滑时"卡一下、弹回上面"就是这个）。
     if(innerWidth === lastLayoutW) return;
     lastLayoutW = innerWidth;
+    syncDocBadge();
     clearTimeout(resultLayoutTimer);
     resultLayoutTimer = setTimeout(() => {
       const keepY = scrollY;
