@@ -124,6 +124,19 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>分享库页 · 右上角加中英文切换</span></h2>
+    <p>分享库这一页从头到尾只有中文，英文读者点进来只能看图猜。这次在右上角加了「中文 / EN」那个开关，位置和解题页顶栏那个一样。</p>
+    <ul>
+      <li>整页文字分两套：静态段落写成 <code>data-zh</code> / <code>data-en</code> 属性（带粗体的用 <code>data-zh-html</code> / <code>data-en-html</code>），切换时换文字，不改结构。</li>
+      <li>动态部分——统计条、每篇 AoC 的说明行、Experiment 的元信息、页脚——从一张 <code>T</code> 表里取句子，切换语言时整块重画，所以「3 篇 AoC」会变成「3 AoC write-ups」，「隶属」变成「under」。</li>
+      <li>选过就记住（<code>aoc:share:lang</code>），也可以用 <code>?lang=en</code> 直接指定；页面标题跟着换。</li>
+      <li>顺便修了一处老问题：Experiment 元信息里的分隔点没有间距，字挤在一起（「2026-12-06 11:16·Gist」），补了 <code>.expMeta .dot</code> 的左右内边距。</li>
+      <li>英文里的代码块引用用 <code>block “x”</code>，不沿用中文引号；五个站的域名链接前缀「域名」变成「domain」。</li>
+    </ul>
+    <p>这一页由 <code>deploy/build_share_page.py</code> 生成，所以改的是生成器而不是 <code>share.html</code>：以后每次重跑，两种语言都在。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.184 · 收起题目后，顶栏留一句「这是哪一关」</span></h2>
     <p>现象：按 P 收起题目面板之后，屏幕上就没有任何地方写着当前是哪一关。读到一半切去别的文档，再回来会分不清；手机读态尤其明显——那个模式把 AOC、数据、Study 那几个按钮全藏了，只剩代码，连年份都看不到。</p>
     <p>改法：在「进展日志」右边补一个纯文字的标签，无边框、灰字、前面一条细分隔线。题目面板收起时出现，展开时消失。判的是面板看不看得见（<code>offsetParent</code>），不是 P 键——点按钮、刷新页面（面板状态有持久化）、进只读读态，这些路径都会让面板消失，绑按键会漏。</p>
