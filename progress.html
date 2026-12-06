@@ -124,6 +124,21 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.183 · 分享完自动写盘，少点一次</span></h2>
+    <p>真相先说清楚：<code>bash start.sh</code> 不会去读浏览器里的 localStorage。它只做三件事——找 <code>user_levels/</code> 里最新的分享库 JSON、重生成 <code>share.html</code>、打云包、起服务。localStorage 里的分享库要落到磁盘，只有一条路：手点「分享库 → 下载分享库」，那一下才 <code>POST /aoc/share-library</code> 写出 JSON 文件。</p>
+    <p>所以每次「分享完成 → 手动下载 → 再 start」这三步里，中间那一步是纯手工。这次把它省掉：分享成功、或者给分享条目改名成功后，页面自己补一次 POST，等于替你点了「下载分享库」。</p>
+    <ul>
+      <li>只在本地起站时动作（localhost / 127.0.0.1 / 0.0.0.0）。线上是静态站，没有那个接口，也就不会乱发请求。</li>
+      <li>1200ms 防抖，连续分享几个实验只写一次。</li>
+      <li>按 <code>entries</code> 内容判重：内容没变就不重复写盘。第一版拿整包比对，结果 <code>exportedAt</code> 每次都不同，等于没判重——这条坑记在这。</li>
+      <li>失败不打扰分享：只在分享库状态行留一行红字，<code>console.warn</code> 一条，绝不影响正常分享流程。</li>
+      <li>只有「分享」和「改名」两条路会触发；「导入」不回写，避免把别人的库覆盖到自己的磁盘上。</li>
+    </ul>
+    <p>实测（本地 <code>serve_static.py</code>，非 <code>http.server</code>，因为后者不支持 POST）：分享后状态行显示「已自动同步到 <code>user_levels/aoc-share-library-20261206-0841.json</code>（2 条，删掉旧备份 1 个）」；同一份内容再触发一次，文件 mtime 不动，确认判重生效。</p>
+    <p>于是新的流程变成两步：分享（自动写盘）→ <code>bash start.sh</code>（重生成 share.html + 打云包）→ 传上去，手机打开就是最新的。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>0.1.182 · 手机读态：一个能打字的地方都不留</span></h2>
     <p>现象：点折叠横条，手会落进代码块标题里——标题变成一条输入框、光标闪闪、文字被挤成「sub_ru」。读态本来是只看不改，这是最不该出现的一个口子。</p>
     <p>根因：标题 <code>.stepTag</code> 一直带着 <code>contenteditable="true"</code>（桌面靠它改名），我只加了 <code>pointer-events:none</code>。<code>pointer-events:none</code> 挡得住点击，挡不住 <code>contenteditable</code> 自己抢焦点——iOS 尤其如此，编辑模式走的是另一条命中路径。</p>

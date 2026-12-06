@@ -1883,7 +1883,7 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.182"></script>
+<script src="kb/step_panel.js?v=0.1.183"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -2714,6 +2714,7 @@ if(new URLSearchParams(location.search).get('debug') === '1'){
     evalRaw:bplEvalRaw, runRaw:bplRunRaw,
     panes:{ setPaneTab, createExperimentDoc, renameExperimentDoc, downloadExperimentDoc, experimentDocText,
       writeExperimentToFolder, scanFolderExperiments, renderExpDocList, snap:() => snapshotCurrentDoc() },
+    shareLib:{ autoSync:shareLibraryAutoSync, payload:shareLibraryExportPayload, download:shareLibraryDownload },
   };
 }
 
@@ -5864,6 +5865,39 @@ function shareLibrarySaveFile(payload){
   a.remove();
   setTimeout(() => { try{ URL.revokeObjectURL(url); }catch(e){} }, 1000);
 }
+/* 分享完自动把分享库写进 user_levels/，省掉手点「下载分享库」那一步。
+   只有在本机 localhost 打开时才做：Pages / 阿里云上没有可写的目录，
+   那里点按钮只会落成一次文件下载，所以自动同步必须安静跳过。 */
+let shareAutoSyncTimer = 0;
+let shareAutoSyncHash = '';
+function shareLibraryAutoSync(){
+  if(!shareLibraryLocalHost()) return;
+  clearTimeout(shareAutoSyncTimer);
+  shareAutoSyncTimer = setTimeout(() => {
+    let payload = null;
+    try{ payload = shareLibraryExportPayload(); }catch(e){ return; }
+    // 只按 entries 判重：payload 里带着 exportedAt，每次都变，不能拿整包比
+    const fingerprint = JSON.stringify(payload.entries);
+    if(fingerprint === shareAutoSyncHash) return;
+    const body = JSON.stringify(payload);
+    fetch('/aoc/share-library', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body,
+    }).then(res => res.json().catch(() => ({})).then(data => {
+      if(!res.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+      return data;
+    })).then(data => {
+      shareAutoSyncHash = fingerprint;
+      const removed = Array.isArray(data.removed) ? data.removed.length : 0;
+      setShareLibraryStatus(`已自动同步到 ${data.file}（${payload.entries.length} 条${removed ? `，删掉旧备份 ${removed} 个` : ''}）。`, false);
+    }).catch(err => {
+      // 同步失败不能影响分享本身，只留一行状态。
+      setShareLibraryStatus('自动同步失败：' + (err && (err.message || err) || '未知错误'), true);
+      console.warn('分享库自动同步失败：', err);
+    });
+  }, 1200);
+}
 function shareLibraryDownload(){
   let payload = null;
   try{ payload = shareLibraryExportPayload(); }
@@ -6085,6 +6119,7 @@ function shareRememberEntry(docId, data, fileNames, meta){
     lib.unshift(entry);
   }
   shareLibraryWrite(lib);
+  shareLibraryAutoSync();   // 分享/重分享完，顺手把分享库落到磁盘
   // 保留旧索引：其它代码和旧浏览器仍可用“这篇关卡 -> 最近一次分享”。
   const idx = shareIndexRead();
   idx[String(docId)] = { id, url:entry.url, updated:when, files:entry.files.slice(), provider };
@@ -6102,6 +6137,7 @@ function shareRenameEntry(id, name){
   entry.name = clean;
   entry.nameEdited = true;
   shareLibraryWrite(lib);
+  shareLibraryAutoSync();   // 改名也会显示在分享页上，同步一次
   refreshShareLibraryBadge();
   return entry;
 }
