@@ -149,8 +149,9 @@
       <li><code>scheduleStudyAutoRun()</code> 开头加一道闸：读态直接返回。启动处两处调用也各自加了 <code>!S.readMode</code>，双保险。</li>
       <li>读态干脆不启动引擎（<code>bootBPL()</code> 跳过）：只显示代码文字，一个字节都不用算；读态里 <code>S.autoAll</code> 也置 false。</li>
       <li>wasm 改成 <code>engine/bpl-core.wasm?v=0.1.101</code>，去掉 <code>no-store</code>，交给浏览器缓存；以后升级引擎改这个版本号即可。</li>
+      <li>读态里另外三件「白等」的事一起省掉：Gist 元数据提前发出去、和别的初始化并行；<code>/aoc/mode</code> 探测和数据目录不再请求。</li>
     </ul>
-    <p>实测（390 宽、模拟 20 Mbps / 150ms 延迟）：读态首屏 16.6 秒 → 8.0 秒；整页传输 33.5MB → 2.5MB，读态里 0 次 wasm 请求；底部不再出现「自动运行完成」。反向验证：同一链接加 <code>?read=0</code>（非读态）仍会弹 <code>Auto-run done: 2 steps</code>，引擎照常就绪，桌面行为一个字没变。</p>
+    <p>实测（线上 390 宽，同一条分享链接）：首屏 12.9 秒 → 8.9 秒（网络顺一点再测一次是 6.3 秒）；整页传输从 33.5MB 降到 0.8MB，读态里 0 次 wasm 请求；底部不再出现「自动运行完成」。本地再用 20 Mbps / 150ms 模拟对照：带引擎 16.6 秒，不带引擎 8.1 秒。反向验证：同一链接加 <code>?read=0</code>（非读态）仍会弹 <code>Auto-run done: 2 steps</code>，引擎照常就绪，桌面行为一个字没变。</p>
   </section>
 
   <section class="entry">
