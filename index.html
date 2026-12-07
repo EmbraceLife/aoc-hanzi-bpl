@@ -423,6 +423,19 @@
   .resHead.bad strong{color:var(--bad)}
   .resHead.warn strong{color:#a35a20}
   .resHeadL{display:flex;align-items:center;gap:9px;min-width:0}
+  /* 分步：一格分几步，就是几颗按钮；点哪颗就只看那一步算完的样子 */
+  .stepStrip{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;background:#f7f2e7;
+    border-bottom:1px solid #e8e1d2}
+  .stepStrip .stepChip{font:inherit;font-size:11px;line-height:1.6;color:#6b6255;background:#fffdf8;
+    border:1px solid #ddd2bd;border-radius:999px;padding:2px 9px;cursor:pointer;max-width:32ch;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .stepStrip .stepChip:hover{border-color:#c3ab8a;color:#4a4235}
+  .stepStrip .stepChip b{font-weight:700;color:#a35a20;margin-right:5px}
+  .stepStrip .stepChip.on{background:#fff3ea;border-color:#b4522a;color:#7a3216}
+  .stepStrip .stepChip.bad{border-color:#d6a49e;color:#8f2b23}
+  /* 代码里那一块红框：只标这一句，不挡鼠标 */
+  .stepBox{position:absolute;left:0;right:0;border:2px solid #c25a2e;border-radius:5px;
+    background:rgba(194,90,46,.07);pointer-events:none;z-index:4}
   /* 「全部展开」开关：默认熄灭。点亮只展开每一行的结果，不触发逐步重算。 */
   .resAll{display:inline-flex;align-items:center;gap:6px;border:1px solid #ddd2bd;background:#fff;
     color:#8d806b;border-radius:999px;padding:2px 9px 2px 4px;cursor:pointer;font-size:11px;line-height:1.5;
@@ -9289,6 +9302,7 @@ function paintCachedResult(rec, entry, lang){
   rec.resCount.textContent = entry.count;
   attachChart(rec, entry.payload);
   wireResultScrollbars(rec.resBody);
+  paintStepStrip(rec, entry.payload);
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();
 }
@@ -10305,6 +10319,133 @@ function bplValuePayload(v, bplText){
 
 /* ── 结果渲染 ─────────────────────────────────────────────────── */
 // 长结果只画前 5 和后 5 行/项，避免一次性塞几千个 DOM 结点；完整值仍留在 BPL 会话里。
+/* ── 分步 ───────────────────────────────────────────────────────
+   一格里有几步：每颗按钮对应一句（或并上括号的几行）。点它，就把那句
+   算完时的那张表贴进结果框，代码里对应的几行套一个红框。
+   一步一步看，比一次把所有结果摊开更像在纸上推。 */
+function stepItemsOf(payload){
+  if(!payload || payload.kind !== 'diag') return null;
+  const items = (payload.items || []).filter(it => it && (it.payload || it.error));
+  return items.length > 1 ? items : null;
+}
+function stepWhere(it){
+  return it.start === it.end ? `第 ${it.start} 行` : `第 ${it.start}–${it.end} 行`;
+}
+/* 按钮上只写两截：这一步管哪几行 + 出来多少行（太长就截断，别把一条撑成三行）。 */
+function stepShort(it){
+  if(it.error) return stepWhere(it) + ' · 出错';
+  const parts = String(payloadSummary(it.payload || { kind:'text', text:'' }) || '').split(' · ');
+  return stepWhere(it) + ' · ' + parts.slice(0, 2).join(' · ');
+}
+function stepHead(k){
+  return I18N_LOCALE === 'en' ? 'Step ' + k : '第' + k + '步';
+}
+function stepEditorEl(rec){
+  const pane = rec.row && rec.row.querySelector('.codePane.active .codeEditor');
+  return pane || null;
+}
+function clearStepBox(rec){
+  const pane = stepEditorEl(rec);
+  if(pane) pane.querySelectorAll('.stepBox').forEach(e => e.remove());
+}
+/* 红框跟着代码一起滚：滚动时按同一套行位置重画，框不会跑偏。 */
+function wireStepBoxScroll(rec){
+  if(!rec || rec._stepBoxWired) return;
+  rec._stepBoxWired = true;
+  rec.row.querySelectorAll('textarea.code').forEach(ta => {
+    ta.addEventListener('scroll', () => { if(rec.stepOn) markStepBox(rec, rec.stepOn); }, { passive:true });
+  });
+}
+function markStepBox(rec, it){
+  const pane = stepEditorEl(rec);
+  if(!pane) return;
+  pane.querySelectorAll('.stepBox').forEach(e => e.remove());
+  if(!it) return;
+  const ta = pane.querySelector('textarea.code');
+  const nums = pane.querySelector('.lineNumsInner');
+  const first = nums && nums.children[it.start - 1];
+  const last = nums && nums.children[it.end - 1];
+  if(!first || !last) return;
+  /* 这一步可能在框外：先把它滚到看得见的地方，再画框。 */
+  if(ta && ta.scrollHeight > ta.clientHeight + 4){
+    const relTop = first.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    if(relTop < 0 || relTop > pane.clientHeight - 28){
+      ta.scrollTop = Math.max(0, first.offsetTop - 28);
+    }
+  }
+  const er = pane.getBoundingClientRect();
+  const r1 = first.getBoundingClientRect();
+  const r2 = last.getBoundingClientRect();
+  const top = r1.top - er.top;
+  const h = r2.bottom - r1.top;
+  if(h <= 0) return;
+  const box = document.createElement('div');
+  box.className = 'stepBox';
+  box.style.top = Math.max(-2, top - 1) + 'px';
+  box.style.height = Math.max(8, Math.min(h + 2, pane.clientHeight + 4)) + 'px';
+  pane.appendChild(box);
+}
+function showStep(rec, payload, it, strip, chip){
+  strip.querySelectorAll('.stepChip').forEach(x => x.classList.remove('on'));
+  chip.classList.add('on');
+  rec.stepOn = it;
+  if(it.error){
+    rec.resBody.innerHTML = `<div class="errBox">${escapeHtml(it.error)}</div>`;
+    wireResultScrollbars(rec.resBody);
+    paintResultLayout(rec);
+    markStepBox(rec, it);
+    return;
+  }
+  const p = it.payload || { kind:'text', text:'这一步只是把值存进变量，没有要显示的表。' };
+  rec.resBody.innerHTML = renderPayloadCore(p, Object.assign({}, rec.stepMetaBase || {},
+    { code:it.code, start:it.start }));
+  attachChart(rec, p);
+  wireResultScrollbars(rec.resBody);
+  paintResultLayout(rec);
+  markStepBox(rec, it);
+}
+function paintStepStrip(rec, payload){
+  const card = rec.resCard || (rec.resBody && rec.resBody.parentElement);
+  if(!card) return;
+  const old = card.querySelector('.stepStrip');
+  if(old) old.remove();
+  clearStepBox(rec);
+  const items = stepItemsOf(payload);
+  rec.stepOn = null;
+  if(!items) return;
+  wireStepBoxScroll(rec);
+
+  const strip = document.createElement('div');
+  strip.className = 'stepStrip';
+  const mk = (head, text, bad) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'stepChip' + (bad ? ' bad' : '');
+    b.innerHTML = `<b>${head}</b>${escapeHtml(text)}`;
+    return b;
+  };
+  const all = mk(I18N_LOCALE === 'en' ? 'All' : '全部', items.length + (I18N_LOCALE === 'en' ? ' steps' : ' 步一起看'), false);
+  all.classList.add('on');
+  all.title = '回到一次看完全部步骤';
+  all.onclick = () => {
+    strip.querySelectorAll('.stepChip').forEach(x => x.classList.remove('on'));
+    all.classList.add('on');
+    rec.resBody.innerHTML = renderPayload(payload, rec.stepMetaBase);
+    attachChart(rec, payload);
+    wireResultScrollbars(rec.resBody);
+    rec.stepOn = null;
+    clearStepBox(rec);
+  };
+  strip.appendChild(all);
+  items.forEach((it, i) => {
+    const chip = mk(stepHead(i + 1), stepShort(it), !!it.error);
+    chip.title = '点一下：只看这一步算完是什么样子';
+    chip.onclick = () => showStep(rec, payload, it, strip, chip);
+    strip.appendChild(chip);
+  });
+  card.insertBefore(strip, rec.resBody);
+}
+
 function payloadSummary(p){
   if(!p) return '结果';
   const box = p.boxed ? '包着 · ' : '';
@@ -13877,6 +14018,7 @@ async function runCardNow(rec, quiet, my, reportMode){
     attachChart(rec, payload);
     wireResultScrollbars(rec.resBody);
     storeResult(rec, runLang);
+    paintStepStrip(rec, payload);
     paintResultLayout(rec);
     S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
   }catch(e){
