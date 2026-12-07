@@ -124,6 +124,27 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-07">2026-12-07</time><span>代码区不再折行：一条注释就是一行，结果卡重新逐行对齐</span></h2>
+    <p>现象：Experiment 里一条长注释，代码区会自己折成两排；这时左边结果卡整排往下错位——折一条偏一行，折三条偏三行。几张截图里分别偏过 2 行和 5 行。</p>
+    <p>查下来是两件独立的事叠在一起，而折行是主犯：</p>
+    <ul>
+      <li>结果卡的钉行算法本身是准的：它按「行高累加」把卡钉到标注的那一行，实测卡确实精确停在它自称的行号上。所以错的不是公式，是「一行到底有多高」这件事被算错了。</li>
+      <li>旧代码为了知道一行会折成几排，用了一把看不见的尺子：造一个字体、宽度都一样的隐藏 div，把每行文字塞进去量高度。这把尺子每次都会少算一排，而少算一排，下面所有结果卡就整体下沉一行。</li>
+      <li>再叠上「结果卡带的是旧行号」这一层，就成了看到的样子：空行上挂着卡，真正的代码在下面几行。</li>
+    </ul>
+    <p>改法：干脆不让它折。一条逻辑行永远等于一条视觉行，就不需要任何量尺了。</p>
+    <ul>
+      <li>代码框 <code>wrap="off"</code> 加 <code>white-space:pre</code>，超宽改成横向滚动；背后的彩色绘制层同步改，两层一起横移，不会叠字。</li>
+      <li>行号列从半透明改成不透明，右侧补 12px 遮条（行号列 64px、代码从 76px 起），横滚时字不会从数字底下穿过去。</li>
+      <li><code>wrappedLineHeights()</code> 从 50 行测量逻辑退化成「行数 × 行高」，函数名留着、两个调用点不用改；整把隐形尺子删掉。</li>
+      <li><code>fitCode()</code> 改成按行数算高度，不再被横向滚动条吃掉最后一行。</li>
+    </ul>
+    <p>实测（1440 宽，改前和改后各起一份真实页面，量每张卡顶部与「公式算出的那一行」之间的像素差）：<b>8 行短注释，改前 0/0/0，改后 0/0/0</b>，逐像素没动；<b>第一条就是长注释，改前 +31.5/31.5/31.5，改后 0/0/0</b>；<b>开头三条长注释，改前 +94.5/94.5/94.5，改后 0/0/0</b>；72 行、12 组长注释，滚到 0/200/600/1200 全部 0。<code>94.5 = 3 × 31.5</code>，正好对上「折几条就沉几行」。</p>
+    <p>代价只有一条：长注释现在一行到底、右边被切掉，要横向滚才看得全（触控板横划或 Shift+滚轮）。换来的是「再也不靠猜折行」，顺带代码短了 25 行。另记一笔：报错卡会把它下面的卡整体推开（实测 206.5px），那是原有设计，这次没动。</p>
+    <p>踩的坑：<code>fitCode</code> 第一次改写时多留了一个结尾的 <code>}</code>，整个内联脚本语法错误，所有按钮当场失灵（点 tab 不切、建不出格）。定位办法是把三个 <code>&lt;script&gt;</code> 块逐个抽出来跑 <code>node --check</code>。另外做 A/B 对照时，只把 <code>index.html</code> 拷进空目录起服务是无效数据：外部脚本 404、所有行变 <code>diagItem bad</code>，假偏移能到 +74.5，必须整站拷一份再测。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-06">2026-12-06</time><span>分享库加「按文件夹筛选」：11 篇实验、9 条分享，终于能按 bpl_experiments 归堆看</span></h2>
     <p>分享库页一直只有一个组织维度：一篇 AoC 一个 section，Experiment 挂在它下面。可磁盘上是另一套分法——<code>bpl_experiments/</code> 里躺着 11 篇 exp.md，分享出去 9 篇，散落在 Day 1、Day 2 好几个 section 里。想按文件夹检查「这一堆到底分享了哪些」，只能一条条翻。</p>
     <p>这次在「用哪个站点打开」下面加了一条筛选卡：</p>
@@ -1908,7 +1929,7 @@
     <p data-en="<b>Copyright</b>: this site was created by Kenny(深度碎片) in 2026. Personal, non-commercial sharing and reposting are welcome with credit and a link; for commercial use, ask for written permission first."><b>版权</b>：本站由 Kenny(深度碎片) 于 2026 年创建；个人学习、非商业分享和转载，保留署名和链接即可；任何商业用途，请先取得我的书面许可。</p>
   </section>
 
-  <div class="end" data-en="Last updated: 2026-12-01 · Older entries come from the BPL Series <code>changelog.html</code> · New entries are kept in <code>advent_of_code/progress.html</code>">最后更新：2026-12-01 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
+  <div class="end" data-en="Last updated: 2026-12-07 · Older entries come from the BPL Series <code>changelog.html</code> · New entries are kept in <code>advent_of_code/progress.html</code>">最后更新：2026-12-07 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
 </div>
 <script>
 (function(){

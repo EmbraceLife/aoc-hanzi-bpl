@@ -423,19 +423,6 @@
   .resHead.bad strong{color:var(--bad)}
   .resHead.warn strong{color:#a35a20}
   .resHeadL{display:flex;align-items:center;gap:9px;min-width:0}
-  /* 分步：一格分几步，就是几颗按钮；点哪颗就只看那一步算完的样子 */
-  .stepStrip{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;background:#f7f2e7;
-    border-bottom:1px solid #e8e1d2}
-  .stepStrip .stepChip{font:inherit;font-size:11px;line-height:1.6;color:#6b6255;background:#fffdf8;
-    border:1px solid #ddd2bd;border-radius:999px;padding:2px 9px;cursor:pointer;max-width:32ch;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .stepStrip .stepChip:hover{border-color:#c3ab8a;color:#4a4235}
-  .stepStrip .stepChip b{font-weight:700;color:#a35a20;margin-right:5px}
-  .stepStrip .stepChip.on{background:#fff3ea;border-color:#b4522a;color:#7a3216}
-  .stepStrip .stepChip.bad{border-color:#d6a49e;color:#8f2b23}
-  /* 代码里那一块红框：只标这一句，不挡鼠标 */
-  .stepBox{position:absolute;left:0;right:0;border:2px solid #c25a2e;border-radius:5px;
-    background:rgba(194,90,46,.07);pointer-events:none;z-index:4}
   /* 「全部展开」开关：默认熄灭。点亮只展开每一行的结果，不触发逐步重算。 */
   .resAll{display:inline-flex;align-items:center;gap:6px;border:1px solid #ddd2bd;background:#fff;
     color:#8d806b;border-radius:999px;padding:2px 9px 2px 4px;cursor:pointer;font-size:11px;line-height:1.5;
@@ -748,8 +735,10 @@
   .codePaint{position:absolute;inset:0;z-index:0;margin:0;padding:0;overflow:hidden;pointer-events:none;display:none}
   .codePane[data-lang="zh"] .codePaint,
   .codePane[data-lang="bpl"] .codePaint{display:block}
+  /* 代码区不折行：一条逻辑行永远只占一条视觉行，超宽就横向滚动。
+     绘制层必须和 textarea 一样“不折”，否则两层字会错位。 */
   .codePaintInner{display:block;box-sizing:border-box;width:100%;padding:10px 14px 11px 76px;
-    font:18px/1.75 var(--mono);tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;color:var(--codeink);will-change:transform}
+    font:18px/1.75 var(--mono);tab-size:2;white-space:pre;overflow-wrap:normal;word-break:normal;color:var(--codeink);will-change:transform}
   .codePaint .bplzh{color:var(--bpl-zh);text-shadow:0 0 8px color-mix(in srgb, var(--bpl-zh) 34%, transparent)}
   .codePaint .bplfn{color:var(--bpl-fn);text-shadow:0 0 6px color-mix(in srgb, var(--bpl-fn) 22%, transparent)}
   .codePaint .tokNote{color:#8b7b62}
@@ -774,8 +763,13 @@
   .bpl3dBtn .b3Val{padding:1px 5px;border-radius:4px;background:#4b3a22;color:#f0c674;font-size:10px;white-space:nowrap}
   .bpl3dBtn .b3Id{margin-left:auto;color:#9b8b71;font-size:10px;white-space:nowrap}
   .bpl3dBtn .b3Label{display:block;width:100%;color:#d8cbb7;font-size:11px;line-height:1.35;white-space:normal;text-align:left}
+  /* 不透明底：代码横向滚动时，文字会从行号列底下经过，这里必须挡住，
+     否则数字和滑动中的字会叠在一起。颜色仍然是原来那层 16% 黑的观感。 */
   .lineNums{position:absolute;left:0;top:0;bottom:0;width:64px;overflow:hidden;pointer-events:none;z-index:2;
-    background:rgba(0,0,0,.16);border-right:1px solid rgba(255,255,255,.055)}
+    background:linear-gradient(rgba(0,0,0,.16),rgba(0,0,0,.16)),var(--code);border-right:1px solid rgba(255,255,255,.055);
+    /* 行号列 64px，代码从 76px 起；中间这 12px 也要挡一下，别让横滚的字露出来。 */
+    box-shadow:12px 0 0 var(--code)}
+  .codePane[data-lang="zh"] .lineNums{background:linear-gradient(rgba(0,0,0,.16),rgba(0,0,0,.16)),#241f17;box-shadow:12px 0 0 #241f17}
   .lineNumsInner{padding:10px 0 11px;will-change:transform}
   .lineNumsInner span{display:grid;grid-template-columns:22px 1fr;align-items:start;height:31.5px;line-height:31.5px;text-align:right;padding-right:9px;
     font:11px/31.5px var(--mono);color:#796f5f;font-variant-numeric:tabular-nums}
@@ -825,7 +819,10 @@
   .lineCommentPreview hr{border:0;border-top:1px solid #4b3f2f;margin:.9em 0}
   .lineCommentPreview del{opacity:.72}
   textarea.code{position:relative;z-index:1;display:block;width:100%;box-sizing:border-box;border:0;outline:none;resize:none;background:var(--code);color:var(--codeink);
-    font:18px/1.75 var(--mono);padding:10px 14px 11px 76px;min-height:112px;tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow-x:hidden;overflow-y:auto}
+    font:18px/1.75 var(--mono);padding:10px 14px 11px 76px;min-height:112px;tab-size:2;white-space:pre;overflow-wrap:normal;word-break:normal;overflow-x:auto;overflow-y:auto;scrollbar-width:thin}
+  textarea.code::-webkit-scrollbar{height:8px;width:8px}
+  textarea.code::-webkit-scrollbar-thumb{background:#4c463b;border-radius:6px}
+  textarea.code::-webkit-scrollbar-track{background:transparent}
   /* 顶部「展示」亮着、这一格自己也标了展示：代码整块摊开，不留纵向滚动条。 */
   .labrow.codeFull textarea.code{overflow-y:hidden}
   .codeEditor[data-lang="zh"]{background:#241f17}
@@ -9302,7 +9299,6 @@ function paintCachedResult(rec, entry, lang){
   rec.resCount.textContent = entry.count;
   attachChart(rec, entry.payload);
   wireResultScrollbars(rec.resBody);
-  paintStepStrip(rec, entry.payload);
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();
 }
@@ -10319,133 +10315,6 @@ function bplValuePayload(v, bplText){
 
 /* ── 结果渲染 ─────────────────────────────────────────────────── */
 // 长结果只画前 5 和后 5 行/项，避免一次性塞几千个 DOM 结点；完整值仍留在 BPL 会话里。
-/* ── 分步 ───────────────────────────────────────────────────────
-   一格里有几步：每颗按钮对应一句（或并上括号的几行）。点它，就把那句
-   算完时的那张表贴进结果框，代码里对应的几行套一个红框。
-   一步一步看，比一次把所有结果摊开更像在纸上推。 */
-function stepItemsOf(payload){
-  if(!payload || payload.kind !== 'diag') return null;
-  const items = (payload.items || []).filter(it => it && (it.payload || it.error));
-  return items.length > 1 ? items : null;
-}
-function stepWhere(it){
-  return it.start === it.end ? `第 ${it.start} 行` : `第 ${it.start}–${it.end} 行`;
-}
-/* 按钮上只写两截：这一步管哪几行 + 出来多少行（太长就截断，别把一条撑成三行）。 */
-function stepShort(it){
-  if(it.error) return stepWhere(it) + ' · 出错';
-  const parts = String(payloadSummary(it.payload || { kind:'text', text:'' }) || '').split(' · ');
-  return stepWhere(it) + ' · ' + parts.slice(0, 2).join(' · ');
-}
-function stepHead(k){
-  return I18N_LOCALE === 'en' ? 'Step ' + k : '第' + k + '步';
-}
-function stepEditorEl(rec){
-  const pane = rec.row && rec.row.querySelector('.codePane.active .codeEditor');
-  return pane || null;
-}
-function clearStepBox(rec){
-  const pane = stepEditorEl(rec);
-  if(pane) pane.querySelectorAll('.stepBox').forEach(e => e.remove());
-}
-/* 红框跟着代码一起滚：滚动时按同一套行位置重画，框不会跑偏。 */
-function wireStepBoxScroll(rec){
-  if(!rec || rec._stepBoxWired) return;
-  rec._stepBoxWired = true;
-  rec.row.querySelectorAll('textarea.code').forEach(ta => {
-    ta.addEventListener('scroll', () => { if(rec.stepOn) markStepBox(rec, rec.stepOn); }, { passive:true });
-  });
-}
-function markStepBox(rec, it){
-  const pane = stepEditorEl(rec);
-  if(!pane) return;
-  pane.querySelectorAll('.stepBox').forEach(e => e.remove());
-  if(!it) return;
-  const ta = pane.querySelector('textarea.code');
-  const nums = pane.querySelector('.lineNumsInner');
-  const first = nums && nums.children[it.start - 1];
-  const last = nums && nums.children[it.end - 1];
-  if(!first || !last) return;
-  /* 这一步可能在框外：先把它滚到看得见的地方，再画框。 */
-  if(ta && ta.scrollHeight > ta.clientHeight + 4){
-    const relTop = first.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-    if(relTop < 0 || relTop > pane.clientHeight - 28){
-      ta.scrollTop = Math.max(0, first.offsetTop - 28);
-    }
-  }
-  const er = pane.getBoundingClientRect();
-  const r1 = first.getBoundingClientRect();
-  const r2 = last.getBoundingClientRect();
-  const top = r1.top - er.top;
-  const h = r2.bottom - r1.top;
-  if(h <= 0) return;
-  const box = document.createElement('div');
-  box.className = 'stepBox';
-  box.style.top = Math.max(-2, top - 1) + 'px';
-  box.style.height = Math.max(8, Math.min(h + 2, pane.clientHeight + 4)) + 'px';
-  pane.appendChild(box);
-}
-function showStep(rec, payload, it, strip, chip){
-  strip.querySelectorAll('.stepChip').forEach(x => x.classList.remove('on'));
-  chip.classList.add('on');
-  rec.stepOn = it;
-  if(it.error){
-    rec.resBody.innerHTML = `<div class="errBox">${escapeHtml(it.error)}</div>`;
-    wireResultScrollbars(rec.resBody);
-    paintResultLayout(rec);
-    markStepBox(rec, it);
-    return;
-  }
-  const p = it.payload || { kind:'text', text:'这一步只是把值存进变量，没有要显示的表。' };
-  rec.resBody.innerHTML = renderPayloadCore(p, Object.assign({}, rec.stepMetaBase || {},
-    { code:it.code, start:it.start }));
-  attachChart(rec, p);
-  wireResultScrollbars(rec.resBody);
-  paintResultLayout(rec);
-  markStepBox(rec, it);
-}
-function paintStepStrip(rec, payload){
-  const card = rec.resCard || (rec.resBody && rec.resBody.parentElement);
-  if(!card) return;
-  const old = card.querySelector('.stepStrip');
-  if(old) old.remove();
-  clearStepBox(rec);
-  const items = stepItemsOf(payload);
-  rec.stepOn = null;
-  if(!items) return;
-  wireStepBoxScroll(rec);
-
-  const strip = document.createElement('div');
-  strip.className = 'stepStrip';
-  const mk = (head, text, bad) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'stepChip' + (bad ? ' bad' : '');
-    b.innerHTML = `<b>${head}</b>${escapeHtml(text)}`;
-    return b;
-  };
-  const all = mk(I18N_LOCALE === 'en' ? 'All' : '全部', items.length + (I18N_LOCALE === 'en' ? ' steps' : ' 步一起看'), false);
-  all.classList.add('on');
-  all.title = '回到一次看完全部步骤';
-  all.onclick = () => {
-    strip.querySelectorAll('.stepChip').forEach(x => x.classList.remove('on'));
-    all.classList.add('on');
-    rec.resBody.innerHTML = renderPayload(payload, rec.stepMetaBase);
-    attachChart(rec, payload);
-    wireResultScrollbars(rec.resBody);
-    rec.stepOn = null;
-    clearStepBox(rec);
-  };
-  strip.appendChild(all);
-  items.forEach((it, i) => {
-    const chip = mk(stepHead(i + 1), stepShort(it), !!it.error);
-    chip.title = '点一下：只看这一步算完是什么样子';
-    chip.onclick = () => showStep(rec, payload, it, strip, chip);
-    strip.appendChild(chip);
-  });
-  card.insertBefore(strip, rec.resBody);
-}
-
 function payloadSummary(p){
   if(!p) return '结果';
   const box = p.boxed ? '包着 · ' : '';
@@ -11603,7 +11472,7 @@ function addRow(opts = {}){
         <div class="codeEditor" data-lang="${l}">
           <pre class="codePaint" aria-hidden="true"><code class="codePaintInner"></code></pre>
           <div class="lineNums" aria-hidden="true"><div class="lineNumsInner"></div></div>
-          <textarea class="code" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="${LANG_META[l].ph}"></textarea>
+          <textarea class="code" data-lang="${l}" wrap="off" spellcheck="false" placeholder="${LANG_META[l].ph}"></textarea>
           <div class="multiCaretLayer" aria-hidden="true"></div>
           <div class="lineCommentPop" data-lang="${l}" hidden tabindex="-1">
             <div class="lineCommentPopHead">
@@ -13209,61 +13078,19 @@ function applyPendingLineBlock(rec, lang, ta){
     else delete comments[key];
   });
 }
-/* 一行代码会被 textarea 自动折成几条“视觉行”。行号 gutter 仍然按逻辑行编号，
-   但每一行要按它实际占的高度撑开，否则下面所有行号都会错位。
-   用一棵和 textarea 同字体、同宽度、同 white-space 的隐形尺子来量。 */
+/* 代码框不折行（textarea 上是 wrap="off"），一条逻辑行永远只占一条视觉行。
+   所以“第 n 行在哪儿”就是纯乘法，不再需要拿隐形尺子去猜这一行折没折。
+   以前那套做法必须让尺子和 textarea 的折行像素级一致，字体、缩放、滚动条差一点点
+   就会整块错一行，而且一错就往下传。 */
 function wrappedLineHeights(ta){
-  const value = String(ta.value || '');
-  const lines = value.split('\n');
-  const cs = getComputedStyle(ta);
-  const lh = parseFloat(cs.lineHeight) || 31.5;
-  const padL = parseFloat(cs.paddingLeft) || 0;
-  const padR = parseFloat(cs.paddingRight) || 0;
-  const rawWidth = (ta.clientWidth || 0) - padL - padR;
-  const width = Math.max(1, rawWidth);
-  const key = width + '|' + value;
-  if(ta._wrapKey === key && ta._wrapHeights) return ta._wrapHeights;
-  /* 大块文本（比如把几千行 AoC 输入塞进代码区）不逐行量：几千次强制布局会把主线程锁死。 */
-  if(lines.length > 400){
-    ta._wrapKey = key;
-    ta._wrapHeights = lines.map(() => lh);
-    return ta._wrapHeights;
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 31.5;
+  const count = Math.max(1, String(ta.value || '').split('\n').length);
+  if(ta._nowrapCount !== count || ta._nowrapLh !== lh){
+    ta._nowrapCount = count;
+    ta._nowrapLh = lh;
+    ta._nowrapHeights = new Array(count).fill(lh);
   }
-  /* 隐藏的语言面板宽度是 0；这时不必量，先按每行一条算，等它显示出来再重量。 */
-  if(rawWidth < 80){
-    ta._wrapKey = key;
-    ta._wrapHeights = lines.map(() => lh);
-    return ta._wrapHeights;
-  }
-  let m = ta._wrapMeasure;
-  if(!m){
-    m = document.createElement('div');
-    m.setAttribute('aria-hidden', 'true');
-    m.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;'
-      + 'display:block;box-sizing:border-box;padding:0;border:0;margin:0;overflow:hidden;';
-    ta.closest('.codeEditor')?.appendChild(m);
-    ta._wrapMeasure = m;
-  }
-  m.style.fontFamily = cs.fontFamily;
-  m.style.fontSize = cs.fontSize;
-  m.style.fontWeight = cs.fontWeight;
-  m.style.fontStyle = cs.fontStyle;
-  m.style.lineHeight = cs.lineHeight;
-  m.style.letterSpacing = cs.letterSpacing;
-  m.style.tabSize = cs.tabSize;
-  m.style.whiteSpace = 'pre-wrap';
-  m.style.overflowWrap = 'anywhere';
-  m.style.wordBreak = 'break-word';
-  m.style.width = width + 'px';
-  const heights = [];
-  for(let i = 0; i < lines.length; i++){
-    m.textContent = lines[i] || ' ';
-    const visualLines = Math.max(1, Math.round((m.offsetHeight || lh) / lh));
-    heights.push(visualLines * lh);
-  }
-  ta._wrapKey = key;
-  ta._wrapHeights = heights;
-  return heights;
+  return ta._nowrapHeights;
 }
 function refreshLineNums(ta){
   const editor = ta.closest('.codeEditor');
@@ -13684,8 +13511,15 @@ function fitCode(ta){
   ta.style.height = 'auto';
   // 展品模式（顶部「展示」+ 这一格标了展示）不封顶：40 行也给全，靠页面滚动看，不在框里滚。
   const full = !!(ta.closest('.labrow') && ta.closest('.labrow').classList.contains('codeFull'));
-  const want = ta.scrollHeight + 2;
+  // 不折行后高度就是“行数 × 行高 + 上下内边距”，比 scrollHeight 稳（不会被横向滚动条算进去）。
+  const cs = getComputedStyle(ta);
+  const lh = parseFloat(cs.lineHeight) || 31.5;
+  const lines = Math.max(1, String(ta.value || '').split('\n').length);
+  const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const want = Math.ceil(lines * lh + padV + 2);
   ta.style.height = (full ? Math.max(112, want) : Math.max(112, Math.min(760, want))) + 'px';
+  /* 有些平台会把横向滚动条算进高度里；真被吃掉一点就在这一步补回来，避免最后一行被盖住。 */
+  if(ta.scrollHeight > ta.clientHeight + 1) ta.style.height = (ta.offsetHeight + (ta.scrollHeight - ta.clientHeight)) + 'px';
   paintCode(ta);
   refreshLineNums(ta);
 }
@@ -14018,7 +13852,6 @@ async function runCardNow(rec, quiet, my, reportMode){
     attachChart(rec, payload);
     wireResultScrollbars(rec.resBody);
     storeResult(rec, runLang);
-    paintStepStrip(rec, payload);
     paintResultLayout(rec);
     S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
   }catch(e){
