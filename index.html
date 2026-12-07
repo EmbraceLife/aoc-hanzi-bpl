@@ -501,6 +501,7 @@
     scrollbar-color:#cdbb9e transparent}
   .diagItem.def .diagCode::-webkit-scrollbar{height:5px}
   .diagItem.def .diagCode::-webkit-scrollbar-thumb{background:#cdbb9e;border-radius:4px}
+  .diagItem.def[open] .diagHead{border-bottom:1px dashed #e8e1d2}
   .diagNoOut{flex:0 0 auto;color:#a08863;font-size:10px;white-space:nowrap}
   /* 行对齐时把定义行压到一行高度；展开的结果仍可撑开，不影响普通流 */
   /* 行对齐时，未展开的结果必须严格只占一条代码行的高度；
@@ -519,6 +520,8 @@
   .diagWrap.lineAligned .diagItem.bad .diagVal{background:#fdf7f4}
   .diagWrap.lineAligned .diagItem.bad .errBox{background:#fbefeb}
   .diagWrap.lineAligned .diagItem.def{background:transparent}
+  /* 展开的定义行也是浮层：必须是不透明白底，否则下面的行会透出来 */
+  .diagWrap.lineAligned .diagItem.def[open]{background:#fffdf8;z-index:5}
   summary.diagHead{list-style:none;cursor:pointer;user-select:none}
   summary.diagHead::-webkit-details-marker{display:none}
   summary.diagHead:before{content:'▸';color:#a69d8d;font-size:10px;flex:0 0 auto}
@@ -10350,21 +10353,28 @@ function payloadSummary(p){
   if(p.kind === 'noout') return p.label || '无输出';
   return '结果';
 }
+/* 「自定义函数 / 赋值」这一行：和其它结果行一模一样——一样折叠、一样钉在代码行上，
+   点开才展开逐步执行（把汉字写法翻成符号写法）。以前它是常开的一行外加一块
+   常驻的 .diagVal，比一条代码行高，就压到下面那条结果上了。 */
 function renderDefinitionItem(it, meta){
   const where = it.start === it.end ? `第 ${it.start} 行` : `第 ${it.start}–${it.end} 行`;
   const name = (it.payload && it.payload.name) || '';
   const type = (it.payload && it.payload.label) || '自定义函数';
-  const isDef = it.payload && it.payload.kind === 'definition';
   const rawCode = String(it.code || '').trim();
   const snippet = rawCode.split('\n').map(x => x.trim()).filter(Boolean).join(' ⏎ ');
   const label = `${where} · ${type}${name ? ` · ${name}` : ''}`;
-  const assign = it.payload && it.payload.kind === 'noout';
-  const step = assign && meta && meta.row >= 0 && stepAllowed(it.payload)
-    ? stepHostHTML({ ...meta, code: it.code || '', start: it.start }, false) : '';
-  return `<div class="diagItem def" data-line-start="${it.start}" data-line-end="${it.end}"><div class="diagHead"><span class="diagLeft"><span class="diagLabel">${escapeHtml(label)}</span>`
-    + `<code class="diagCode" title="${escapeHtml(snippet)}">${escapeHtml(snippet)}</code></span>`
-    + `<span class="diagNoOut">${isDef ? '定义 · 无输出' : '无输出'}</span></div>`
-    + (step ? `<div class="diagVal">${step}</div>` : '') + `</div>`;
+  const head = `<span class="diagLeft"><span class="diagLabel">${escapeHtml(label)}</span>`
+    + `<code class="diagCode" title="${escapeHtml(snippet)}">${escapeHtml(snippet)}</code></span>`;
+  const step = (meta && meta.row >= 0)
+    ? stepHostHTML({ ...meta, code: it.code || '', start: it.start }, true) : '';
+  if(!step){
+    // 真没有可展开的东西（旧存档里的孤立定义）：老实占一条代码行，不假装能展开。
+    return `<div class="diagItem def" data-line-start="${it.start}" data-line-end="${it.end}">`
+      + `<div class="diagHead">${head}<span class="diagNoOut">${escapeHtml(type)}</span></div></div>`;
+  }
+  return `<details class="diagItem def" data-line-start="${it.start}" data-line-end="${it.end}"`
+    + `><summary class="diagHead" title="点一下展开这一步">${head}<b class="diagToggle"></b></summary>`
+    + `<div class="diagVal">${step}</div></details>`;
 }
 /* 多行结果里如果每行都是同样数量的纯数字，就按列计算最宽的数字，
    在左边补空格再用等宽字体显示，让上下两行的第 1、2、3…个数字对齐。
@@ -13691,7 +13701,7 @@ function hydrateRestoredStep(rec, lang){
   const wrap = body.querySelector('.diagWrap');
   if(wrap){
     const chunks = splitCodeChunks(code);
-    wrap.querySelectorAll('details.diagItem, .diagItem.def').forEach(it => {
+    wrap.querySelectorAll('details.diagItem').forEach(it => {
       if(it.querySelector('.stepHost')) return;
       let val = it.querySelector('.diagVal');
       const isDef = it.classList.contains('def');

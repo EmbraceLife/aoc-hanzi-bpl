@@ -124,6 +124,41 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-08">2026-12-08</time><span>「自定义函数 / 赋值」那一行终于和别的结果行一样：默认收起，点一下或悬停才展开</span></h2>
+    <p>现象：把自定义函数赋给一个名字（<code>增三 是 进 承 进 承 进</code>）那一行，右边写着「无输出」，可它下面还挂着一块常开的逐步执行，压到了下一条结果上——第 2、3 行的卡片被它盖住。</p>
+    <p>根因很具体：这一行走的是另一套渲染（<code>renderDefinitionItem</code>），产出的是「常开的 div + 常驻的 <code>.diagVal</code>」，而不是别的行用的 <code>&lt;details&gt;</code>。量出来整条 <b>89px</b>，是 2.8 条代码行的高度；可下一条结果仍按 31.5px（一行）摆位置，于是多出来的 57.5px 就压了上去。同时它也不能点开/收起，因为根本不是 fold。</p>
+    <p>改法：不新做样式，直接归一到同一套行为。</p>
+    <ul>
+      <li><code>renderDefinitionItem</code> 改成和普通行一样的 <code>&lt;details class="diagItem def"&gt;</code>：<code>summary.diagHead</code> 里放「第 N 行 · 赋值 · 名字」加代码片段，右侧换成和别处一样的「展开 / 收起」，不再写「无输出」。</li>
+      <li>展开后里面就是原来的逐步执行（汉字写法 → 符号写法 + 这句在做什么），只是从「常开」变成「点开才出现」，并且用 <code>data-auto</code> 让面板在展开那一刻自动算好，不用再点第二次。</li>
+      <li>真没有可展开内容的孤立定义（老存档里那种）：老实占一行、右侧只写「自定义函数」，不假装能展开。</li>
+      <li>CSS 补两条：展开时改回不透明白底（否则浮层会透出下面的行）、<code>z-index:5</code>，行头下面加一条虚线分隔。</li>
+      <li><code>hydrateRestoredStep</code> 的选择器从「<code>details.diagItem, .diagItem.def</code>」收成 <code>details.diagItem</code>——现在所有能展开的行都是 <code>details</code>，不会再给老式 div 硬塞一块常驻 <code>.diagVal</code>。</li>
+    </ul>
+    <p>实测（1440 宽真实页面，改前 / 改后各起一份对照）：改前这一条 <b>89px</b>，下一条行头只隔 31.5px，重合约 57.5px；改后收起态 <b>33.5px</b>（31.5 行高 + 上下各 1px 虚线），三行结果的行头间距依次 <b>31.5 / 31.5</b>，与代码第 1、2、3 行严丝合缝。点开后变成 168px 的浮层、不透明底、<code>z-index:5</code>，逐步执行面板自动出内容；鼠标直接移进去也会像别的行一样整条飘出来。顺手验了「全部展开」开关和出错行下推：都照原样工作。</p>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-08">2026-12-08</time><span>分享 Token 不再天天重贴：从 sessionStorage 挪到 localStorage，失焦即存，另给一个「忘掉」</span></h2>
+    <p>现象：本地 <code>bash start.sh</code> 起站，隔一天再分享 Experiment，弹窗里的 Token 输入框又是空的，得重新粘贴一次。</p>
+    <p>根因有四层，叠在一起才显得「它总在忘」：</p>
+    <ul>
+      <li><b>存错了地方</b>：Token 一直存在 <code>sessionStorage</code>（<code>aoc:v1:gistToken</code> / <code>aoc:v1:giteeToken</code>）。这东西只活在一个标签页的内存里，标签一关、浏览器一重启就归零，根本没落到硬盘。</li>
+      <li><b>每次都开新标签页</b>：<code>start.sh</code> 末尾一句 <code>open "http://localhost:$PORT"</code>，每次起站都是一个全新标签页；新标签页的 <code>sessionStorage</code> 天生是空的。</li>
+      <li><b>origin 分裂</b>：<code>localhost:8792</code> 和 <code>127.0.0.1:8932</code> 在浏览器眼里是两个不同站点，存储互不相通；换端口也一样。</li>
+      <li><b>只在发布成功后才写</b>：<code>shareRememberToken()</code> 原来挂在 API 成功之后，贴了但报错/取消，这次输入就白贴。</li>
+    </ul>
+    <p>改法：</p>
+    <ul>
+      <li><code>shareTokenStored()</code> / <code>shareRememberToken()</code> 改走 <code>localStorage</code>，键名不变；读的时候顺带兜一下旧的 sessionStorage，老标签页里贴过的不用重贴，写的时候把旧键清掉，保证只有一个来源。</li>
+      <li>输入框 <b>失焦即存</b>（点「创建/更新」按钮时 blur 先于 click），回车提交也先存再发——这次发布失败也不丢。</li>
+      <li>新增「忘掉这台机器记住的 Token」：清掉存储、清空输入框、按钮自己藏起来；同源其它标签页也一起失效。</li>
+      <li>五处提示文案从「只在当前标签页的 sessionStorage 里记住」改成「记在这台机器的 localStorage 里，关标签页、重启浏览器都还在（换端口或清缓存要重贴一次）」。</li>
+    </ul>
+    <p>实测（无头 Chrome，真实弹窗）：粘贴后失焦 → <code>localStorage</code> 有值、<code>sessionStorage</code> 为空；刷新同一标签页 → 弹窗自动带出；新开一个同源标签页 → 也带出；点「忘掉」→ 两个标签页同时清空。代价说清楚：Token 明文存在本机浏览器里（只有 gist 权限、只在你自己的机器上），介意就点一下「忘掉」。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-07">2026-12-07</time><span>代码区不再折行：一条注释就是一行，结果卡重新逐行对齐</span></h2>
     <p>现象：Experiment 里一条长注释，代码区会自己折成两排；这时左边结果卡整排往下错位——折一条偏一行，折三条偏三行。几张截图里分别偏过 2 行和 5 行。</p>
     <p>查下来是两件独立的事叠在一起，而折行是主犯：</p>
@@ -1929,7 +1964,7 @@
     <p data-en="<b>Copyright</b>: this site was created by Kenny(深度碎片) in 2026. Personal, non-commercial sharing and reposting are welcome with credit and a link; for commercial use, ask for written permission first."><b>版权</b>：本站由 Kenny(深度碎片) 于 2026 年创建；个人学习、非商业分享和转载，保留署名和链接即可；任何商业用途，请先取得我的书面许可。</p>
   </section>
 
-  <div class="end" data-en="Last updated: 2026-12-07 · Older entries come from the BPL Series <code>changelog.html</code> · New entries are kept in <code>advent_of_code/progress.html</code>">最后更新：2026-12-07 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
+  <div class="end" data-en="Last updated: 2026-12-08 · Older entries come from the BPL Series <code>changelog.html</code> · New entries are kept in <code>advent_of_code/progress.html</code>">最后更新：2026-12-08 · 旧日志来自 BPL Series <code>changelog.html</code> · 新日志记在 <code>advent_of_code/progress.html</code></div>
 </div>
 <script>
 (function(){
