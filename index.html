@@ -1014,6 +1014,7 @@
   .shareTokenCta{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border:1px solid #d9b28d;border-radius:9px;background:#f7e8d9;color:#7a431f!important;font-size:12px;font-weight:700;text-decoration:none!important}
   .shareTokenCta:hover{background:#f1dcc8;border-color:#c98d5e}
   .shareTokenManage{font-size:11.5px;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+  .shareTokenForget{border:0;background:none;padding:0;font:inherit;cursor:pointer;color:var(--muted)}
   .shareTokenGuide code{font:inherit;padding:1px 4px;border-radius:4px;background:#f1e4d6;color:#6d3a19}
   .shareStatus{min-height:20px;border-top:1px dashed var(--line);padding-top:10px;font-size:11.5px;line-height:1.6;color:var(--muted);word-break:break-all}
   .shareStatus.bad{color:#a84422}
@@ -1803,6 +1804,7 @@
       <div class="shareTokenActions">
         <a class="shareTokenCta" id="shareTokenCreate" href="https://github.com/settings/tokens/new?scopes=gist&amp;description=AoC%20Experiment%20Share" target="_blank" rel="noopener">去 GitHub 创建 Token ↗</a>
         <a class="shareTokenManage" id="shareTokenManage" href="https://github.com/settings/tokens" target="_blank" rel="noopener">管理已有 Token</a>
+        <button type="button" class="shareTokenManage shareTokenForget" id="shareTokenForget" hidden>忘掉这台机器记住的 Token</button>
       </div>
       <div class="shareTokenGuide" id="githubTokenGuide">
         <details>
@@ -1826,7 +1828,7 @@
           <p>Gitee 的令牌入口在“个人设置 → 安全设置 → 私人令牌”。官方帮助：<a href="https://help.gitee.com/repository/base/%E6%96%B0%E5%BB%BA%E4%BB%93%E5%BA%93/" target="_blank" rel="noopener">Gitee 帮助 · 新建仓库</a>；API 文档：<a href="https://gitee.com/api/v5/doc_json" target="_blank" rel="noopener">Gitee OpenAPI</a>。</p>
         </details>
       </div>
-      <div class="shareTokenHint" id="shareTokenHint">Token 只在当前标签页的 sessionStorage 里记住，不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。</div>
+      <div class="shareTokenHint" id="shareTokenHint">Token 记在这台机器的 localStorage 里，关标签页、重启浏览器都还在（换端口或清缓存要重贴一次）；不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。</div>
       <div class="shareStatus" id="shareStatus">还没有创建分享。</div>
       <div class="shareResult" id="shareResult" hidden>
         <label class="shareField">本地 localhost
@@ -5377,7 +5379,7 @@ function openExperimentShare(rec){
   }
   const token = $('#shareToken');
   if(token){
-    token.value = shareTokenFromSession(activeShareProvider());
+    token.value = shareTokenStored(activeShareProvider());
     setTimeout(() => { try{ token.focus(); }catch(e){} }, 60);
   }
   modal.classList.add('on');
@@ -6226,14 +6228,23 @@ function showShareGistLink(gistId, htmlUrl, provider){
   a.textContent = href;
   gistLink.appendChild(a);
 }
-function shareTokenFromSession(provider){
-  try{ return sessionStorage.getItem(shareTokenKey(provider || activeShareProvider())) || ''; }catch(e){ return ''; }
+/* Token 记在这台机器的 localStorage 里：关标签页、重启浏览器都还在。
+   读的时候顺带兜一下旧的 sessionStorage，老标签页里贴过的不用重贴。 */
+function shareTokenStored(provider){
+  const key = shareTokenKey(provider || activeShareProvider());
+  try{ const v = localStorage.getItem(key); if(v) return v; }catch(e){}
+  try{ return sessionStorage.getItem(key) || ''; }catch(e){ return ''; }
 }
 function shareRememberToken(token, provider){
+  const key = shareTokenKey(provider || activeShareProvider());
   try{
-    const key = shareTokenKey(provider || activeShareProvider());
-    if(token) sessionStorage.setItem(key, token);
-    else sessionStorage.removeItem(key);
+    if(token){
+      localStorage.setItem(key, token);
+      try{ sessionStorage.removeItem(key); }catch(e){}
+    }else{
+      localStorage.removeItem(key);
+      try{ sessionStorage.removeItem(key); }catch(e){}
+    }
   }catch(e){}
 }
 function shareByteSize(text){
@@ -6264,6 +6275,8 @@ function renderShareProviderUI(){
   const hint = $('#shareTokenHint');
   const cta = $('#shareTokenCreate');
   const manage = $('#shareTokenManage');
+  const forget = $('#shareTokenForget');
+  if(forget) forget.hidden = !shareTokenStored(provider);
   if(provider === 'gitee'){
     if(note) note.innerHTML = expMode
       ? 'Gitee 公开代码仓：国内访问更稳；第一次分享会创建一个公开仓库，里面只放这一格的 <b>.exp.md</b>。之后修改再分享，会更新同一个仓库，旧版本留在 commit 历史里。需要 Gitee 账号和 <b>projects</b> 权限的私人令牌。'
@@ -6273,8 +6286,8 @@ function renderShareProviderUI(){
     if(guideGithub) guideGithub.hidden = true;
     if(guideGitee) guideGitee.hidden = false;
     if(hint) hint.textContent = expMode
-      ? 'Token 只在当前标签页的 sessionStorage 里记住，只发给 gitee.com。公开仓库会公开这一格实验的代码和行注释，请不要把 Token 写进代码或分享内容。'
-      : 'Token 只在当前标签页的 sessionStorage 里记住，只发给 gitee.com。公开仓库会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。';
+      ? 'Token 记在这台机器的 localStorage 里，关标签页、重启浏览器都还在（换端口或清缓存要重贴一次）；只发给 gitee.com。公开仓库会公开这一格实验的代码和行注释，请不要把 Token 写进代码或分享内容。'
+      : 'Token 记在这台机器的 localStorage 里，关标签页、重启浏览器都还在（换端口或清缓存要重贴一次）；只发给 gitee.com。公开仓库会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。';
     if(cta){ cta.textContent = '去 Gitee 创建令牌 ↗'; cta.href = 'https://gitee.com/profile/personal_access_tokens'; }
     if(manage){ manage.textContent = '管理已有令牌'; manage.href = 'https://gitee.com/profile/personal_access_tokens'; }
     if(create && !create.disabled) create.textContent = expMode
@@ -6293,8 +6306,8 @@ function renderShareProviderUI(){
     if(guideGithub) guideGithub.hidden = false;
     if(guideGitee) guideGitee.hidden = true;
     if(hint) hint.textContent = expMode
-      ? 'Token 只在当前标签页的 sessionStorage 里记住，不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开这一格实验的代码和行注释，请不要把 Token 写进代码或分享内容。'
-      : 'Token 只在当前标签页的 sessionStorage 里记住，不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。';
+      ? 'Token 记在这台机器的 localStorage 里，关标签页、重启浏览器都还在（换端口或清缓存要重贴一次）；不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开这一格实验的代码和行注释，请不要把 Token 写进代码或分享内容。'
+      : 'Token 记在这台机器的 localStorage 里，关标签页、重启浏览器都还在（换端口或清缓存要重贴一次）；不会发到除 api.github.com 以外的任何地方。公开 Gist 会公开代码、题目数据和动画，请不要把 Token 写进代码或分享内容。';
     if(cta){ cta.textContent = '去 GitHub 创建 Token ↗'; cta.href = 'https://github.com/settings/tokens/new?scopes=gist&description=AoC%20Experiment%20Share'; }
     if(manage){ manage.textContent = '管理已有 Token'; manage.href = 'https://github.com/settings/tokens'; }
     if(create && !create.disabled) create.textContent = expMode
@@ -6337,7 +6350,7 @@ function openShareModal(opts){
   renderShareProviderUI();
   const token = $('#shareToken');
   if(token){
-    token.value = shareTokenFromSession(activeShareProvider());
+    token.value = shareTokenStored(activeShareProvider());
     setTimeout(() => { try{ token.focus(); }catch(e){} }, 60);
   }
   const provider = activeShareProvider();
@@ -14229,7 +14242,24 @@ async function boot(){
     if(id && rev) location.href = sharePageUrl(id, rev, provider);
   });
   $('#shareModal').addEventListener('click', e => { if(e.target === $('#shareModal')) closeShareModal(); });
-  $('#shareToken').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); createShareGist(); } });
+  // Token 一离开输入框就存：点“创建/更新”按钮时 blur 先于 click 触发，
+  // 所以就算这次发布失败了，Token 也已经记住，下次不用再贴。
+  $('#shareToken').addEventListener('blur', () => {
+    const v = String($('#shareToken').value || '').trim();
+    if(v){
+      shareRememberToken(v);
+      const f = $('#shareTokenForget');
+      if(f) f.hidden = false;
+    }
+  });
+  $('#shareToken').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); const v = String($('#shareToken').value || '').trim(); if(v){ shareRememberToken(v); const f = $('#shareTokenForget'); if(f) f.hidden = false; } createShareGist(); } });
+  $('#shareTokenForget').addEventListener('click', () => {
+    shareRememberToken('');
+    $('#shareToken').value = '';
+    $('#shareTokenForget').hidden = true;
+    setShareStatus('已忘掉这台机器记住的 Token，下次要用时得重新粘贴一次。', false);
+    try{ $('#shareToken').focus(); }catch(e){}
+  });
   $('#studyLoadCurrent').addEventListener('click', loadCurrentStudy);
   $('#studyNew').addEventListener('click', startNewStudy);
   $('#studyRunAll').addEventListener('click', runAllCodeBlocks);
