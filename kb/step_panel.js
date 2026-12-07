@@ -1024,7 +1024,7 @@ window.AOC_STEP = (() => {
     const seed0 = cfg.getSeed ? cfg.getSeed(info.row, raw, info.lang, info.start) : [];
     const key = planKey(info, raw, seed0);
     let plan = (!force && planCache.get(key)) || null;
-    if (plan) { drawPlan(plan, host, info, raw, symCode); return; }
+    if (plan) { drawPlan(plan, host, info, raw, symCode); addStructure(host, raw); return; }
     body.innerHTML = '<div class="stepNote">正在展开这一步…</div>';
     try {
       const seed = seed0;
@@ -1059,6 +1059,58 @@ window.AOC_STEP = (() => {
     try { host.__plan = plan; } catch (e) {}
     if (!plan.fromTrace) rememberPlan(key, plan);
     drawPlan(plan, host, info, raw, symCode);
+    addStructure(host, raw);
+  }
+
+  /* ── 结构树：只挂在「名字 是 …」这种定义/赋值行上 ──────────
+    别的行一根汗毛都不动。树由引擎画（trees 开关临时打开又关回），
+     所以这里只借“正在用的那个会话”，有别的格在跑就先不画。 */
+  function addStructure(host, raw) {
+    const body = host && host.querySelector('.stepBody');
+    if (!body) return;
+    const old = body.querySelector('.stepStruct');
+    if (old) old.remove();
+    const TREE = window.AOC_TREE;
+    if (!TREE) return;
+    let live = null;
+    try { live = cfg.getLiveSession ? cfg.getLiveSession() : null; } catch (e) { live = null; }
+    if (!live) return;
+    let out = null;
+    try { out = TREE.of(live, cfg.prefix || '', raw); } catch (e) { out = null; }
+    if (!out) return;
+    const block = h('div', { class: 'stepStruct' });
+    block.append(h('div', { class: 'stepStructHead' }, '结构'));
+    /* 树是前端画的：只把每行的「枝位 + 名字」交给 CSS，线由边框生成，
+       这样行高放开给汉字，竖线也不会断。 */
+    const treeBox = text => {
+      const box = h('div', { class: 'stepTree' });
+      const rows = TREE.rowsOf ? TREE.rowsOf(text) : [];
+      if (!rows.length) { box.append(h('div', { class: 'tvRow' }, h('span', { class: 'tvLabel' }, text))); return box; }
+      for (const row of rows) {
+        const line = h('div', { class: 'tvRow' });
+        for (const t of row.ticks) line.append(h('span', { class: 'tvTick' + (t ? ' ' + t : '') }));
+        line.append(h('span', { class: 'tvLabel' }, row.label));
+        box.append(line);
+      }
+      return box;
+    };
+    if (out.hz || out.apl) {
+      /* 两棵树并排：一样的形状，一行一行对得上，汉字看右边符号、符号看左边汉字。 */
+      const grid = h('div', { class: 'stepTreeGrid' });
+      for (const [tag, text] of [['汉字', out.hz], ['符号', out.apl]]) {
+        if (!text) continue;
+        const col = h('div', { class: 'tvCol' });
+        col.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text));
+        grid.append(col);
+      }
+      block.append(grid);
+      if (out.cut) block.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${out.lines} 行）。`));
+    } else if (out.kind === 'source') {
+      block.append(h('div', { class: 'stepTreeNote' }, '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。'));
+    } else {
+      return;
+    }
+    body.append(block);
   }
 
   function drawPlan(plan, host, info, raw, symCode) {

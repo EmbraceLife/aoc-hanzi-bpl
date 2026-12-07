@@ -1,0 +1,115 @@
+/* AoC · 函数结构树
+   「自定义函数 / 赋值」那一行的逐步面板里，除了汉字 ⇄ 符号的代码对照，
+   再补两张结构图：让引擎自己把函数画成树（汉字一张、符号一张）。
+
+   两条硬约束，都是引擎的脾气，绕不过去：
+   1. •prefs 是整个进程共用一把尺子。想把函数显示成树，只能临时把 trees 打开，
+      看完立刻关回去；中间不许 await，否则别的格正好跑起来就会沾上这个设置。
+   2. 引擎背后只有一份工作区：new Session() 会把用户的变量清空。
+      所以这里只借正在用的那个会话，绝不自己新开一个。 */
+window.AOC_TREE = (() => {
+  'use strict';
+
+  const MAX_CHARS = 6000;     // 一棵树通常几十到几百字符，这里只是兜底
+  const MAX_LINES = 32;       // 太高的树截断，别把结果卡撑穿
+  const TREE_MARK = /[├└│]/;  // 引擎画树一定带这几个枝丫；没有就不是树
+
+  /* 跑一段代码，只收显示文本。出错也不抛，交回调用方决定怎么办。 */
+  function run(sess, code) {
+    let text = '', err = null;
+    try {
+      const e = sess.run(code, ev => {
+        const t = ev && ev.data && ev.data['text/plain'];
+        if (t != null && text.length <= MAX_CHARS) text += String(t);
+      });
+      if (e) err = String((e && (e.display || e.message)) || e);
+    } catch (x) { err = String((x && (x.display || x.message)) || x); }
+    return { text, err };
+  }
+
+  /* 现在这两个开关是什么：trees 开没开、notation 是哪种字形。
+     •prefs ⍬ 原样打出来的记录形如 ["box":假 "trees":假 … "notation":"apl" …]，
+     真/假 会跟着 notation 变成汉字，所以两种写法都认。 */
+  function readPrefs(sess) {
+    const { text } = run(sess, '•prefs ⍬');
+    const t = text.match(/"trees":\s*(真|假|\$t|\$f|1|0)/);
+    const n = text.match(/"notation":"([^"]+)"/);
+    return { trees: !!(t && /真|\$t|1/.test(t[1])), notation: n ? n[1] : 'apl' };
+  }
+
+  /* 「名字 是 …」「名字 ← …」里的名字。别的行（出是、注释、纯表达式）一概不认。 */
+  function nameOf(code) {
+    const m = String(code || '').trim().match(/^([^\s]+?)\s*(?:是|←)\s*[\s\S]+$/);
+    return m ? m[1].trim() : '';
+  }
+
+  /* 截断得太长的树：只留前面的行，末尾补一个省略号。 */
+  function clip(text) {
+    const lines = String(text || '').replace(/\s+$/,'').split('\n');
+    if (lines.length <= MAX_LINES) return { text: lines.join('\n'), cut: false, lines: lines.length };
+    return { text: lines.slice(0, MAX_LINES).join('\n') + '\n…', cut: true, lines: lines.length };
+  }
+
+  /* 就这一件事：给我会话和那一行的代码，我把两张树算出来。
+     返回 null 表示这一行不是「名字 是 …」，不用挂结构。
+     kind：
+       'tree'   —— 引擎真给了树（拼出来的函数，点叉、组合、fork 这些）
+       'source' —— 函数是 { … } 直接写的，引擎把源码本身当结构，没有第二棵树
+       ''       —— 显示出来的不是函数（比如赋值的是个数值），就别硬画 */
+  function of(sess, prefix, code) {
+    const name = nameOf(code);
+    if (!name || !sess) return null;
+    const before = readPrefs(sess);
+    const P = prefix + '•prefs ["hanzi_aliases":$t "notation":"';
+    let hz = '', apl = '';
+    try {
+      apl = run(sess, P + 'apl" "trees":$t] ◇ ' + name).text;
+      hz  = run(sess, P + 'simplified" "trees":$t] ◇ ' + name).text;
+    } finally {
+      /* 一定要还回去：trees 和 notation 都恢复成进来时的样子。
+         只动这两个，别的设置（hanzi_aliases 之类）一根汗毛都不碰。 */
+      run(sess, '•prefs ["trees":$' + (before.trees ? 't' : 'f') + ' "notation":"' + before.notation + '"] ◇');
+    }
+    const aplOn = TREE_MARK.test(apl), hzOn = TREE_MARK.test(hz);
+    if (!aplOn && !hzOn) {
+      /* { … } 直接写的函数，引擎显示出来就是那段源码本身（有时干脆一个字都不显示），
+         没有分叉可画。认出来就说一句实话，别让它悄悄空着。 */
+      const src = /^\s*\{/.test(hz) || /^\s*\{/.test(apl) || /(?:是|←)\s*\{/.test(String(code || ''));
+      return { name, kind: src ? 'source' : '', hz: '', apl: '', cut: false, lines: 0 };
+    }
+    const h = clip(hz), a = clip(apl);
+    return {
+      name, kind: 'tree',
+      hz: hzOn ? h.text : '', apl: aplOn ? a.text : '',
+      cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
+    };
+  }
+
+  /* 把引擎画好的树切成一行一行，交给前端用 CSS 画枝丫。
+     为什么不用原来的字符：`│ ├ └` 这些线段的字身高度和汉字不一样，
+     行高一放大，竖线就断成一截一截，看着像坏了。改成自己画线，
+     行高想多大都行，线永远是连着的。 */
+  function rowsOf(text) {
+    const lines = String(text || '').split('\n');
+    const rows = [];
+    for (const line of lines) {
+      const chars = Array.from(line);
+      const ticks = [];
+      let i = 0;
+      while (i + 3 <= chars.length) {
+        const g = chars[i] + chars[i + 1] + chars[i + 2];
+        if (g[0] === '├') { ticks.push('el'); i += 3; continue; }   // 有下一枝：上接、右转
+        if (g[0] === '└') { ticks.push('end'); i += 3; continue; }  // 最后一枝：上接、右转、不再往下
+        if (g[0] === '│') { ticks.push('v'); i += 3; continue; }    // 只是竖线：上下都要连
+        if (g === '   ') { ticks.push(''); i += 3; continue; }      // 空位：什么都不画
+        break;
+      }
+      const label = chars.slice(i).join('').replace(/\s+$/, '');
+      if (!label && !ticks.length) continue;
+      rows.push({ ticks, label });
+    }
+    return rows;
+  }
+
+  return { of, nameOf, rowsOf };
+})();

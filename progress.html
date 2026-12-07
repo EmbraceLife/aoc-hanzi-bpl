@@ -124,6 +124,26 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-08">2026-12-08</time><span>自定义函数的结果里多了一张「结构图」：汉字一棵、符号一棵，并排摆着对照</span></h2>
+    <p>现象：自定义函数那一行展开后，只有「汉字写法 → 符号写法」这一行对照。<code>增三 是 进 承 进 承 进</code> 到底是先加三再取大、还是三连取大，看代码要靠自己在脑子里拆括号。SolveIt 里同一个函数会画一棵 <code>├─ └─ │</code> 的树，一眼就看出谁套在谁里面——AoC 这边没有。</p>
+    <p>查下来是「树其实一直在，只是没人去问它」：</p>
+    <ul>
+      <li>树由引擎的 <code>trees</code> 开关管（<code>•prefs ["trees":1]</code>），默认关掉，显示的是函数的一行写法。开关一开，<code>session.rs</code> 里那条 <code>display_function</code> 就会把 <code>f.tree().render()</code> 打出来。</li>
+      <li>树拿不到另一个办法：函数不能跨进 JS（<code>eval('增三')</code> 直接报 <code>a function or operator can't cross into JavaScript</code>），只能借「显示」这个副作用，把 <code>•prefs</code> 打开、显示一遍名字、再关回去。</li>
+      <li>两个硬约束：<code>•prefs</code> 是<b>整进程全局</b>的，开了必须立刻换回，中间不许 await；引擎背后只有<b>一份</b>全局工作区，绝不能 <code>new Session()</code>（那会把用户自己的变量清空），有格子在跑时就先不画。</li>
+    </ul>
+    <p>改法：</p>
+    <ul>
+      <li>新文件 <code>kb/tree_view.js</code>：先读 <code>•prefs ⍬</code> 记下当前 <code>trees</code> 和 <code>notation</code>，再依次用 <code>"notation":"apl"</code> 和 <code>"simplified"</code> 各显示一次这个名字，拿到符号树和汉字树，最后在 <code>finally</code> 里把这两项还原（别整份回写 <code>•prefs</code>，<code>hanzi_aliases</code> 会因缺 leading 声明报错）。树太长就截到 32 行、末尾补「…」并注明总行数。</li>
+      <li><code>kb/step_panel.js</code> 里加 <code>addStructure</code>：在「逐步执行」下面加一块「结构」，两颗树并排（左边汉字、右边符号），形状一行一行对得上，<code>承 ↔ ∘</code>、<code>达 ↔ ≥</code> 横向就能比。</li>
+      <li>枝丫不用字：引擎打出来的 <code>│ ├ └</code> 字身高度和汉字不一致，行高一放开竖线就断成一截一截。改成前端自己画——每格一个 <code>span.tvTick</code>，竖线是左边框、转弯是一截上边框。行高想开多大都行，线始终连着，汉字也不再被挤成一团。</li>
+      <li><code>{ … }</code> 直接写出来的函数没有树（引擎给它画的「树」就是源码本身，有时干脆什么都不显示），这时候只写一句实话，不硬造一棵假树。</li>
+      <li>只管自定义函数那一行；普通赋值、普通结果一律照旧，一个字没动。</li>
+    </ul>
+    <p>实测（无头 Chrome + 0.1.101 真实 wasm，1440 宽）：<code>增三 是 进 承 进 承 进</code> 展开后，汉字树是 <code>承 / ├─ 承 / │ ├─ 达 / │ └─ 达 / └─ 达</code>，符号树是 <code>∘ / ├─ ∘ / │ ├─ ≥ / │ └─ ≥ / └─ ≥</code>，两块并排、行行对齐；整块高 157px（两张树横着排比竖着摞省了一半）。<code>{ 承 乘 }</code> 那种闭包给的是说明句，不是假树。跑完会检查 <code>trees</code> / <code>notation</code> 已还原，后面再跑普通代码不受影响。悬停时这一条会整段飘出来（原有 peek 逻辑），树不会被结果卡的小窗裁掉。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-08">2026-12-08</time><span>「自定义函数 / 赋值」那一行终于和别的结果行一样：默认收起，点一下或悬停才展开</span></h2>
     <p>现象：把自定义函数赋给一个名字（<code>增三 是 进 承 进 承 进</code>）那一行，右边写着「无输出」，可它下面还挂着一块常开的逐步执行，压到了下一条结果上——第 2、3 行的卡片被它盖住。</p>
     <p>根因很具体：这一行走的是另一套渲染（<code>renderDefinitionItem</code>），产出的是「常开的 div + 常驻的 <code>.diagVal</code>」，而不是别的行用的 <code>&lt;details&gt;</code>。量出来整条 <b>89px</b>，是 2.8 条代码行的高度；可下一条结果仍按 31.5px（一行）摆位置，于是多出来的 57.5px 就压了上去。同时它也不能点开/收起，因为根本不是 fold。</p>

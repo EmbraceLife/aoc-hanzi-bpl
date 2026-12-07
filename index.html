@@ -1260,6 +1260,29 @@
   .stepSub{margin-top:2px;padding-left:4px;gap:7px}
   .stepNote{font-size:.82rem;line-height:1.5;color:var(--step-muted)}
   .stepHost .stepNote{margin:6px 0}
+  /* 结构树：引擎自己画的树，等宽、不折行（一折行枝丫就错位）、长了横向滚。 */
+  .stepStruct{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
+  .stepStructHead{font-size:.72rem;font-weight:600;letter-spacing:.08em;color:var(--step-faint);margin-bottom:5px}
+  /* 枝丫要连着：树用一套自带宽度的等宽字体，行高贴近 1，竖线才不会断成一截一截。 */
+  .stepTreeGrid{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,max-content);gap:4px 30px;align-items:start;justify-content:start}
+  .tvCol{min-width:0}
+  .stepTreeTag{display:inline-block;padding:0 6px;margin-bottom:3px;border:1px solid #e8e1d2;border-radius:5px;
+    background:#f5efe2;font:12px/1.55 var(--sans);color:#8d806b}
+  .stepTree{min-width:0;font-family:Menlo,Consolas,'Liberation Mono',ui-monospace,monospace;
+    font-size:13px;line-height:1.55;color:#2f2a22;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+  /* 枝丫自己画：竖线是一格高的左边框，转弯是一截上边框。行高随便开，线始终连着。 */
+  .tvRow{display:flex;align-items:center;white-space:pre}
+  .tvTick{position:relative;flex:0 0 auto;width:1.15em;height:1.55em}
+  .tvTick.v::before,.tvTick.el::before,.tvTick.end::before{
+    content:'';position:absolute;left:.5em;top:0;border-left:1px solid #c9bda5}
+  .tvTick.v::before{height:100%}
+  .tvTick.el::before,.tvTick.end::before{height:50%}
+  .tvTick.el::after,.tvTick.end::after{
+    content:'';position:absolute;left:.5em;top:50%;width:.62em;border-top:1px solid #c9bda5}
+  .tvLabel{flex:0 0 auto;margin-left:.22em;color:#2f2a22}
+  /* 窄屏（手机）就上下摞起来，不挤成两小条 */
+  @media (max-width:640px){ .stepTreeGrid{grid-template-columns:minmax(0,1fr)} }
+  .stepTreeNote{font-size:.76rem;line-height:1.5;color:#8d806b;margin-top:5px}
   /* 「精确展开这一步」：默认不现场重算，点了才硬算一次（算完就记住）。 */
   .stepPreciseRow{list-style:none;margin:4px 0 2px}
   .stepPrecise{border:1px solid #d8cdb8;background:#fffaf0;color:#7a5a30;border-radius:999px;
@@ -1927,7 +1950,8 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.186"></script>
+<script src="kb/step_panel.js?v=0.1.187"></script>
+<script src="kb/tree_view.js?v=0.1.187"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
