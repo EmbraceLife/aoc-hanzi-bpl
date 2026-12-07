@@ -51,20 +51,28 @@ window.AOC_TREE = (() => {
   }
 
   /* 就这一件事：给我会话和那一行的代码，我把两张树算出来。
-     返回 null 表示这一行不是「名字 是 …」，不用挂结构。
+     返回 null 表示这一行不是函数，不用挂结构。
+     opts.bare：这一行本身就是函数（`退 承 进` 这种拼出来的动作，没起名字）。
+                引擎显示「一个函数值」和显示「一个函数名」是同一套程序，
+                所以直接把这一行原样显示一遍，树就出来了。
      kind：
        'tree'   —— 引擎真给了树（拼出来的函数，点叉、组合、fork 这些）
        'source' —— 函数是 { … } 直接写的，引擎把源码本身当结构，没有第二棵树
        ''       —— 显示出来的不是函数（比如赋值的是个数值），就别硬画 */
-  function of(sess, prefix, code) {
+  function of(sess, prefix, code, opts) {
+    if (!sess) return null;
+    const bare = !!(opts && opts.bare);
     const name = nameOf(code);
-    if (!name || !sess) return null;
+    if (!name && !bare) return null;
+    /* 有名字就显示名字；没名字就把整行括起来显示——括号保证「承 加」这种
+       两个词的组合不会被当成并列的两项。 */
+    const expr = name ? name : '(' + String(code || '').trim() + ')';
     const before = readPrefs(sess);
     const P = prefix + '•prefs ["hanzi_aliases":$t "notation":"';
     let hz = '', apl = '';
     try {
-      apl = run(sess, P + 'apl" "trees":$t] ◇ ' + name).text;
-      hz  = run(sess, P + 'simplified" "trees":$t] ◇ ' + name).text;
+      apl = run(sess, P + 'apl" "trees":$t] ◇ ' + expr).text;
+      hz  = run(sess, P + 'simplified" "trees":$t] ◇ ' + expr).text;
     } finally {
       /* 一定要还回去：trees 和 notation 都恢复成进来时的样子。
          只动这两个，别的设置（hanzi_aliases 之类）一根汗毛都不碰。 */

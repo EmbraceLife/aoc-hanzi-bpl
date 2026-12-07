@@ -14,6 +14,10 @@ window.AOC_STEP = (() => {
   /* 另一道闸：这一行本身就贵（>0.8 秒），现场拆每一步只会更贵。 */
   const TRACE_CHUNK_MS = 800;
   const secs = ms => (Number(ms) || 0) / 1000;
+  /* 引擎把函数值交给 JS 时一定报这句。这不是“算错了”，而是“这一句算出来的是一个动作”。
+     碰见它就别当错误写出来，前后都得当成函数处理。 */
+  const FN_CROSS = /cross into JavaScript|can't cross/i;
+  const isFnCross = msg => FN_CROSS.test(String(msg || ''));
   const configure = c => { cfg = Object.assign(cfg, c || {}); };
 
   const h = (tag, attrs, ...kids) => {
@@ -626,25 +630,32 @@ window.AOC_STEP = (() => {
         const text = cps.slice(ls, le).join('');
         if (!text.trim()) continue;
         const rawLine = rawCps.length === cps.length ? rawCps.slice(ls, le).join('') : text;
-        let value, err = null;
+        let value, err = null, onlyFn = false;
         try { value = walk.eval(prefix + engineCode(rawLine)); }
-        catch (e) { err = String((e && e.message) || e).split('\n')[0]; }
+        catch (e) {
+          const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
+          /* 这一行算出来是个函数：不是错，让它照常往下画（值由 run 显示出来）。 */
+          if (isFnCross(msg)) onlyFn = true; else err = msg;
+        }
         const asg = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
         if (!err && asg) {
           try { value = walk.eval(prefix + engineCode(asg[1].trim())); } catch (e2) { /* 读不回来就算了 */ }
         }
         const display = displayOf(walk, rawLine, value);
-        groups.push({ span:[ls, le], text, rawText: rawLine, steps:[], value, display, err,
+        groups.push({ span:[ls, le], text, rawText: rawLine, steps:[], value, display, err, onlyFn,
           rest:0, fallback:true, assign: !!asg, assignName: asg ? asg[1].trim() : '' });
         if (err) break;
         if (late()) { truncated = k + 1; break; }
       }
       if (!groups.length) {
-        let value, err;
+        let value, err, onlyFn = false;
         try { value = walk.eval(prefix + engineCode(symCode)); }
-        catch (e) { err = String(e && e.message || e); }
+        catch (e) {
+          const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
+          if (isFnCross(msg)) onlyFn = true; else err = msg;
+        }
         const display = displayOf(walk, symCode, value);
-        return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
+        return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, onlyFn, rest:0, fallback:true }], verified:true, total:1 };
       }
       return { groups, verified:true, live:true, total: lines.filter(l => cps.slice(l[0], l[1]).join('').trim()).length, truncated, ms: Math.round(performance.now() - t0) };
     }
@@ -778,7 +789,7 @@ window.AOC_STEP = (() => {
         try { value = walk.eval(prefix + engineCode(stmtText)); ran = true; }
         catch (e) {
           const msg = String((e && e.message) || e).split('\n')[0];
-          if (/cross into JavaScript|can't cross/i.test(msg)) onlyFn = true; else err = msg;
+          if (isFnCross(msg)) onlyFn = true; else err = msg;
         }
         if (isAssign) {
           /* 赋值句的 eval 返回值不是等号右边那个值；变量已经写进会话了，
@@ -797,7 +808,7 @@ window.AOC_STEP = (() => {
         /* 整句 eval 失败（数组/矩阵、或 hanzi 别名只认 run 不认 eval）时，
            换成“打印一次”把值取回来，别让这一行变成空白。 */
         const viaRun = displayViaRun(walk, rawExprText || exprText);
-        if (viaRun) { display = viaRun; if (/undefined name|cross into JavaScript|can't cross/i.test(String(err || ''))) err = null; }
+        if (viaRun) { display = viaRun; if (/undefined name/i.test(String(err || '')) || isFnCross(err)) err = null; }
       }
       const shown = steps.filter(s => !s.hide).length;
       const nameText = isAssign ? rawText.slice(0, exprSpan[0] - st).replace(/[←是\s]+$/,'').trim() : '';
@@ -1024,7 +1035,7 @@ window.AOC_STEP = (() => {
     const seed0 = cfg.getSeed ? cfg.getSeed(info.row, raw, info.lang, info.start) : [];
     const key = planKey(info, raw, seed0);
     let plan = (!force && planCache.get(key)) || null;
-    if (plan) { drawPlan(plan, host, info, raw, symCode); addStructure(host, raw); return; }
+    if (plan) { drawPlan(plan, host, info, raw, symCode); addStructure(host, raw, info && info.bare); return; }
     body.innerHTML = '<div class="stepNote">正在展开这一步…</div>';
     try {
       const seed = seed0;
@@ -1059,13 +1070,13 @@ window.AOC_STEP = (() => {
     try { host.__plan = plan; } catch (e) {}
     if (!plan.fromTrace) rememberPlan(key, plan);
     drawPlan(plan, host, info, raw, symCode);
-    addStructure(host, raw);
+    addStructure(host, raw, info && info.bare);
   }
 
-  /* ── 结构树：只挂在「名字 是 …」这种定义/赋值行上 ──────────
-    别的行一根汗毛都不动。树由引擎画（trees 开关临时打开又关回），
+  /* ── 结构树：只挂在「名字 是 …」这种定义/赋值行、以及「这一行本身就是函数」的行上 ──
+     别的行一根汗毛都不动。树由引擎画（trees 开关临时打开又关回），
      所以这里只借“正在用的那个会话”，有别的格在跑就先不画。 */
-  function addStructure(host, raw) {
+  function addStructure(host, raw, bare) {
     const body = host && host.querySelector('.stepBody');
     if (!body) return;
     const old = body.querySelector('.stepStruct');
@@ -1076,7 +1087,7 @@ window.AOC_STEP = (() => {
     try { live = cfg.getLiveSession ? cfg.getLiveSession() : null; } catch (e) { live = null; }
     if (!live) return;
     let out = null;
-    try { out = TREE.of(live, cfg.prefix || '', raw); } catch (e) { out = null; }
+    try { out = TREE.of(live, cfg.prefix || '', raw, { bare: !!bare }); } catch (e) { out = null; }
     if (!out) return;
     const block = h('div', { class: 'stepStruct' });
     block.append(h('div', { class: 'stepStructHead' }, '结构'));
@@ -1191,13 +1202,19 @@ window.AOC_STEP = (() => {
           if (!s.hide) oneStepRow(list, g, gi, s, hzText, symText, 0, growBy.get(s));
         });
         probesBefore(g, g.steps.length).forEach(p => oneProbeRow(list, g, gi, p, hzText, symText, 0));
-        if ((!visSteps.length || g.rest) && !g.onlyFn && (g.value !== undefined || g.display)) {
+        /* 这一行算出来是函数（`onlyFn`）时，以前一律不画——它没有数值。现在它
+           有“显示文本”（引擎把函数当动作摆出来），所以照样画一行：不带名字
+           的函数也是函数，下面还会跟两张结构树。 */
+        if ((!visSteps.length || g.rest) && (g.display || !g.onlyFn) && (g.value !== undefined || g.display)) {
           const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
           paints.push({ kind: 'group', gi, cv, meta });
           const row = h('li', { class: 'stepRow' }, cv, h('div', { class: 'stepRight' },
             h('div', { class: 'stepSrc', html: codeCells(hzText, sameLen ? [0, Array.from(hzText).length] : null) }),
             h('div', { class: 'stepSym', html: codeCells(symText, [0, Array.from(symText).length]) }),
-            h('div', { class: 'stepGl' }, g.fallback ? '这一句暂时拆不开，先显示整行算出的值' : (g.assign ? `这一句直接赋给 ${g.assignName || '变量'} 一个值` : '这一句没有函数调用，直接算出一个值')), meta));
+            h('div', { class: 'stepGl' }, g.onlyFn
+              ? '这一行算出来是一个函数（动作），不是数；它的结构看下面'
+              : g.fallback ? '这一句暂时拆不开，先显示整行算出的值'
+                : (g.assign ? `这一句直接赋给 ${g.assignName || '变量'} 一个值` : '这一句没有函数调用，直接算出一个值')), meta));
           if (g.fromRun) {
             const gl = row.querySelector('.stepGl');
             if (gl) gl.replaceChildren('这一句太长，逐步只画了前面几步 · 这里是整句的值');
@@ -1322,6 +1339,7 @@ window.AOC_STEP = (() => {
       code: host.dataset.code || '',
       lang: host.dataset.lang || 'zh',
       start: Number(host.dataset.start || 0),
+      bare: host.dataset.bare === '1',
     }).then(() => {
       // host 在绝对定位的结果行里，offsetTop 是相对那一行的，不是相对 .resBody。
       // 直接拿它当 scrollTop 会把结果框拉回顶部（注释多时看起来就是“跳回最上面”）。

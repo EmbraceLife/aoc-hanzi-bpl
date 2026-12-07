@@ -124,6 +124,21 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-08">2026-12-08</time><span>没起名字的函数也算函数：当场拼出来的 <code>退 承 进</code> 不再报错，一样有写法对照和两棵树</span></h2>
+    <p>现象：第 97 行写 <code>退 承 进</code>——当场拼一个 train，没赋给任何名字——结果卡是红字「出错 · a function or operator can't cross into JavaScript」；紧跟着第 98 行 <code>函 是 退 承 进</code> 却好好的，还带结构和两棵树。同一个函数，只因为多了一个名字，一张报错一张正常。</p>
+    <p>根因：AoC 判断「这一行算出了什么」，靠的是把这一行 <code>eval</code> 一遍拿结构化值。函数值恰好不能跨进 JS，引擎就用这句错误把它挡在门外。可这条路本来就不是必须的：显式求值（<code>run</code> / <code>出是</code>）显示一个裸表达式，和显示一个名字走的是同一套程序，压根不需要名字。所以问题不在引擎，在前端把「算出来是个函数」误判成「这行错了」。</p>
+    <p>改法：</p>
+    <ul>
+      <li><code>kb/tree_view.js</code> 里 <code>of</code> 加一个 <code>bare</code> 模式：没有名字可取时，把整段代码包成 <code>( 退 承 进 )</code> 再交给原来的流程——临时开 <code>trees</code>、符号和汉字各显示一次、<code>finally</code> 里只还原 <code>trees</code> 和 <code>notation</code>。那句括号不能省：<code>承 加</code> 不括起来会被当成两项并列，树就散了。</li>
+      <li><code>kb/step_panel.js</code> 认识这句报错：撞上 cross 就当它是函数值，不画红字、不中断后面的行；面板里照常给「汉字写法 → 符号写法」，再加一句「这一行算出来是一个函数（动作），不是数；它的结构看下面」，底下接着两块树。</li>
+      <li><code>index.html</code> 新增一种 payload <code>fnval</code>，标签写「函数（没起名字）」；整行本来就是一个名字（比如单独跑 <code>函</code>）时标签就写「函数」，名字照填。eval 撞上 cross 转成 fnval；打印路径撞上「打印出来是空串」也兜底成 fnval。存档、刷新重建、结果计数都跟着认它——<code>fnval</code> 单独记成「N 个函数」，不算进成功数。</li>
+      <li>结构那块沿用上一版：汉字树在左、符号树在右，行行对齐。</li>
+    </ul>
+    <p>实测（0.1.101 真实 wasm、无头 Chrome 走真实页面）：两行格（<code>退 承 进</code> 加 <code>函 是 退 承 进</code>）第 1 行变成可折叠的「第 2 行 · 函数（没起名字）」卡，没有红字；展开后是 <code>退 承 进</code> / <code>≤ ∘ ≥</code> / 那句说明 / <code>限承达</code>，下面是「结构」两块：汉字 <code>承 ├ 限 └ 达</code>、符号 <code>∘ ├ ≤ └ ≥</code>；第 2 行还是「赋值 · 函」，一点没变。另外三种情况也都对：单行只有 <code>退 承 进</code>（同样两块树）、单行 <code>{ 承 乘 }</code>（闭包照旧给的是诚实说明，不硬造树）、单行 <code>3 加 4</code>（仍是 <code>7</code>，普通结果不受影响），以及 <code>函 是 …</code> 之后再跑 <code>函</code>（显示「函数 · 函」加两棵树）。</p>
+    <p>顺手撞见一个跟本轮无关的老毛病：结果头那串计数只剩「汉字 BPL」，普通 <code>3 加 4</code> 也一样丢；这轮不动它。缓存号推到 <code>0.1.190</code>。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-08">2026-12-08</time><span>自定义函数的结果里多了一张「结构图」：汉字一棵、符号一棵，并排摆着对照</span></h2>
     <p>现象：自定义函数那一行展开后，只有「汉字写法 → 符号写法」这一行对照。<code>增三 是 进 承 进 承 进</code> 到底是先加三再取大、还是三连取大，看代码要靠自己在脑子里拆括号。SolveIt 里同一个函数会画一棵 <code>├─ └─ │</code> 的树，一眼就看出谁套在谁里面——AoC 这边没有。</p>
     <p>查下来是「树其实一直在，只是没人去问它」：</p>

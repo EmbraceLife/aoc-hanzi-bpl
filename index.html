@@ -1950,8 +1950,8 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.188"></script>
-<script src="kb/tree_view.js?v=0.1.188"></script>
+<script src="kb/step_panel.js?v=0.1.190"></script>
+<script src="kb/tree_view.js?v=0.1.190"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
@@ -1996,6 +1996,8 @@ const I18N_RULES = [
   [/^代码 (\d+)$/, (m, p1) => `Code ${p1}`],
   [/^数据 (\d+)$/, (m, p1) => `Data ${p1}`],
   [/^第 (\d+) 行 · (自定义函数)(?: · (.+))?$/, (m, p1, p2, p3) => `Line ${p1} · custom function${p3 ? ' · ' + p3 : ''}`],
+  [/^第 (\d+) 行 · 函数（没起名字）$/, (m, p1) => `Line ${p1} · function (unnamed)`],
+  [/^第 (\d+) 行 · 函数 · (.+)$/, (m, p1, p2) => `Line ${p1} · function · ${p2}`],
   [/^第 (\d+) 行 · (.+)$/, (m, p1, p2) => `Line ${p1} · ${tr(p2)}`],
   [/^([^·]+) · (\d+) 段成功 · (\d+) 行无输出$/, (m, p1, p2, p3) => `${tr(p1)} · ${p2} block${+p2 === 1 ? '' : 's'} succeeded · ${p3} line${+p3 === 1 ? '' : 's'} without output`],
   [/^([^·]+) · (\d+) 段成功$/, (m, p1, p2) => `${tr(p1)} · ${p2} block${+p2 === 1 ? '' : 's'} succeeded`],
@@ -2780,6 +2782,20 @@ function bplEvalRaw(code){
 function bplErrText(e){
   return String(e || '').replace(PREF, '').trim().split('\n').slice(0, 4).join('\n');
 }
+/* 引擎把函数值递给 JS 时只会说这一句。它不是“算错了”，
+   而是“这一句算出来的是一个动作（函数）”——只是函数不能跨进 JS。 */
+const FN_CROSS = /cross into JavaScript|can't cross/i;
+function isFnValueError(msg){ return FN_CROSS.test(String(msg || '')); }
+/* 一行自己就是一个函数（`退 承 进` 这种拼出来的动作，没起名字）。
+   引擎不许把函数交出来，但“显示”这条路走得通：run 一遍拿到它的样子，
+   结果卡就当它是一条「函数」行来画——逐步执行、结构树一样不少。 */
+function bplFnValuePayload(code, shown){
+  const t = String(code || '').trim();
+  /* 只写一个名字（`函`）：这是已经有名字的函数，把名字带上更好认。
+     其它写法（`退 承 进`）：当场拼出来的动作，本来就没有名字。 */
+  const named = /^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(t) ? t : '';
+  return { kind:'fnval', label: named ? '函数' : '函数（没起名字）', name: named, code:t, text:String(shown || '').trim() };
+}
 /* 带 ?debug=1 打开页面时，把内部状态挂出来，方便在控制台核对真实值。 */
 if(new URLSearchParams(location.search).get('debug') === '1'){
   window.__AOC_DEBUG = {
@@ -2826,7 +2842,7 @@ function isCommentOnly(code){
   const t = String(code || '').split('\n').map(x => x.trim()).filter(Boolean);
   return !t.length || t.every(x => x.startsWith('⍝') || x.startsWith('注 ') || /^#(?:\s|$)/.test(x));
 }
-function bplPayloadFromRun(r, full){
+function bplPayloadFromRun(r, full, rawCode){
   let texts = (r.events || []).map(x => x.data && x.data['text/plain']).filter(x => x != null).map(x => String(x));
   /* 有图就先画图。•plot 的文字输出只是那张图的规格（["data":… "palette":…]），
      摆出来既啰嗦又会被误读，所以只在它确实像一句人话时才当图注。 */
@@ -2847,7 +2863,11 @@ function bplPayloadFromRun(r, full){
   // 只有单个精确标量才走“精确值”；以 [ 开头的向量/矩阵必须继续走结构化表格。
   if(only && !only.includes('\n') && !only.trim().startsWith('[') && (/[ₓᵣⱼₑ]/.test(only) || only === '$t' || only === '$f')) return { kind:'exact', text:only };
   const ev = bplEvalRaw(full);
-  if(ev.err) return { error:bplErrText(ev.err) };
+  if(ev.err){
+    /* 函数值不能跨进 JS：这一行算出来的是动作，不是错。 */
+    if(isFnValueError(ev.err)) return bplFnValuePayload(rawCode, texts.join('\n'));
+    return { error:bplErrText(ev.err) };
+  }
   return bplValuePayload(ev.v, only);
 }
 function bplDefinition(code){
@@ -2899,7 +2919,7 @@ async function runBPLChunks(code, trace, stop){
       const tv = { ms:Math.round(performance.now() - t0g), assign:!!asg, assignName:asg ? asg.name : '' };
       if(rg.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(rg.err) }); rec(c, Object.assign({ err:bplErrText(rg.err) }, tv)); continue; }
       if(rg.svgs && rg.svgs.length){
-        items.push({ start:c.start, end:c.end, code:c.text, payload:bplPayloadFromRun(rg, full) });
+        items.push({ start:c.start, end:c.end, code:c.text, payload:bplPayloadFromRun(rg, full, c.text) });
         rec(c, Object.assign({ ...traceText(String(rg.text || '')) }, tv));
         continue;
       }
@@ -2911,7 +2931,19 @@ async function runBPLChunks(code, trace, stop){
       const ev = bplEvalRaw(full);
       const ms = performance.now() - t0;
       const tv = { ms:Math.round(ms), assign:!!asg, assignName:asg ? asg.name : '' };
-      if(ev.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) }); rec(c, Object.assign({ err:bplErrText(ev.err) }, tv)); continue; }
+      if(ev.err){
+        /* 函数值跨不进 JS：这一行算出了一个动作，不是错。
+           用 run 把它显示一遍（引擎显示函数和显示数值一样走“显示”这条路），
+           再当「函数」那一行画；结构树由逐步面板补。 */
+        if(isFnValueError(ev.err)){
+          const fr = bplRunRaw(full);
+          const shown = String(fr.text || '').trim();
+          items.push({ start:c.start, end:c.end, code:c.text, payload:bplFnValuePayload(c.text, shown) });
+          rec(c, Object.assign({ ...traceText(shown), fnval:true }, tv));
+          continue;
+        }
+        items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) }); rec(c, Object.assign({ err:bplErrText(ev.err) }, tv)); continue;
+      }
       if(def){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } }); rec(c, Object.assign({ def:true }, tv)); continue; }
       if(ev.v == null){ items.push({ start:c.start, end:c.end, code:c.text, payload:bplNoOutputPayload(c.text) }); rec(c, tv); continue; }
       const big = bplTooBig(ev.v);
@@ -2953,7 +2985,15 @@ async function runBPLChunks(code, trace, stop){
       // 打印了却没东西出来：算得快就再验一次真伪（很便宜），算得慢就直接记“无输出”
       if(ms < 150){
         const ev = bplEvalRaw(full);
-        if(ev.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) }); continue; }
+        if(ev.err){
+          if(!isFnValueError(ev.err)){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(ev.err) }); continue; }
+          /* 打印了却一个字都没出来，而且算出来是函数：还是一行「函数」。 */
+          const fr = bplRunRaw(full);
+          const shown = String(fr.text || '').trim();
+          items.push({ start:c.start, end:c.end, code:c.text, payload:bplFnValuePayload(c.text, shown) });
+          rec(c, Object.assign({ ...traceText(shown), fnval:true }, tv2));
+          continue;
+        }
         if(def){ items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'definition', name:def.name, label:def.label } }); continue; }
         if(ev.v != null){
           let shown = '';
@@ -2984,18 +3024,19 @@ async function runBPLChunks(code, trace, stop){
       rec(c, Object.assign({ ...traceText(text) }, tv2));
       continue;
     }
-    const p = bplPayloadFromRun(r, full);
+    const p = bplPayloadFromRun(r, full, c.text);
     if(p.error) items.push({ start:c.start, end:c.end, code:c.text, error:p.error });
     else items.push({ start:c.start, end:c.end, code:c.text, payload:p });
     rec(c, Object.assign({ ...traceText(text) }, tv2));
   }
-  const okCount = items.filter(x => !x.error && !(x.payload && (x.payload.kind === 'definition' || x.payload.kind === 'noout'))).length;
+  const okCount = items.filter(x => !x.error && !(x.payload && (x.payload.kind === 'definition' || x.payload.kind === 'noout' || x.payload.kind === 'fnval'))).length;
   const errCount = items.filter(x => x.error).length;
   const definitionCount = items.filter(x => x.payload && x.payload.kind === 'definition').length;
+  const fnvalCount = items.filter(x => x.payload && x.payload.kind === 'fnval').length;
   const noOutputCount = items.filter(x => x.payload && x.payload.kind === 'noout').length;
   if(!items.length) return { kind:'text', text:'已执行，变量已写入会话（这一格没有需要显示的结果）。' };
   if(items.length === 1 && !items[0].error && !(items[0].payload && (items[0].payload.kind === 'definition' || items[0].payload.kind === 'noout'))) return items[0].payload;
-  return { kind:'diag', items, okCount, errCount, definitionCount, noOutputCount,
+  return { kind:'diag', items, okCount, errCount, definitionCount, fnvalCount, noOutputCount,
     totalMs:Math.round(performance.now() - tAll) };
 }
 
@@ -10375,6 +10416,7 @@ function payloadSummary(p){
   if(p.kind === 'text') return box + (p.quote ? '字符串' : '文字');
   if(p.kind === 'lines') return `${box}多行 · ${(p.lines || []).length} 段`;
   if(p.kind === 'noout') return p.label || '无输出';
+  if(p.kind === 'fnval') return p.label || '函数';
   return '结果';
 }
 /* 「自定义函数 / 赋值」这一行：和其它结果行一模一样——一样折叠、一样钉在代码行上，
@@ -10383,6 +10425,7 @@ function payloadSummary(p){
 function renderDefinitionItem(it, meta){
   const where = it.start === it.end ? `第 ${it.start} 行` : `第 ${it.start}–${it.end} 行`;
   const name = (it.payload && it.payload.name) || '';
+  const fnval = !!(it.payload && it.payload.kind === 'fnval');
   const type = (it.payload && it.payload.label) || '自定义函数';
   const rawCode = String(it.code || '').trim();
   const snippet = rawCode.split('\n').map(x => x.trim()).filter(Boolean).join(' ⏎ ');
@@ -10390,7 +10433,7 @@ function renderDefinitionItem(it, meta){
   const head = `<span class="diagLeft"><span class="diagLabel">${escapeHtml(label)}</span>`
     + `<code class="diagCode" title="${escapeHtml(snippet)}">${escapeHtml(snippet)}</code></span>`;
   const step = (meta && meta.row >= 0)
-    ? stepHostHTML({ ...meta, code: it.code || '', start: it.start }, true) : '';
+    ? stepHostHTML({ ...meta, code: it.code || '', start: it.start, fnval }, true) : '';
   if(!step){
     // 真没有可展开的东西（旧存档里的孤立定义）：老实占一条代码行，不假装能展开。
     return `<div class="diagItem def" data-line-start="${it.start}" data-line-end="${it.end}">`
@@ -10419,7 +10462,7 @@ function renderPayloadCore(p, meta){
 
   if(!p) return '<div class="placeholder">没有结果。</div>';
   if(p.error) return `<div class="errBox">${escapeHtml(p.error)}</div>`;
-  if(p.kind === 'definition') return `<div class="diagWrap">${renderDefinitionItem({ start:1, end:1, code:p.code || '', payload:p }, meta)}</div>`;
+  if(p.kind === 'definition' || p.kind === 'fnval') return `<div class="diagWrap">${renderDefinitionItem({ start:1, end:1, code:p.code || '', payload:p }, meta)}</div>`;
   if(p.kind === 'diag'){
     const items = p.items || [];
     const hasLong = items.some(it => {
@@ -10438,7 +10481,7 @@ function renderPayloadCore(p, meta){
           + `<div class="diagVal"><div class="errBox">${escapeHtml(it.error)}</div></div></div>`;
         return;
       }
-      if(it.payload && (it.payload.kind === 'definition' || it.payload.kind === 'noout')){ h += renderDefinitionItem(it, meta); return; }
+      if(it.payload && (it.payload.kind === 'definition' || it.payload.kind === 'noout' || it.payload.kind === 'fnval')){ h += renderDefinitionItem(it, meta); return; }
       const payload = it.payload || { kind:'text', text:'已执行，没有返回值' };
       // 宽屏默认全部收起：每一条都和代码行齐平，悬停或点击才展开那一条。
       // 手机/单栏没有逐行对齐，保留“第一条默认展开”，避免一进来什么输出都看不见。
@@ -10606,10 +10649,10 @@ function stepHostHTML(meta, auto){
   const lang = meta.lang || 'zh';
   const start = Number(meta.start || 0);
   if(auto){
-    return `<div class="stepHost stepInline" data-auto="1" data-row="${meta.row}" data-lang="${escapeHtml(lang)}" data-start="${start}" data-code="${escapeHtml(code)}">`
+    return `<div class="stepHost stepInline" data-auto="1" data-row="${meta.row}" data-lang="${escapeHtml(lang)}" data-start="${start}" data-code="${escapeHtml(code)}"${meta.fnval ? ' data-bare="1"' : ''}>`
       + `<div class="stepInlineHead">逐步执行</div><div class="stepBody"><div class="stepNote">正在展开这一步…</div></div></div>`;
   }
-  return `<div class="stepHost" data-row="${meta.row}" data-lang="${escapeHtml(lang)}" data-start="${start}" data-code="${escapeHtml(code)}">`
+  return `<div class="stepHost" data-row="${meta.row}" data-lang="${escapeHtml(lang)}" data-start="${start}" data-code="${escapeHtml(code)}"${meta.fnval ? ' data-bare="1"' : ''}>`
     + `<details class="stepFold"><summary>逐步执行</summary><div class="stepBody"><div class="stepNote">点开后展开这一步。</div></div></details></div>`;
 }
 function stepAllowed(p){
@@ -13864,7 +13907,7 @@ async function runCardNow(rec, quiet, my, reportMode){
         }else if(ms >= 150){
           payload = bplFastTextPayload(rawText);
         }else{
-          payload = bplPayloadFromRun(r, full);
+          payload = bplPayloadFromRun(r, full, code);
         }
       }
       if(payload.error) throw new Error(payload.error);
@@ -13885,6 +13928,7 @@ async function runCardNow(rec, quiet, my, reportMode){
       payload.okCount ? `${payload.okCount} 段成功` : '',
       payload.errCount ? `${payload.errCount} 段出错` : '',
       payload.definitionCount ? `${payload.definitionCount} 个定义` : '',
+      payload.fnvalCount ? `${payload.fnvalCount} 个函数` : '',
       payload.noOutputCount ? `${payload.noOutputCount} 行无输出` : '',
       /* 整格跑完花了多久：运行时间本身就是读者关心的一部分。 */
       payload.totalMs ? `用时 ${(payload.totalMs / 1000).toFixed(1)} 秒` : ''
