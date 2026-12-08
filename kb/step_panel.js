@@ -1334,8 +1334,12 @@ window.AOC_STEP = (() => {
         }
         if (st && st.value === undefined && st.display) {
           draw(cv, null);
-          const shownText = previewText(st.display, meta.clientWidth || 474);
-          if (shownText !== st.display) meta.title = st.display;
+          /* 引擎印这串函数文字时也是「第一个名字」，跟我们改过的树对不上，
+             所以拿同一张对照表把它也改一遍（夹着引号的一律不动）。 */
+          const TREE = window.AOC_TREE;
+          const disp = (TREE && TREE.retitlePlain) ? TREE.retitlePlain(st.display, raw) : st.display;
+          const shownText = previewText(disp, meta.clientWidth || 474);
+          if (shownText !== disp) meta.title = disp;
           meta.textContent = shownText;
           fitMeta(meta, shownText);
           return;

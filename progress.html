@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 72 条">独立站日志 <b>72</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>73</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-08">2026-12-08</time><span>结构树改按「你在代码里写的那个字」来印：<code>退 承 进</code> 的树写成 <code>承 ├ 退 └ 进</code>，不再是 <code>限承达</code></span></h2>
+    <p>现象：代码里明明写的是 <code>退 承 进</code>，展开出来的汉字树却印成 <code>承 ├ 限 └ 达</code>。同一个符号两套名字，<code>≤</code> 单目叫「退」（减一）、双目叫「限」（不超过）；<code>≥</code> 单目叫「进」（加一）、双目叫「达」（不少于）。这里两处都是单目用法，树上却挑了双目那个名字。</p>
+    <p>根因：引擎里每个符号只留一个「首选名」，而且取的是表里那串字的第一个字——<code>≥</code> 记作 <code>"达进"</code> 就永远印 <code>达</code>、<code>≤</code> 记作 <code>"限退"</code> 就永远印 <code>限</code>，跟你敲的是哪个字无关。<code>•prefs</code> 里也只有 <code>apl / simplified / traditional</code> 三种字形，没有「这次用哪个名字」的开关。想按单目、双目自动挑也不行：树上画的是一个函数的结构，结构里那个符号将来被喂一个数还是两个数，要等真正调用才知道。所以能当依据的，只有源码里你亲手写的那个字。</p>
+    <p>改法（只在前端，不动 30MB 的引擎）：</p>
+    <ul>
+      <li><code>kb/tree_view.js</code> 新增一层「改名」：拿这一行代码当尺子，扫出「符号 → 你敲的字」（用现成的 <code>HZMAP</code>），再对照 <code>HZBOOK</code> 里每个符号单目、双目两套读法，把树上那个字换成你写的字。<code>≤</code> 在代码里是 <code>退</code>，树上的 <code>限</code> 就换成 <code>退</code>。</li>
+      <li>只换「恰好一个字」的标签。同一个符号你一行里两种写法都用过（又 <code>进</code> 又 <code>达</code>），认不出你想哪个，这个符号整个不换，宁可保持引擎原样。夹着引号的一律不动，免得改到绑住的字符串。</li>
+      <li>引擎把函数当动作摆出来的那串灰字（<code>限承达</code>）也一起改，用同一张对照表，不然树改了、旁边那行还是旧的，照样看着别扭。</li>
+      <li>符号树一个字不动：<code>∘ ├ ≤ └ ≥</code> 本来就是花体符号，跟汉字树本来就该一一对上。</li>
+    </ul>
+    <p>实测（0.1.101 真实 wasm、无头 Chrome 走真实页面）：<code>退 承 进</code> 的树变成 <code>承 ├ 退 └ 进</code>，符号树还是 <code>∘ ├ ≤ └ ≥</code>，旁边灰字也从 <code>限承达</code> 变 <code>退承进</code>；<code>函 是 退 承 进</code> 同样；写成 <code>进 承 减</code> 的树印 <code>承 ├ 进 └ 减</code>（引擎原样会给 <code>达</code>）。对照组没动：<code>3 加 4</code> 还是 <code>7</code>，<code>( 进 3 ) 5</code> 还是两步、第二步「把这几项并成一个数列」得 <code>4 5</code>，<code>2 减 承 加总 1 2 3</code> 还是一步得 <code>¯8</code> 加那句说明。缓存号推到 <code>0.1.193</code>。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-08">2026-12-08</time><span>逐步执行补上最后那一步：<code>( 进 3 ) 5</code> 不再只算出门槛、把 5 和「并成 4 5」丢掉</span></h2>

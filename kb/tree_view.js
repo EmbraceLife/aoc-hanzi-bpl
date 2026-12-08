@@ -43,6 +43,61 @@ window.AOC_TREE = (() => {
     return m ? m[1].trim() : '';
   }
 
+  /* ── 改名层：代码里敲的是哪个字，树里就印哪个字 ─────────────────
+     引擎给每个符号只留「一个」首选名：`≥` 永远印「达」、`≤` 永远印「限」，
+     哪怕你写的是「进」「退」。前端手里本来就有整张汉字别名表
+     （kb/hanzi_data.js 的 HZMAP / HZBOOK，每个符号的单目、双目读法都在），
+     所以拿这一行的代码当尺子，把树里那个字换成你敲的字。
+     只换「恰好一个字」的标签：多字的一律是你自己起的名字（限速之类），
+     碰都不碰；同一个符号你一行里两种写法都用了，就认不出你到底想哪个，
+     这符号整个不换，宁可保持引擎原样。 */
+
+  /* 代码 → 树里该用的字。返回 Map(引擎印的字 → 你敲的字)，没得换就空表。 */
+  function renameMap(code) {
+    const map = new Map();
+    if (typeof HZMAP === 'undefined' || typeof HZBOOK === 'undefined') return map;
+    const typed = new Map();          // 符号 → 这一行里敲过的字
+    for (const ch of Array.from(String(code || ''))) {
+      const glyph = HZMAP[ch];
+      if (!glyph) continue;
+      const key = String(glyph).charAt(0);   // 「⌽₀」这种带下标的，只认主干
+      if (!typed.has(key)) typed.set(key, new Set());
+      typed.get(key).add(ch);
+    }
+    for (const [glyph, chars] of typed) {
+      if (chars.size !== 1) continue;        // 两种写法都在，猜不了，放弃这个符号
+      const want = Array.from(chars)[0];
+      const row = HZBOOK[glyph];
+      if (!row) continue;
+      /* 单目、双目两套读法都算「引擎可能印出来的字」，逐个改过去。 */
+      for (const part of ['m', 'd']) {
+        const name = row[part] && row[part].z;
+        if (!name || Array.from(name).length !== 1 || name === want) continue;
+        map.set(name, want);
+      }
+    }
+    return map;
+  }
+
+  /* 把树文本里单字的叶子名换掉。枝丫那些 ├ └ │ 不碰，因为它们不是汉字，
+     而且后面的标签长度会变，只能在「标签」这一小段里改。 */
+  function retitle(text, map) {
+    if (!map.size) return text;
+    return String(text || '').split('\n').map(line => {
+      const chars = Array.from(line);
+      let i = 0;
+      while (i + 3 <= chars.length) {
+        const g = chars[i] + chars[i + 1] + chars[i + 2];
+        if (g[0] === '├' || g[0] === '└' || g[0] === '│' || g === '   ') { i += 3; continue; }
+        break;
+      }
+      const label = chars.slice(i).join('').replace(/\s+$/, '');
+      if (Array.from(label).length !== 1) return line;   // 多字 = 你起的名字，别动
+      const to = map.get(label);
+      return to ? chars.slice(0, i).join('') + to : line;
+    }).join('\n');
+  }
+
   /* 截断得太长的树：只留前面的行，末尾补一个省略号。 */
   function clip(text) {
     const lines = String(text || '').replace(/\s+$/,'').split('\n');
@@ -69,10 +124,11 @@ window.AOC_TREE = (() => {
     const expr = name ? name : '(' + String(code || '').trim() + ')';
     const before = readPrefs(sess);
     const P = prefix + '•prefs ["hanzi_aliases":$t "notation":"';
+    const rename = renameMap(code);
     let hz = '', apl = '';
     try {
       apl = run(sess, P + 'apl" "trees":$t] ◇ ' + expr).text;
-      hz  = run(sess, P + 'simplified" "trees":$t] ◇ ' + expr).text;
+      hz  = retitle(run(sess, P + 'simplified" "trees":$t] ◇ ' + expr).text, rename);
     } finally {
       /* 一定要还回去：trees 和 notation 都恢复成进来时的样子。
          只动这两个，别的设置（hanzi_aliases 之类）一根汗毛都不碰。 */
@@ -119,5 +175,15 @@ window.AOC_TREE = (() => {
     return rows;
   }
 
-  return { of, nameOf, rowsOf };
+  /* 同上，但给「不是树」的纯文字用：引擎把函数当动作摆出来时印的那串字
+     （`限承达` 这种）。夹着引号的可能是绑住的字符串，一个字都不改。 */
+  function retitlePlain(text, code) {
+    const map = renameMap(code);
+    if (!map.size) return text;
+    const s = String(text || '');
+    if (/['"“‘’”]/.test(s)) return s;
+    return Array.from(s).map(ch => map.get(ch) || ch).join('');
+  }
+
+  return { of, nameOf, rowsOf, retitlePlain };
 })();
