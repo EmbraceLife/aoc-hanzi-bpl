@@ -484,10 +484,12 @@ window.AOC_STEP = (() => {
     const nm = (g, dy) => (Bi() ? Bi().nameOf(g, dy) : g);
     if (!f) return '';
     if (f.k === 'prim') return nm(f.g, !!n.left);
-    if (f.k === 'derived') return `${nm(f.op, true)} · ${T(f.L)}`;
+    /* 派生函数只说它“是什么德性”，原文由 fnText 单独摆（之前写「∘ · 减」，
+       只写了左半边，看着像少了一半）。 */
+    if (f.k === 'derived') return f.op === '∘' ? '拼成' : f.op === '/' ? '归约' : f.op === '\\' ? '扫描' : '派生';
     if (f.k === 'inverse') return '逆运算';
-    if (f.k === 'fork') return '分叉：(f ω) g (h ω)';
-    if (f.k === 'atop') return '套娃：f (g ω)';
+    if (f.k === 'fork') return '分叉';
+    if (f.k === 'atop') return '套娃';
     if (f.k === 'dfn') return '自定义函数';
     if (f.k === 'bound') return '绑定参数';
     return '';
@@ -809,6 +811,19 @@ window.AOC_STEP = (() => {
            换成“打印一次”把值取回来，别让这一行变成空白。 */
         const viaRun = displayViaRun(walk, rawExprText || exprText);
         if (viaRun) { display = viaRun; if (/undefined name/i.test(String(err || '')) || isFnCross(err)) err = null; }
+      }
+      /* 数列的最后一步：把前面算出的几项并成一个向量。
+         这一步以前根本不存在——`( 进 3 ) 5` 只画出 `( 进 3 )` = 4，
+         紧跟着就没了：5 没露过面，「并成 4 5」也没露过面，看着像只算了一步。
+         只在「确实有调用步骤、整句又没被最后那一步覆盖」时补，
+         纯字面量行（`1 2 3`）不凭空加一步。 */
+      const exprNode = isAssign ? (nd.value || {}) : nd;
+      if (exprNode.k === 'strand' && steps.length && !err
+          && !(covered && lastStep.value !== undefined)
+          && (value !== undefined || display)) {
+        /* 赋值句高亮等号右边那一串，不要连名字一起框上。 */
+        steps.push({ join: true, node: exprNode, value, display,
+          span: isAssign ? [exprSpan[0], exprSpan[1]] : [st, en], ran: '', covered: false });
       }
       const shown = steps.filter(s => !s.hide).length;
       const nameText = isAssign ? rawText.slice(0, exprSpan[0] - st).replace(/[←是\s]+$/,'').trim() : '';
@@ -1146,14 +1161,17 @@ window.AOC_STEP = (() => {
       const n = s.node;
       const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
       paints.push({ kind: 'step', gi, si: g.steps.indexOf(s), cv, meta });
-      const fnText = cps.slice(n.fn.span[0], n.fn.span[1]).join('');
-      const gl = gloss(n, cps);
+      /* 数列合拢这一步没有「函数」，不能去切 n.fn 的 span。 */
+      const join = !!s.join;
+      const fnText = (!join && n && n.fn && n.fn.span) ? cps.slice(n.fn.span[0], n.fn.span[1]).join('') : '';
+      const gl = join ? '' : gloss(n, cps);
       const b = box || s.span;
       const symSpan = [b[0] - noff, b[1] - noff];
       const span = sameLen ? symSpan : null;
       parent.append(stepRow(
         codeCells(hzStr, span), codeCells(symStr, symSpan),
-        gl === fnText ? '' : fnText, `${gl} · ${n.left ? '双目' : '单目'}`,
+        (join || gl === fnText) ? '' : fnText,
+        join ? '把这几项并成一个数列' : `${gl} · ${n.left ? '双目' : '单目'}`,
         cv, meta, Array.from(hzStr).length, Array.from(symStr).length));
     };
 
@@ -1202,6 +1220,15 @@ window.AOC_STEP = (() => {
           if (!s.hide) oneStepRow(list, g, gi, s, hzText, symText, 0, growBy.get(s));
         });
         probesBefore(g, g.steps.length).forEach(p => oneProbeRow(list, g, gi, p, hzText, symText, 0));
+        /* 一行只拆出一整步、而且它的函数是拼出来的（f∘g、分叉、套娃）：
+           引擎是把整句一次算完的，源码里没有能单独高亮的中间片段。
+           说清楚原因，免得看着像逐步执行漏了。
+           数列合拢那一步不算“拆不开”，它本来就是最后一步。 */
+        const only = visSteps.length === 1 && !visSteps[0].join ? visSteps[0] : null;
+        const fk = only && only.node && only.node.fn && only.node.fn.k;
+        if (!g.err && (fk === 'derived' || fk === 'fork' || fk === 'atop')) {
+          list.append(stepNote('这一句只拆得出一整步：它的函数是把几段拼成的一个整体，引擎一次算完，源码里没有能单独高亮的中间片段。'));
+        }
         /* 这一行算出来是函数（`onlyFn`）时，以前一律不画——它没有数值。现在它
            有“显示文本”（引擎把函数当动作摆出来），所以照样画一行：不带名字
            的函数也是函数，下面还会跟两张结构树。 */
@@ -1251,7 +1278,10 @@ window.AOC_STEP = (() => {
 
       const shown = g.covered ? visSteps.slice(0, -1) : visSteps;
       const stmtLen = Array.from(gSym).length;
-      while (shown.length && grow[shown.length - 1][0] <= 0 && grow[shown.length - 1][1] >= stmtLen) shown.pop();
+      /* grow 用的是整行的绝对坐标，判「这一步把整句都框住了」得换算回本句：
+         以前拿绝对坐标跟 0 / 句长比，第 2 句以后永远比不中，
+         整句那一步就留在子列表里，和下面「这一句算出来的值」重复一遍。 */
+      while (shown.length && (grow[shown.length - 1][0] - st) <= 0 && (grow[shown.length - 1][1] - st) >= stmtLen) shown.pop();
       const shownSet = new Set(shown);
       const sub = h('ol', { class: 'stepList stepSub' });
       g.steps.forEach((s, ci) => {
