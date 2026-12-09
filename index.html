@@ -14837,6 +14837,12 @@ document.addEventListener('visibilitychange', () => {
    bpl_game 的「去实验场 ↗」按钮拼好这个哈希直接打开本站；这里把它接住，
    新建一篇只有代码框的 Experiment，内容里已经带着题目、提示和答案（都是注行）。 */
 async function importExperimentFromHash(){
+  /* 先记下这一趟是不是「快速实验页」来的：是的话，贴进来的代码要直接摊在眼前 */
+  let viaQuick = false;
+  try{
+    viaQuick = new URLSearchParams(location.search).get('quick') === '1'
+      || /\/quick-experiment(\.html)?$/.test(location.pathname);
+  }catch(e){}
   let raw = '';
   try{ raw = new URLSearchParams(location.hash.replace(/^#/, '')).get('paste') || ''; }catch(e){ return; }
   if(!raw) return;
@@ -14868,9 +14874,15 @@ async function importExperimentFromHash(){
     S.userDocs = readUserDocIndex();
     await openUserDoc(doc, { autoRun:false });
     try{ setPaneTab('exp'); renderExpDocList(); }catch(e){}
+    if(viaQuick){
+      setQuickLab(true);
+      requestAnimationFrame(focusQuickLabEditor);
+      setTimeout(focusQuickLabEditor, 120);
+    }
     try{ toast('已从关卡站导入：' + title, false); }catch(e){}
   }catch(err){ try{ console.warn('importExperimentFromHash failed', err); }catch(_){} }
-  try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  /* 快速实验页进来的一律把 ?quick=1 抹掉；普通入口保留原来的 search 参数 */
+  try{ history.replaceState(null, '', viaQuick ? location.pathname : location.pathname + location.search); }catch(e){}
 }
 
 boot().then(importExperimentFromHash).then(openQuickLabFromLocation).catch(() => {});
