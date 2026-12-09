@@ -5,8 +5,8 @@ window.AOC_STEP = (() => {
   'use strict';
   /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
      0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。
-     0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片（见 tree_view.js 的样值表）。 */
-  const VER = '0.1.208';
+     0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片；0.1.209 起带若的只判一次、只摊走的那一支（见 tree_view.js 的样值表）。 */
+  const VER = '0.1.209';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1156,6 +1156,11 @@ window.AOC_STEP = (() => {
         pbox.append(h('div', { class: 'stepProbeHead' }, pr.sample
           ? `代入 ${pr.sample} 试算一次`
           : '它不吃参数，原样摊开一次'));
+        /* 带「若」的：判一次、把结果说清楚，只摊走的那一支。 */
+        if (pr.cond) {
+          pbox.append(h('div', { class: 'stepProbeCond' },
+            `先判 ${pr.cond.test}，得 ${pr.cond.verdict}，就走${pr.cond.branch}那一支；另一支不画。`));
+        }
         const pgrid = h('div', { class: 'stepTreeGrid' });
         for (const [tag, text] of [['汉字', pr.hz], ['符号', pr.apl]]) {
           if (!text) continue;

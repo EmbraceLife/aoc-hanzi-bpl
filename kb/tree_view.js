@@ -217,6 +217,28 @@ window.AOC_TREE = (() => {
     return out;
   }
 
+  /* 体里带「若」，就只在最外层切一刀，切成 条件 / 真那一支 / 假那一支。
+     没有「若」返回 null；有一刀但切不干净（没有分号、某一支空着、
+     两支里还套着「若」）返回 false——不猜。 */
+  function splitIf(body) {
+    const s = String(body || '');
+    let depth = 0, q = -1, semi = -1;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '{') { depth++; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); continue; }
+      if (depth) continue;
+      if (q < 0 && (ch === '?' || ch === '若')) { q = i; continue; }
+      if (q >= 0 && ch === ';') { semi = i; break; }
+    }
+    if (q < 0) return null;
+    if (semi < 0) return false;
+    const out = { test: s.slice(0, q), a: s.slice(q + 1, semi), b: s.slice(semi + 1) };
+    if (!out.test.trim() || !out.a.trim() || !out.b.trim()) return false;
+    if (/[?若]/.test(outerOnly(out.a)) || /[?若]/.test(outerOnly(out.b))) return false;
+    return out;
+  }
+
   /* 摊一次：先把 trees 打开（不开就没有树可看），再让 `]dissect` 画。
      `]dissect` 不认 `◇` 后面的位置，必须自己单独一句，所以分两次跑。 */
   function dissect(sess, prefix, notation, src) {
@@ -233,7 +255,7 @@ window.AOC_TREE = (() => {
     const outer = outerOnly(body);
     const usesLeft = /[甲α]/.test(outer);
     const usesRight = /[乙ω]/.test(outer);
-    if (/[⎕•递循若]/.test(outer)) return null;   // 最外层有读屏 / 系统指令 / 递归 / 条件：等第 5、6 条
+    if (/[⎕•递循]/.test(outer)) return null;     // 最外层有读屏 / 系统指令 / 递归：等第 6 条
     if (/[◇\n]/.test(outer)) return null;       // 最外层多语句：一张树画不下
     /* 一层套一层就够看了：花括号里再套花括号，说明结构不止两层，不硬猜。 */
     let depth = 0, maxDepth = 0;
@@ -242,6 +264,9 @@ window.AOC_TREE = (() => {
       else if (ch === '}') depth = Math.max(0, depth - 1);
     }
     if (maxDepth > 1) return null;
+    /* 条件：只判一次、只摊走的那一支。两条枝不在树里画，判定结果挂在树上说一句。 */
+    const cut = splitIf(body);
+    if (cut === false) return null;
     const before = readPrefs(sess);
     const rename = renameMap(code);
     /* 挑样值：按体里的算子挑。吃左边的喂一对，只吃右边的喂一串，
@@ -250,18 +275,35 @@ window.AOC_TREE = (() => {
     if (usesLeft) tries = pick(body, true).slice(0, 6).map(s => [s.l, s.r]);
     else if (usesRight) tries = pick(body, false).slice(0, 6).map(s => [null, s.text]);
     else tries = [[null, null]];
-    let sample = '', hz = '', apl = '', tried = '';
+    let sample = '', hz = '', apl = '', tried = '', cond = null;
     try {
       for (const [l, r] of tries) {
         /* 样值一律括起来：括号保证它当成一个整体，
            不会被前后的函数粘成一个长得奇怪的“串”。 */
         const src = fill(body, l, r);
-        const a = dissect(sess, prefix, 'apl', src);
+        /* 先判条件（这时不许开树，不然条件本身也画成一张树，读不出真假）；
+           判不出单个真假就换下一组样值。 */
+        let part = src;
+        if (cut) {
+          run(sess, prefix + '•prefs ["trees":$f]');
+          const tv = run(sess, fill(cut.test, l, r));
+          const vz = tv.err ? '' : String(tv.text || '').trim();
+          const yes = /^(真|1)$/.test(vz) ? true : /^(假|0)$/.test(vz) ? false : null;
+          if (yes === null) continue;
+          const raw = yes ? cut.a : cut.b;
+          part = fill(raw, l, r);
+          const po = outerOnly(raw);
+          if (/[⎕•递循?若]/.test(po) || /[◇\n]/.test(po)) continue;
+          cond = { test: cut.test.trim(), verdict: yes ? '真' : '假', branch: yes ? '真' : '假' };
+        }
+        const a = dissect(sess, prefix, 'apl', part);
         if (a.err || !TREE_MARK.test(a.text)) continue;
         /* 界面上说清楚喂了什么：喂了两边就两边都写，只喂右边就只写右边。 */
         sample = usesLeft ? ('甲 = ' + l + (usesRight ? '、乙 = ' + r : '')) : (usesRight ? r : '');
-        apl = a.text; tried = src;
-        const z = dissect(sess, prefix, 'simplified', src);
+        /* 取最终值要跑「整段体」，可是带「若」的那一段出了花括号就不是一句合法的
+           表达式了。走的那一支算出来的就是整段的结果，所以直接拿它取。 */
+        apl = a.text; tried = cut ? part : src;
+        const z = dissect(sess, prefix, 'simplified', part);
         if (!z.err && TREE_MARK.test(z.text)) hz = retitle(z.text, rename);
         break;
       }
@@ -309,7 +351,7 @@ window.AOC_TREE = (() => {
     };
     const folds = foldOf(hz).length ? foldOf(hz) : foldOf(apl);
     return {
-      sample, value, folds,
+      sample, value, folds, cond,
       hz: hz ? h.text : '', apl: a.text,
       cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
     };

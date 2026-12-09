@@ -1306,6 +1306,9 @@
   /* 试算树：{ … } 函数拿一小段样值跑一次，让引擎画「这次怎么算的」。 */
   .stepProbe{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .stepProbeHead{font-size:.72rem;font-weight:600;letter-spacing:.08em;color:var(--step-faint);margin-bottom:5px}
+  /* 条件：只在树上面说一句「先看谁、得什么、走哪一支」，两条枝不在树里画。 */
+  .stepProbeCond{font-size:.76rem;line-height:1.5;color:#6b6152;background:rgba(176,134,63,.09);
+    border-left:3px solid rgba(176,134,63,.45);border-radius:4px;padding:4px 8px;margin:0 0 6px}
   /* 二期「拼装建议」：一行版 + 零件树 + 两行版 + 复制/送去实验 */
   .pfBox{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .pfHead{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.72rem;font-weight:600;
@@ -2004,8 +2007,8 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.208"></script>
-<script src="kb/tree_view.js?v=0.1.208"></script>
+<script src="kb/step_panel.js?v=0.1.209"></script>
+<script src="kb/tree_view.js?v=0.1.209"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
