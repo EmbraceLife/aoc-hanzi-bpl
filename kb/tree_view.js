@@ -128,10 +128,57 @@ window.AOC_TREE = (() => {
      3. 有一点风险的就不试：读屏、系统指令、递归、控制流、多语句、嵌套花括号，
         一律返回 null，让界面老实说「没有另一棵树」。 */
 
-  /* 只吃右边的，喂这一串；左右都吃的，两边都得喂，而且形状要配得上
-     （同样多的数、一个数配一串、两个都是单个数）。 */
-  const SAMPLE_RIGHT = ['1 2 3 4', '3', '2 3'];
-  const SAMPLE_PAIRS = [['2 4', '1 3'], ['4', '1 2 3 4'], ['4', '3']];
+  /* ── 样值表 ──
+     每一行写清两件事：这一串数是什么「料」（tags），给谁用（use）。
+       `展示` —— 摆给人看的，能摊开、形状好看；
+       `判停` —— 给递归、循环留的小数，小、能收敛、撞上限就停（第 6 条才吃它）。
+     两种用途写在同一张表里，将来不用再造一张。 */
+  const SAMPLES = [
+    { text: '1 2 3 4',        tags: ['串'],           use: '展示' },
+    { text: '3',              tags: ['单值'],         use: '展示 判停' },
+    { text: '2 3',            tags: ['串'],           use: '展示 判停' },
+    { text: '¯2 3 1',         tags: ['串', '负数'],   use: '展示' },
+    { text: '2.5 1.5 0.5',    tags: ['串', '小数'],   use: '展示' },
+    { text: '1 0 1 1',        tags: ['串', '布尔'],   use: '展示' },
+    { text: '1 2 2 3',        tags: ['串', '带重复'], use: '展示' },
+    { text: '2 2 形 1 2 3 4', tags: ['串', '矩阵'],   use: '展示' },
+    { text: '5',              tags: ['单值'],         use: '展示' },
+  ];
+
+  /* 左右都吃的，两边都得喂，而且形状要配得上
+     （同样多的数、一个数配一串、两个都是单个数、两个同形的矩阵）。 */
+  const PAIRS = [
+    { l: '2 4',            r: '1 3',         tags: ['串'],                use: '展示' },
+    { l: '4',              r: '1 2 3 4',     tags: ['单值', '串'],        use: '展示' },
+    { l: '4',              r: '3',           tags: ['单值'],              use: '展示 判停' },
+    { l: '¯2 3 1',         r: '1 0 1',       tags: ['串', '负数', '布尔'], use: '展示' },
+    { l: '2.5 1.5',        r: '0.5 1.5',     tags: ['串', '小数'],        use: '展示' },
+    { l: '2 2 形 1 2 3 4', r: '2 2 形 1 0 0 1', tags: ['串', '矩阵'],     use: '展示' },
+    { l: '1 2 2 3',        r: '1 2',         tags: ['串', '带重复'],      use: '展示' },
+    { l: '3',              r: '2',           tags: ['单值'],              use: '展示 判停' },
+  ];
+
+  /* 体里出现这些字或符号，就说明它想要一份什么样的料。
+     汉字和符号两套写法都得认，免得用户用哪个都漏。 */
+  const NEED = [
+    ['矩阵',   /[⌹内⍉⍪↕解逆翻接矩窗]/],
+    ['负数',   /[¯绝余]/],
+    ['小数',   /[⌈⌊√上下根]/],
+    ['布尔',   /[∧∨~⊼⊽极且析或非无方否双莫]/],
+    ['带重复', /[∪∩⌸并独交重组]/],
+    ['串',     /[/⌿\\⍀¨⍴↑↓⌽≢∊⍷⊂⊆⌷遍按形取去拆转数异属展寻群包巢段索总汇累续]/],
+  ];
+
+  /* 按体里的算子挑样值：要什么料就给什么料，不要就按表里的次序。
+     命中得多的排前面；命中一样多就保持表里的顺序，结果稳定、可复现。 */
+  function pick(body, dyadic) {
+    const want = NEED.filter(([, re]) => re.test(body)).map(([tag]) => tag);
+    const list = dyadic ? PAIRS : SAMPLES;
+    return list
+      .map((s, i) => ({ s, i, n: s.tags.filter(t => want.includes(t)).length }))
+      .sort((a, b) => b.n - a.n || a.i - b.i)
+      .map(x => x.s);
+  }
 
   /* 「名字 是 { 体 }」里的体。没起名字、不是花括号的一律不认。 */
   function dfnBody(code) {
@@ -166,7 +213,9 @@ window.AOC_TREE = (() => {
     const before = readPrefs(sess);
     const rename = renameMap(code);
     const usesRight = /[乙ω]/.test(body);
-    const tries = dyadic ? SAMPLE_PAIRS : SAMPLE_RIGHT.map(r => [null, r]);
+    /* 挑样值：按体里的算子挑，最多试这几种，挑不出能摊开的那一种就老实说没有。 */
+    const tries = pick(body, dyadic).slice(0, 6)
+      .map(s => dyadic ? [s.l, s.r] : [null, s.text]);
     let sample = '', hz = '', apl = '', tried = '';
     try {
       for (const [l, r] of tries) {
@@ -195,14 +244,20 @@ window.AOC_TREE = (() => {
     if (!v.err) value = String(v.text || '').trim();
     /* `]dissect` 会把「这一次的结果」直接粘在树的最后一行末尾（`21.25` 其实是
        右操作数 2 和结果 1.25 粘在一起）。我们手里已经有干净的结果了，
-       就从最后一行尾巴上把它剥掉，免得界面上出现一个看着像 21.25 的数字。 */
+       就从树尾上把它剥掉，免得界面上出现一个看着像 21.25 的数字。
+       结果本身可能是多行的（矩阵、外积那种），那就先按整块退掉后面几行，
+       再把它的第一行从树最后一行尾巴上剪掉。 */
     const untail = text => {
       if (!text || !value) return text;
-      const lines = String(text).split('\n');
-      let last = lines[lines.length - 1];
-      if (last.endsWith(value)) {
-        last = last.slice(0, last.length - value.length).replace(/\s+$/, '');
-        lines[lines.length - 1] = last;
+      let lines = String(text).split('\n');
+      const v = String(value).split('\n');
+      const rest = v.slice(1);
+      if (rest.length && lines.slice(-rest.length).join('\n') === rest.join('\n')) {
+        lines = lines.slice(0, -rest.length);
+      }
+      const last = lines[lines.length - 1];
+      if (last && last.endsWith(v[0])) {
+        lines[lines.length - 1] = last.slice(0, last.length - v[0].length).replace(/\s+$/, '');
       }
       return lines.join('\n');
     };
