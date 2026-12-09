@@ -1299,6 +1299,24 @@
   /* 试算树：{ … } 函数拿一小段样值跑一次，让引擎画「这次怎么算的」。 */
   .stepProbe{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .stepProbeHead{font-size:.72rem;font-weight:600;letter-spacing:.08em;color:var(--step-faint);margin-bottom:5px}
+  /* 二期「拼装建议」：一行版 + 零件树 + 两行版 + 复制/送去实验 */
+  .pfBox{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
+  .pfHead{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.72rem;font-weight:600;
+    letter-spacing:.08em;color:var(--step-faint);list-style:none}
+  .pfHead::-webkit-details-marker{display:none}
+  .pfHead::before{content:'▸';font-size:.7rem;opacity:.6}
+  .pfBox[open] .pfHead::before{content:'▾'}
+  .pfBadge{font-size:.66rem;font-weight:500;letter-spacing:0;padding:1px 7px;border-radius:999px;
+    border:1px solid #cfe3c6;background:#eef7e9;color:#4a7a3a}
+  .pfBody{padding-top:7px}
+  .pfNote{font-size:.78rem;line-height:1.55;color:#8d806b;margin:2px 0 7px}
+  .pfCode{font-family:Menlo,Consolas,monospace;font-size:12.5px;line-height:1.65;white-space:pre-wrap;
+    word-break:break-word;background:#fbf7ee;border:1px solid #ece3d2;border-radius:6px;
+    padding:6px 9px;margin:2px 0 9px;color:#2f2a22}
+  .pfBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+  .pfBtn{font-size:.74rem;padding:3px 11px;border:1px solid #dfd5c1;border-radius:6px;
+    background:#fffdf8;color:#6b5f4d;cursor:pointer;font-family:inherit}
+  .pfBtn:hover{background:#f7f0e2;border-color:#cdbfa4}
   /* 「精确展开这一步」：默认不现场重算，点了才硬算一次（算完就记住）。 */
   .stepPreciseRow{list-style:none;margin:4px 0 2px}
   .stepPrecise{border:1px solid #d8cdb8;background:#fffaf0;color:#7a5a30;border-radius:999px;
@@ -1978,8 +1996,9 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.197"></script>
+<script src="kb/step_panel.js?v=0.1.198"></script>
 <script src="kb/tree_view.js?v=0.1.197"></script>
+<script src="kb/pointfree.js?v=0.1.198"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';

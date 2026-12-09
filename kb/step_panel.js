@@ -1157,6 +1157,72 @@ window.AOC_STEP = (() => {
           + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
         block.append(pbox);
       }
+      /* 二期「拼装建议」：默认收起，点开才跑引擎——省得每张卡都白试一遍。 */
+      const pfBox = h('details', { class: 'pfBox' });
+      const pfSum = h('summary', { class: 'pfHead' }, '拼装建议');
+      pfBox.append(pfSum);
+      const pfBody = h('div', { class: 'pfBody' });
+      pfBox.append(pfBody);
+      pfBox.addEventListener('toggle', () => {
+        if (!pfBox.open || pfBody.dataset.built) return;
+        pfBody.dataset.built = '1';
+        let pf = null;
+        try { pf = window.AOC_PF ? window.AOC_PF.build(live, raw) : null; } catch (e) { pf = null; }
+        if (!pf) {
+          pfBody.append(h('div', { class: 'pfNote' }, '这个函数体里有引擎认不出的写法（条件、循环、常量、左边参数……），暂时给不出拼装写法。'));
+          return;
+        }
+        pfSum.append(h('span', { class: 'pfBadge' }, '✓ ' + pf.same + ' 组样值一致'));
+        pfBody.append(h('div', { class: 'pfNote' }, '引擎不拆 { … } 里面的东西；换成拼装写法，它就能被画成零件树：'));
+        pfBody.append(h('pre', { class: 'pfCode' }, pf.one));
+        let t = null;
+        try { t = TREE.of(live, cfg.prefix || '', pf.one, { bare: true }); } catch (e) { t = null; }
+        if (t && (t.hz || t.apl)) {
+          const pgrid = h('div', { class: 'stepTreeGrid' });
+          for (const [tag, text] of [['汉字', t.hz], ['符号', t.apl]]) {
+            if (!text) continue;
+            const pcol = h('div', { class: 'tvCol' });
+            pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text));
+            pgrid.append(pcol);
+          }
+          pfBody.append(pgrid);
+        }
+        const oneText = pf.root + ' 是 ' + pf.one;
+        const multiText = (pf.lines && pf.lines.length)
+          ? pf.lines.map(l => l.name + ' 是 ' + l.code).join('\n') : '';
+        if (multiText) {
+          pfBody.append(h('div', { class: 'pfNote' }, '想让每一小段都有自己的一棵树，就拆成两行（名字挑的是没被占用的）：'));
+          pfBody.append(h('pre', { class: 'pfCode' }, multiText));
+        }
+        const btns = h('div', { class: 'pfBtns' });
+        const copyBtn = (label, text) => {
+          const b = h('button', { class: 'pfBtn', type: 'button' }, label);
+          b.addEventListener('click', ev => {
+            ev.preventDefault();
+            let ok = false;
+            try { navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
+            if (ok) { const was = label; b.textContent = '已复制'; setTimeout(() => { b.textContent = was; }, 1200); }
+          });
+          return b;
+        };
+        btns.append(copyBtn('复制一行版', oneText));
+        if (multiText) btns.append(copyBtn('复制两行版', multiText));
+        const go = h('button', { class: 'pfBtn', type: 'button' }, '送去实验');
+        go.addEventListener('click', ev => {
+          ev.preventDefault();
+          let enc = '';
+          try {
+            const payload = JSON.stringify({ v: 1, title: '拼装实验', code: multiText || oneText });
+            enc = btoa(String.fromCharCode(...new TextEncoder().encode(payload)))
+              .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          } catch (e) { enc = ''; }
+          if (enc) location.href = 'quick-experiment.html#paste=' + enc;
+        });
+        btns.append(go);
+        pfBody.append(btns);
+        pfBody.append(h('div', { class: 'pfNote' }, '样值一致只说明这几组数上算得一样；改完自己再拿几组数核一下。'));
+      });
+      block.append(pfBox);
     } else {
       return;
     }
