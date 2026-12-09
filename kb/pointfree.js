@@ -12,6 +12,7 @@
 window.AOC_PF = (() => {
   'use strict';
 
+  let lastReason = '';
   const MAX_CHARS = 2000;
   const SAMPLE = ['1 2 3 4', '0 5 3', '2', '¯1 2 3'];
   /* 常量没法当拼装的零件用（`己 2` 这种写法引擎不认，我实测过：
@@ -195,6 +196,78 @@ window.AOC_PF = (() => {
     return { ok: false };
   }
 
+  /* 把一棵语法树还原成 BPL 源码（给「翻不动、只能留在花括号里」的那一段用）。 */
+  function render(n) {
+    if (!n) return '';
+    if (n.t === 'omega') return '乙';
+    if (n.t === 'name') return n.n;
+    if (n.t === 'train') return '(' + n.parts.join(' ') + ')';
+    if (n.t === 'num') return (n.v < 0 ? '¯' + String(-n.v) : String(n.v));
+    if (n.t === 'call') {
+      if (n.l == null) return n.f + ' ' + wrap(render(n.r));
+      return '(' + wrap(render(n.l)) + ' ' + n.f + ' ' + wrap(render(n.r)) + ')';
+    }
+    return '';
+  }
+
+  /* 混合拆解：翻不动的一小段就包成 `{ … }` 起个名字，当零件塞回拼装里。
+     这样常量、`幂 3` 这种没有单字替身的东西不会再让整段作废。 */
+  function lift(n, ctx) {
+    if (n === ctx.root) return { ok: false };          // 整条算式都翻不动，就没意义了
+    if (ctx.defs.length >= 3) return { ok: false };    // 行数别失控
+    const src = render(n);
+    if (!src) return { ok: false };
+    /* 同一个子算式只起一次名字。 */
+    for (const d of ctx.defs) if (d.src === src) return { ok: true, code: d.name };
+    const nm = pickName(ctx.sess, ctx.used);
+    if (!nm) return { ok: false };
+    ctx.used.add(nm);
+    const def = { name: nm, src, code: '{ ' + src + ' }' };
+    ctx.defs.push(def);
+    return { ok: true, code: nm };
+  }
+
+  /* abs 的「混合」版：能翻的直接翻，翻不动就起个名字兜住。 */
+  function absMix(n, ctx) {
+    if (!n) return { ok: false };
+    if (n.t === 'omega') return { ok: true, code: '右' };
+    if (n.t === 'name') return { ok: true, code: n.n };
+    if (n.t === 'train') return { ok: true, code: '(' + n.parts.join(' ') + ')' };
+    if (n.t === 'num') return lift(n, ctx);
+    if (n.t === 'call') {
+      if (n.l == null) {
+        if (n.r && n.r.t === 'num') return lift(n, ctx);
+        const a = absMix(n.r, ctx);
+        if (!a.ok) return lift(n, ctx);
+        if (a.code === '右') return { ok: true, code: n.f };
+        return { ok: true, code: n.f + ' 承 ' + wrap(a.code) };
+      }
+      if (n.r && n.r.t === 'num') {
+        const alias = DYAD[n.f] && DYAD[n.f][n.r.v];
+        if (alias && hasOmega(n.l)) {
+          const L = absMix(n.l, ctx);
+          if (L.ok) {
+            if (L.code === '右') return { ok: true, code: alias };
+            return { ok: true, code: alias + ' 承 ' + wrap(L.code) };
+          }
+        }
+        return lift(n, ctx);
+      }
+      if (!hasOmega(n.l) || !hasOmega(n.r)) return lift(n, ctx);
+      const L = absMix(n.l, ctx), R = absMix(n.r, ctx);
+      if (!L.ok || !R.ok) return lift(n, ctx);
+      return { ok: true, code: '(' + wrap(L.code) + ' ' + n.f + ' ' + wrap(R.code) + ')' };
+    }
+    return { ok: false };
+  }
+
+  /* 验证用：把起过名字的零件就地展开成 `({ … })`，不往会话里写定义。 */
+  function inlineCode(code, defs) {
+    let out = code;
+    for (const d of defs) out = out.split(d.name).join('({ ' + d.src + ' })');
+    return out;
+  }
+
   /* 找最里层那个「两边都靠参数」的叉：它最适合单独起个名字。 */
   function deepestFork(n, depth, best) {
     if (!n || n.t !== 'call') return best;
@@ -228,36 +301,45 @@ window.AOC_PF = (() => {
 
   /* 拼装建议的入口。返回 null 表示「这个函数不给建议」。 */
   function build(sess, code) {
+    lastReason = '';
     if (!sess) return null;
     const body = bodyOf(code);
-    if (!body) return null;
-    if (!/[乙ω]/.test(body)) return null;
-    if (/[{}]/.test(body)) return null;
-    if (/[甲α]/.test(body)) return null;
-    if (/[⎕•递循若]/.test(body)) return null;
-    if (/[◇\n]/.test(body)) return null;
+    if (!body) { lastReason = '这行不是「名字 是 { … }」的形状，没得拆。'; return null; }
+    if (!/[乙ω]/.test(body)) { lastReason = '函数体里没有 乙（ω），它不吃参数，拆不出流水线。'; return null; }
+    if (/[{}]/.test(body)) { lastReason = '函数体里还套了花括号，我暂时不往里钻。'; return null; }
+    if (/[甲α]/.test(body)) { lastReason = '这条算式要左右两个参数；拼装只有一根进水管，翻不出来。'; return null; }
+    if (/[⎕•递循若]/.test(body)) { lastReason = '这条算式里有读屏／递归／条件／循环，翻不出来。'; return null; }
+    if (/[◇\n]/.test(body)) { lastReason = '这条算式不止一句（有 ◇ 或换行），翻不出来。'; return null; }
     const ast = parse(sess, body);
-    if (!ast) return null;
-    const a = abs(ast);
-    if (!a.ok || !a.code) return null;
+    if (!ast) { lastReason = '这条算式的写法我还没认出来（可能是括号没配对，或几项挨着没空格）。'; return null; }
+    const root = nameOf(code);
+    const used = usedNames(body + root);
+    const ctx = { sess, used, defs: [], root: ast };
+    const a = absMix(ast, ctx);
+    if (!a.ok || !a.code) {
+      lastReason = '整条算式都压在常数或怪写法上，没有无花括号的对应写法。';
+      return null;
+    }
     const one = a.code;
+    const defs = ctx.defs;
 
     /* 闸门：拿几组样值，原函数和改写各跑一遍，对不上就整段不显示。 */
     let same = 0;
     for (const s of SAMPLE) {
       const o = run(sess, '{ ' + body + ' } ' + s);
       if (o.err) continue;
-      const c = run(sess, '(' + one + ') ' + s);
+      const c = run(sess, '(' + inlineCode(one, defs) + ') ' + s);
       if (c.err) return null;
       if (String(o.text).trim() !== String(c.text).trim()) return null;
       same++;
     }
-    if (same < 2) return null;
+    if (same < 2) { lastReason = '改写和原函数在样值上对不上，我不敢给。'; return null; }
 
-    /* 三行版：把最里层的叉单独起个名字，剩下的那行引用它。 */
-    let lines = null;
-    const root = nameOf(code);
-    const fork = deepestFork(ast, 0, null);
+    /* 拆行：已经起过零件名的，就把它们和最后那行拼成一串；
+       没起过名字的，退回老办法——把最里层的叉单独拎出来当一行。 */
+    let lines = defs.length ? defs.map(d => ({ name: d.name, code: d.code }))
+                              .concat([{ name: root, code: one }]) : null;
+    const fork = defs.length || !root ? null : deepestFork(ast, 0, null);
     if (fork && root) {
       const nm = pickName(sess, usedNames(body + root));
       if (nm) {
@@ -269,8 +351,9 @@ window.AOC_PF = (() => {
         }
       }
     }
-    return { one, lines, same, root };
+    if (lines && lines.length === 2 && lines[1].code === lines[0].name) lines = null;   // 第二行只是换个名字，没意义
+    return { one, lines, same, root, defs };
   }
 
-  return { build, parse, abs };
+  return { build, parse, abs, reason: () => lastReason };
 })();

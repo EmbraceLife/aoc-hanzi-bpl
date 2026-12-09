@@ -1169,14 +1169,21 @@ window.AOC_STEP = (() => {
         let pf = null;
         try { pf = window.AOC_PF ? window.AOC_PF.build(live, raw) : null; } catch (e) { pf = null; }
         if (!pf) {
-          pfBody.append(h('div', { class: 'pfNote' }, '这个函数体里有我暂时认不出的写法（常量、左边参数、条件／循环、没加括号的并排函数……），先不给拼装建议。'));
+          let why = '';
+          try { why = (window.AOC_PF && window.AOC_PF.reason) ? window.AOC_PF.reason() : ''; } catch (e) { why = ''; }
+          pfBody.append(h('div', { class: 'pfNote' }, why || '这个函数体里有我暂时认不出的写法，先不给拼装建议。'));
           return;
         }
         pfSum.append(h('span', { class: 'pfBadge' }, '✓ ' + pf.same + ' 组样值一致'));
         pfBody.append(h('div', { class: 'pfNote' }, '引擎不拆 { … } 里面的东西；换成拼装写法，它就能被画成零件树：'));
         pfBody.append(h('pre', { class: 'pfCode' }, pf.one));
+        /* 树要能画，就得让引擎吃得下：把零件名就地换成它自己的 { … } 身子。 */
+        let treeExpr = pf.one;
+        if (pf.defs && pf.defs.length) {
+          for (const d of pf.defs) treeExpr = treeExpr.split(d.name).join('({ ' + d.src + ' })');
+        }
         let t = null;
-        try { t = TREE.of(live, cfg.prefix || '', pf.one, { bare: true }); } catch (e) { t = null; }
+        try { t = TREE.of(live, cfg.prefix || '', treeExpr, { bare: true }); } catch (e) { t = null; }
         if (t && (t.hz || t.apl)) {
           const pgrid = h('div', { class: 'stepTreeGrid' });
           for (const [tag, text] of [['汉字', t.hz], ['符号', t.apl]]) {
@@ -1191,7 +1198,10 @@ window.AOC_STEP = (() => {
         const multiText = (pf.lines && pf.lines.length)
           ? pf.lines.map(l => l.name + ' 是 ' + l.code).join('\n') : '';
         if (multiText) {
-          pfBody.append(h('div', { class: 'pfNote' }, '想让每一小段都有自己的一棵树，就拆成两行（名字挑的是没被占用的）：'));
+          const hasParts = !!(pf.defs && pf.defs.length);
+          pfBody.append(h('div', { class: 'pfNote' }, hasParts
+            ? '拆成几行：翻不动的那一小段留在花括号里当零件，其余都是拼装——每一行都有自己的树。'
+            : '想让每一小段都有自己的一棵树，就拆成两行（名字挑的是没被占用的）：'));
           pfBody.append(h('pre', { class: 'pfCode' }, multiText));
         }
         const btns = h('div', { class: 'pfBtns' });
@@ -1205,8 +1215,8 @@ window.AOC_STEP = (() => {
           });
           return b;
         };
-        btns.append(copyBtn('复制一行版', oneText));
-        if (multiText) btns.append(copyBtn('复制两行版', multiText));
+        if (!(pf.defs && pf.defs.length)) btns.append(copyBtn('复制一行版', oneText));
+        if (multiText) btns.append(copyBtn(pf.defs && pf.defs.length ? '复制全部行' : '复制两行版', multiText));
         const go = h('button', { class: 'pfBtn', type: 'button' }, '送去实验');
         go.addEventListener('click', ev => {
           ev.preventDefault();
