@@ -112,16 +112,26 @@ window.AOC_TREE = (() => {
 
   /* ── 试算树：{ … } 写出来的函数，引擎不肯给「结构树」──
      树画的是「函数由哪些零件拼成」，闭包是一个原子零件，没有子节点，
-     所以永远只有一个叶子。但引擎另有一套视图：打开 dissect，
-     它会把「这一次怎么算的」画成调用树（call ├ 幂 ├ 减 …）。
-     于是只要把右边的参数 乙 换成一小段样值跑一次，就能看见函数内部长什么样。
+     所以永远只有一个叶子。但引擎另有一套视图：`]dissect` 会把「这一次怎么算的」
+     画成调用树（call ├ 幂 ├ 减 …）。于是只要把参数换成一小段样值跑一次，
+     就能看见函数内部长什么样。
+
+     两件事值得说清：
+     · `]dissect` 是「只摊这一句」的一次性命令，摊完什么都不改；常开的那个
+       `dissect` 开关我们一次都不碰，要还原的只剩 `trees` 和 `notation`。
+     · 左边参数（甲）也喂：两边都换成样值，照样摊得开，所以「左参数也参与运算」
+       的函数不再是「没有另一棵树」。
 
      三条底线：
      1. 这是「试算」，不是函数本身的结构。换一批数、换个形状，树会变，界面上必须写清楚。
      2. 一个字符都不猜：树是引擎自己打的，前端只负责换参数、截图、还原设置。
-     3. 有一点风险的就不试：读屏、系统指令、递归、控制流、多语句、还吃左边参数的，
+     3. 有一点风险的就不试：读屏、系统指令、递归、控制流、多语句、嵌套花括号，
         一律返回 null，让界面老实说「没有另一棵树」。 */
-  const SAMPLE_CANDIDATES = ['1 2 3 4', '3', '2 3'];
+
+  /* 只吃右边的，喂这一串；左右都吃的，两边都得喂，而且形状要配得上
+     （同样多的数、一个数配一串、两个都是单个数）。 */
+  const SAMPLE_RIGHT = ['1 2 3 4', '3', '2 3'];
+  const SAMPLE_PAIRS = [['2 4', '1 3'], ['4', '1 2 3 4'], ['4', '3']];
 
   /* 「名字 是 { 体 }」里的体。没起名字、不是花括号的一律不认。 */
   function dfnBody(code) {
@@ -129,44 +139,61 @@ window.AOC_TREE = (() => {
     return m ? m[1] : '';
   }
 
+  /* 把体里的占位名换成样值。同一个名字出现几次都换同一个数：
+     函数里「甲 减 甲」前后就是同一个左边，不能喂两样。 */
+  function fill(body, left, right) {
+    let s = body;
+    if (left != null) s = s.replace(/[甲α]/g, '(' + left + ')');
+    return s.replace(/[乙ω]/g, '(' + right + ')');
+  }
+
+  /* 摊一次：先把 trees 打开（不开就没有树可看），再让 `]dissect` 画。
+     `]dissect` 不认 `◇` 后面的位置，必须自己单独一句，所以分两次跑。 */
+  function dissect(sess, prefix, notation, src) {
+    run(sess, prefix + '•prefs ["hanzi_aliases":$t "notation":"' + notation + '" "trees":$t]');
+    return run(sess, ']dissect ' + src);
+  }
+
   function probe(sess, prefix, code) {
     if (!sess) return null;
     const body = dfnBody(code);
     if (!body) return null;
-    if (!/[乙ω]/.test(body)) return null;            // 不吃右边参数：试算没有意义
-    if (/[{}]/.test(body)) return null;              // 里面还套着花括号：结构不止一层
-    if (/[甲α]/.test(body)) return null;             // 还吃左边参数：一期先不碰
+    const dyadic = /[甲α]/.test(body);
+    if (!dyadic && !/[乙ω]/.test(body)) return null;  // 一个参数都不吃：试算没有意义
+    if (/[{}]/.test(body)) return null;               // 里面还套着花括号：结构不止一层
     if (/[⎕•递循若]/.test(body)) return null;         // 读屏 / 系统指令 / 递归 / 条件
     if (/[◇\n]/.test(body)) return null;             // 多语句：一张树画不下
     const before = readPrefs(sess);
-    const P = prefix + '•prefs ["hanzi_aliases":$t "notation":"';
     const rename = renameMap(code);
+    const usesRight = /[乙ω]/.test(body);
+    const tries = dyadic ? SAMPLE_PAIRS : SAMPLE_RIGHT.map(r => [null, r]);
     let sample = '', hz = '', apl = '', tried = '';
     try {
-      for (const s of SAMPLE_CANDIDATES) {
-        /* 把 乙 换成 (1 2 3 4) 这种带括号的样值：括号保证它当成一个整体，
+      for (const [l, r] of tries) {
+        /* 样值一律括起来：括号保证它当成一个整体，
            不会被前后的函数粘成一个长得奇怪的“串”。 */
-        const src = body.replace(/[乙ω]/g, '(' + s + ')');
-        const a = run(sess, P + 'apl" "trees":$t "dissect":$t] ◇ ' + src);
+        const src = fill(body, l, r);
+        const a = dissect(sess, prefix, 'apl', src);
         if (a.err || !TREE_MARK.test(a.text)) continue;
-        sample = s; apl = a.text; tried = src;
-        const z = run(sess, P + 'simplified" "trees":$t "dissect":$t] ◇ ' + src);
+        /* 界面上说清楚喂了什么：喂了两边就两边都写，只喂右边就只写右边。 */
+        sample = dyadic ? ('甲 = ' + l + (usesRight ? '、乙 = ' + r : '')) : r;
+        apl = a.text; tried = src;
+        const z = dissect(sess, prefix, 'simplified', src);
         if (!z.err && TREE_MARK.test(z.text)) hz = retitle(z.text, rename);
         break;
       }
     } finally {
-      /* 还回去：trees / notation / dissect 三个都回到进来时的样子。 */
+      /* 还回去：trees / notation 两个都回到进来时的样子。 */
       run(sess, '•prefs ["trees":$' + (before.trees ? 't' : 'f')
-            + ' "notation":"' + before.notation
-            + '" "dissect":$' + (before.dissect ? 't' : 'f') + '] ◇');
+            + ' "notation":"' + before.notation + '"] ◇');
     }
     if (!sample) return null;
-    /* 试算值单独再跑一次：这时 trees / dissect 已经还回去了，
+    /* 试算值单独再跑一次：这时 trees 已经还回去了，
        打出来的才是数值本身，而不是又一张树。 */
     let value = '';
     const v = run(sess, tried);
     if (!v.err) value = String(v.text || '').trim();
-    /* dissect 会把「这一次的结果」直接粘在树的最后一行末尾（`21.25` 其实是
+    /* `]dissect` 会把「这一次的结果」直接粘在树的最后一行末尾（`21.25` 其实是
        右操作数 2 和结果 1.25 粘在一起）。我们手里已经有干净的结果了，
        就从最后一行尾巴上把它剥掉，免得界面上出现一个看着像 21.25 的数字。 */
     const untail = text => {

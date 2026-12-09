@@ -5,7 +5,7 @@ window.AOC_STEP = (() => {
   'use strict';
   /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
      0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。 */
-  const VER = '0.1.205';
+  const VER = '0.1.206';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
