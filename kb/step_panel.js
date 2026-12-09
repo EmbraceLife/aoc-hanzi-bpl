@@ -5,8 +5,8 @@ window.AOC_STEP = (() => {
   'use strict';
   /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
      0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。
-     0.1.207 起试算树的样值按体里的算子挑（见 tree_view.js 的样值表）。 */
-  const VER = '0.1.207';
+     0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片（见 tree_view.js 的样值表）。 */
+  const VER = '0.1.208';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1119,7 +1119,14 @@ window.AOC_STEP = (() => {
       for (const row of rows) {
         const line = h('div', { class: 'tvRow' });
         for (const t of row.ticks) line.append(h('span', { class: 'tvTick' + (t ? ' ' + t : '') }));
-        line.append(h('span', { class: 'tvLabel' }, row.label));
+        /* 「整段 { … }」的叶子是体里的内层函数：现在折成一片，标一个 ▸。
+           以后要展开，就从这里接着做（第 6 条）。 */
+        const folded = /^\{[\s\S]*\}$/.test(String(row.label || '').trim());
+        line.append(h('span', { class: 'tvLabel' + (folded ? ' fold' : '') }, row.label));
+        if (folded) line.append(h('span', {
+          class: 'tvFold',
+          title: '这是一个内层函数，整段折成一片；以后能展开看里面',
+        }, '▸'));
         box.append(line);
       }
       return box;
@@ -1146,7 +1153,9 @@ window.AOC_STEP = (() => {
         : '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。'));
       if (probes) {
         const pbox = h('div', { class: 'stepProbe' });
-        pbox.append(h('div', { class: 'stepProbeHead' }, `代入 ${pr.sample} 试算一次`));
+        pbox.append(h('div', { class: 'stepProbeHead' }, pr.sample
+          ? `代入 ${pr.sample} 试算一次`
+          : '它不吃参数，原样摊开一次'));
         const pgrid = h('div', { class: 'stepTreeGrid' });
         for (const [tag, text] of [['汉字', pr.hz], ['符号', pr.apl]]) {
           if (!text) continue;
@@ -1156,6 +1165,10 @@ window.AOC_STEP = (() => {
         }
         pbox.append(pgrid);
         if (pr.cut) pbox.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${pr.lines} 行）。`));
+        if (pr.folds && pr.folds.length) {
+          pbox.append(h('div', { class: 'stepTreeNote' },
+            `图里 ${pr.folds.length} 处 { … } 是内层函数，整段折成一片（标着 ▸），里面先不展开。`));
+        }
         pbox.append(h('div', { class: 'stepTreeNote' },
           (pr.value ? `这次算出来是 ${pr.value}。` : '')
           + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));

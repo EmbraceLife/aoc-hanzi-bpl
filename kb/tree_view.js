@@ -125,8 +125,10 @@ window.AOC_TREE = (() => {
      三条底线：
      1. 这是「试算」，不是函数本身的结构。换一批数、换个形状，树会变，界面上必须写清楚。
      2. 一个字符都不猜：树是引擎自己打的，前端只负责换参数、截图、还原设置。
-     3. 有一点风险的就不试：读屏、系统指令、递归、控制流、多语句、嵌套花括号，
-        一律返回 null，让界面老实说「没有另一棵树」。 */
+     3. 有一点风险的就不试：最外层的读屏、系统指令、递归、控制流、多语句一律返回 null，
+        让界面老实说「没有另一棵树」。
+        体里套着的内层 `{ … }` 是另一回事：它有自己的甲、乙，我们不替它填参数，
+        就让它整段折成一片叶子（树上标一个 ▸），再往里套一层就不试了。 */
 
   /* ── 样值表 ──
      每一行写清两件事：这一串数是什么「料」（tags），给谁用（use）。
@@ -186,12 +188,33 @@ window.AOC_TREE = (() => {
     return m ? m[1] : '';
   }
 
-  /* 把体里的占位名换成样值。同一个名字出现几次都换同一个数：
-     函数里「甲 减 甲」前后就是同一个左边，不能喂两样。 */
+  /* 体里套着的 `{ … }` 是它自己的函数，有自己的甲、乙。所以下面两件事
+     一律只看「最外层」：内层整段换成空格，一个字都不碰。 */
+  function outerOnly(body) {
+    let s = '', depth = 0;
+    for (const ch of String(body || '')) {
+      if (ch === '{') { depth++; s += ' '; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); s += ' '; continue; }
+      s += depth ? ' ' : ch;
+    }
+    return s;
+  }
+
+  /* 把体里最外层的占位名换成样值。同一个名字出现几次都换同一个数：
+     函数里「甲 减 甲」前后就是同一个左边，不能喂两样。
+     内层 `{ … }` 整个跳过：那里的乙是它自己的，替它填参数就错了。 */
   function fill(body, left, right) {
-    let s = body;
-    if (left != null) s = s.replace(/[甲α]/g, '(' + left + ')');
-    return s.replace(/[乙ω]/g, '(' + right + ')');
+    let out = '', depth = 0;
+    for (const ch of String(body || '')) {
+      if (ch === '{') { depth++; out += ch; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); out += ch; continue; }
+      if (depth === 0) {
+        if (left != null && (ch === '甲' || ch === 'α')) { out += '(' + left + ')'; continue; }
+        if (right != null && (ch === '乙' || ch === 'ω')) { out += '(' + right + ')'; continue; }
+      }
+      out += ch;
+    }
+    return out;
   }
 
   /* 摊一次：先把 trees 打开（不开就没有树可看），再让 `]dissect` 画。
@@ -205,17 +228,28 @@ window.AOC_TREE = (() => {
     if (!sess) return null;
     const body = dfnBody(code);
     if (!body) return null;
-    const dyadic = /[甲α]/.test(body);
-    if (!dyadic && !/[乙ω]/.test(body)) return null;  // 一个参数都不吃：试算没有意义
-    if (/[{}]/.test(body)) return null;               // 里面还套着花括号：结构不止一层
-    if (/[⎕•递循若]/.test(body)) return null;         // 读屏 / 系统指令 / 递归 / 条件
-    if (/[◇\n]/.test(body)) return null;             // 多语句：一张树画不下
+    /* 内外层的甲、乙各归各的，所以底下的事一律只看最外层；
+       内层 `{ … }` 就当一个零件，别的都不管它。 */
+    const outer = outerOnly(body);
+    const usesLeft = /[甲α]/.test(outer);
+    const usesRight = /[乙ω]/.test(outer);
+    if (/[⎕•递循若]/.test(outer)) return null;   // 最外层有读屏 / 系统指令 / 递归 / 条件：等第 5、6 条
+    if (/[◇\n]/.test(outer)) return null;       // 最外层多语句：一张树画不下
+    /* 一层套一层就够看了：花括号里再套花括号，说明结构不止两层，不硬猜。 */
+    let depth = 0, maxDepth = 0;
+    for (const ch of body) {
+      if (ch === '{') maxDepth = Math.max(maxDepth, ++depth);
+      else if (ch === '}') depth = Math.max(0, depth - 1);
+    }
+    if (maxDepth > 1) return null;
     const before = readPrefs(sess);
     const rename = renameMap(code);
-    const usesRight = /[乙ω]/.test(body);
-    /* 挑样值：按体里的算子挑，最多试这几种，挑不出能摊开的那一种就老实说没有。 */
-    const tries = pick(body, dyadic).slice(0, 6)
-      .map(s => dyadic ? [s.l, s.r] : [null, s.text]);
+    /* 挑样值：按体里的算子挑。吃左边的喂一对，只吃右边的喂一串，
+       一个参数都不吃，就原样摊开（也能看见它里面怎么调用）。 */
+    let tries;
+    if (usesLeft) tries = pick(body, true).slice(0, 6).map(s => [s.l, s.r]);
+    else if (usesRight) tries = pick(body, false).slice(0, 6).map(s => [null, s.text]);
+    else tries = [[null, null]];
     let sample = '', hz = '', apl = '', tried = '';
     try {
       for (const [l, r] of tries) {
@@ -225,7 +259,7 @@ window.AOC_TREE = (() => {
         const a = dissect(sess, prefix, 'apl', src);
         if (a.err || !TREE_MARK.test(a.text)) continue;
         /* 界面上说清楚喂了什么：喂了两边就两边都写，只喂右边就只写右边。 */
-        sample = dyadic ? ('甲 = ' + l + (usesRight ? '、乙 = ' + r : '')) : r;
+        sample = usesLeft ? ('甲 = ' + l + (usesRight ? '、乙 = ' + r : '')) : (usesRight ? r : '');
         apl = a.text; tried = src;
         const z = dissect(sess, prefix, 'simplified', src);
         if (!z.err && TREE_MARK.test(z.text)) hz = retitle(z.text, rename);
@@ -236,7 +270,7 @@ window.AOC_TREE = (() => {
       run(sess, '•prefs ["trees":$' + (before.trees ? 't' : 'f')
             + ' "notation":"' + before.notation + '"] ◇');
     }
-    if (!sample) return null;
+    if (!tried) return null;
     /* 试算值单独再跑一次：这时 trees 已经还回去了，
        打出来的才是数值本身，而不是又一张树。 */
     let value = '';
@@ -263,8 +297,19 @@ window.AOC_TREE = (() => {
     };
     hz = untail(hz); apl = untail(apl);
     const h = clip(hz), a = clip(apl);
+    /* 树里「一整段 { … }」的叶子，就是体里那个内层函数：现在折成一片。
+       记下来，界面上打个 ▸ 标出来；将来要展开，就从这份名单里取。 */
+    const foldOf = text => {
+      const out = [];
+      for (const line of String(text || '').split('\n')) {
+        const label = line.replace(/^[\s├└│─]+/, '').replace(/\s+$/, '');
+        if (label.startsWith('{') && label.endsWith('}') && label.length > 2) out.push(label);
+      }
+      return out;
+    };
+    const folds = foldOf(hz).length ? foldOf(hz) : foldOf(apl);
     return {
-      sample, value,
+      sample, value, folds,
       hz: hz ? h.text : '', apl: a.text,
       cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
     };

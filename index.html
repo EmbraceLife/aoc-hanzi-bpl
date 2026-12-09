@@ -1297,6 +1297,9 @@
   .tvTick.el::after,.tvTick.end::after{
     content:'';position:absolute;left:.5em;top:50%;width:.62em;border-top:1px solid #c9bda5}
   .tvLabel{flex:0 0 auto;margin-left:.22em;color:#2f2a22}
+  /* 内层函数折成一片：整段 { … } 压在这里，后面挂个小三角，以后点它展开。 */
+  .tvLabel.fold{color:#6b6152;background:rgba(0,0,0,.035);border-radius:4px;padding:0 .18em}
+  .tvFold{flex:0 0 auto;margin-left:.12em;color:#b0863f;font-size:.72em;line-height:1}
   /* 窄屏（手机）就上下摞起来，不挤成两小条 */
   @media (max-width:640px){ .stepTreeGrid{grid-template-columns:minmax(0,1fr)} }
   .stepTreeNote{font-size:.76rem;line-height:1.5;color:#8d806b;margin-top:5px}
@@ -2001,8 +2004,8 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.207"></script>
-<script src="kb/tree_view.js?v=0.1.207"></script>
+<script src="kb/step_panel.js?v=0.1.208"></script>
+<script src="kb/tree_view.js?v=0.1.208"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
