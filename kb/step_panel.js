@@ -1132,7 +1132,31 @@ window.AOC_STEP = (() => {
       block.append(grid);
       if (out.cut) block.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${out.lines} 行）。`));
     } else if (out.kind === 'source') {
-      block.append(h('div', { class: 'stepTreeNote' }, '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。'));
+      /* 一期「试算树」：不改写、不拆行，只让引擎拿一小段样值把「这一次怎么算的」画出来。
+         树是引擎打的；试不了就什么都不加，只留一句实话。 */
+      let pr = null;
+      try { pr = TREE.probe ? TREE.probe(live, cfg.prefix || '', raw) : null; } catch (e) { pr = null; }
+      const probes = !!(pr && (pr.hz || pr.apl));
+      block.append(h('div', { class: 'stepTreeNote' }, probes
+        ? '这个函数是 { … } 直接写出来的，引擎不会把它拆成零件；下面拿一小段样值试算一次，让它把「这次怎么算的」画出来。'
+        : '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。'));
+      if (probes) {
+        const pbox = h('div', { class: 'stepProbe' });
+        pbox.append(h('div', { class: 'stepProbeHead' }, `代入 ${pr.sample} 试算一次`));
+        const pgrid = h('div', { class: 'stepTreeGrid' });
+        for (const [tag, text] of [['汉字', pr.hz], ['符号', pr.apl]]) {
+          if (!text) continue;
+          const pcol = h('div', { class: 'tvCol' });
+          pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text));
+          pgrid.append(pcol);
+        }
+        pbox.append(pgrid);
+        if (pr.cut) pbox.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${pr.lines} 行）。`));
+        pbox.append(h('div', { class: 'stepTreeNote' },
+          (pr.value ? `这次算出来是 ${pr.value}。` : '')
+          + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
+        block.append(pbox);
+      }
     } else {
       return;
     }

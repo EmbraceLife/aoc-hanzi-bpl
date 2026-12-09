@@ -1296,6 +1296,9 @@
   /* 窄屏（手机）就上下摞起来，不挤成两小条 */
   @media (max-width:640px){ .stepTreeGrid{grid-template-columns:minmax(0,1fr)} }
   .stepTreeNote{font-size:.76rem;line-height:1.5;color:#8d806b;margin-top:5px}
+  /* 试算树：{ … } 函数拿一小段样值跑一次，让引擎画「这次怎么算的」。 */
+  .stepProbe{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
+  .stepProbeHead{font-size:.72rem;font-weight:600;letter-spacing:.08em;color:var(--step-faint);margin-bottom:5px}
   /* 「精确展开这一步」：默认不现场重算，点了才硬算一次（算完就记住）。 */
   .stepPreciseRow{list-style:none;margin:4px 0 2px}
   .stepPrecise{border:1px solid #d8cdb8;background:#fffaf0;color:#7a5a30;border-radius:999px;
@@ -1975,8 +1978,8 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.193"></script>
-<script src="kb/tree_view.js?v=0.1.193"></script>
+<script src="kb/step_panel.js?v=0.1.197"></script>
+<script src="kb/tree_view.js?v=0.1.197"></script>
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
