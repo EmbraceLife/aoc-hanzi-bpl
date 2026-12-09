@@ -5,8 +5,8 @@ window.AOC_STEP = (() => {
   'use strict';
   /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
      0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。
-     0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片；0.1.209 起带若的只判一次、只摊走的那一支（见 tree_view.js 的样值表）。 */
-  const VER = '0.1.209';
+     0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片；0.1.209 起带若的只判一次、只摊走的那一支；0.1.210 起递归那一处折成一片标 ↻（见 tree_view.js 的样值表）。 */
+  const VER = '0.1.210';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1112,18 +1112,25 @@ window.AOC_STEP = (() => {
     block.append(h('div', { class: 'stepStructHead' }, '结构'));
     /* 树是前端画的：只把每行的「枝位 + 名字」交给 CSS，线由边框生成，
        这样行高放开给汉字，竖线也不会断。 */
-    const treeBox = text => {
+    const treeBox = (text, hole) => {
       const box = h('div', { class: 'stepTree' });
       const rows = TREE.rowsOf ? TREE.rowsOf(text) : [];
       if (!rows.length) { box.append(h('div', { class: 'tvRow' }, h('span', { class: 'tvLabel' }, text))); return box; }
       for (const row of rows) {
         const line = h('div', { class: 'tvRow' });
         for (const t of row.ticks) line.append(h('span', { class: 'tvTick' + (t ? ' ' + t : '') }));
-        /* 「整段 { … }」的叶子是体里的内层函数：现在折成一片，标一个 ▸。
-           以后要展开，就从这里接着做（第 6 条）。 */
-        const folded = /^\{[\s\S]*\}$/.test(String(row.label || '').trim());
-        line.append(h('span', { class: 'tvLabel' + (folded ? ' fold' : '') }, row.label));
-        if (folded) line.append(h('span', {
+        /* 两种折起来的叶子长得像，意思不一样：
+           ▸ 是体里套着的内层函数，整段折成一片；
+           ↻ 是「这里要再来一遍」的转圈那一处，回环不画，留给流程图。 */
+        const label = String(row.label || '').trim();
+        const recHole = !!hole && label === hole;
+        const folded = /^\{[\s\S]*\}$/.test(label);
+        line.append(h('span', { class: 'tvLabel' + (folded ? ' fold' : '') + (recHole ? ' hole' : '') }, row.label));
+        if (recHole) line.append(h('span', {
+          class: 'tvFold rec',
+          title: '这一处是「再来一遍」：算式形状照旧，回环本身交给流程图',
+        }, '↻'));
+        else if (folded) line.append(h('span', {
           class: 'tvFold',
           title: '这是一个内层函数，整段折成一片；以后能展开看里面',
         }, '▸'));
@@ -1161,11 +1168,19 @@ window.AOC_STEP = (() => {
           pbox.append(h('div', { class: 'stepProbeCond' },
             `先判 ${pr.cond.test}，得 ${pr.cond.verdict}，就走${pr.cond.branch}那一支；另一支不画。`));
         }
+        /* 递归：说清楚哪一处折起来了，别让人以为树画漏了。 */
+        if (pr.rec) {
+          pbox.append(h('div', { class: 'stepProbeRec' },
+            (pr.rec.kind === '递'
+              ? '体里写了「递」，它要自己再来一遍。'
+              : '体里它自己的名字又叫了一次，它要自己再来一遍。')
+            + '转圈那一处折成一片、标着 ↻；回环本身不画，交给流程图。'));
+        }
         const pgrid = h('div', { class: 'stepTreeGrid' });
         for (const [tag, text] of [['汉字', pr.hz], ['符号', pr.apl]]) {
           if (!text) continue;
           const pcol = h('div', { class: 'tvCol' });
-          pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text));
+          pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text, pr.rec && pr.rec.hole));
           pgrid.append(pcol);
         }
         pbox.append(pgrid);

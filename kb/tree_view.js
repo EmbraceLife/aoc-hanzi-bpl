@@ -125,10 +125,12 @@ window.AOC_TREE = (() => {
      三条底线：
      1. 这是「试算」，不是函数本身的结构。换一批数、换个形状，树会变，界面上必须写清楚。
      2. 一个字符都不猜：树是引擎自己打的，前端只负责换参数、截图、还原设置。
-     3. 有一点风险的就不试：最外层的读屏、系统指令、递归、控制流、多语句一律返回 null，
+     3. 有一点风险的就不试：最外层的读屏、系统指令、控制流、多语句一律返回 null，
         让界面老实说「没有另一棵树」。
         体里套着的内层 `{ … }` 是另一回事：它有自己的甲、乙，我们不替它填参数，
-        就让它整段折成一片叶子（树上标一个 ▸），再往里套一层就不试了。 */
+        就让它整段折成一片叶子（树上标一个 ▸），再往里套一层就不试了。
+        递归也照样画：转圈那一处换成一个「什么都不改」的小函数占位（记作 HOLE），
+        算式形状一个字都不动，值另外让真函数跑一遍拿。回环本身不画，留给流程图。 */
 
   /* ── 样值表 ──
      每一行写清两件事：这一串数是什么「料」（tags），给谁用（use）。
@@ -217,6 +219,51 @@ window.AOC_TREE = (() => {
     return out;
   }
 
+  /* 递归那一处先折成这一片：一个「进来什么、出去还是什么」的小函数。
+     它一进一出什么都没改，所以整条算式的形状不受影响；
+     树上看它就是一片折起来的叶子，意思是「这里要再来一遍」。
+     为什么不直接画成一片写着「回头」的叶子：树是引擎打的，我们只能给它
+     合法的代码；给它一个不改变算式的函数，形状就保住了。 */
+  const HOLE = '{ 乙 }';
+
+  /* 「名字 是 { 体 }」里那个名字；没起名字就当没有。 */
+  function dfnName(code) {
+    const m = String(code || '').trim().match(/^(\S+)\s*(?:是|←)\s*\{/);
+    return m ? m[1] : '';
+  }
+
+  /* 体里有没有「自己再来一遍」。两种写法都认：
+       递（∇）—— 明写一句「再来一遍」；
+       自己的名字在体里又出现 —— 也是自调。
+     循（⍢ 换一份操作数再来一遍）不算：那是算子在转，一条项链装不下，老实不给树。 */
+  function recKind(body, name) {
+    const o = outerOnly(body);
+    if (/[循⍢]/.test(o)) return null;
+    if (/[递∇]/.test(o)) return '递';
+    if (name && name.length > 1 && o.includes(name)) return '自名';
+    return null;
+  }
+
+  /* 把最外层「转圈那一处」换成 HOLE，数一下换了几处。
+     内层 `{ … }` 一个字都不碰：那里面的递是它自己的事。 */
+  function punch(body, name) {
+    const s = String(body || '');
+    let out = '', depth = 0, n = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '{') { depth++; out += ch; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); out += ch; continue; }
+      if (!depth) {
+        if (ch === '递' || ch === '∇') { out += HOLE; n++; continue; }
+        if (name && name.length > 1 && s.startsWith(name, i)) {
+          out += HOLE; n++; i += name.length - 1; continue;
+        }
+      }
+      out += ch;
+    }
+    return { text: out, n };
+  }
+
   /* 体里带「若」，就只在最外层切一刀，切成 条件 / 真那一支 / 假那一支。
      没有「若」返回 null；有一刀但切不干净（没有分号、某一支空着、
      两支里还套着「若」）返回 false——不猜。 */
@@ -255,7 +302,10 @@ window.AOC_TREE = (() => {
     const outer = outerOnly(body);
     const usesLeft = /[甲α]/.test(outer);
     const usesRight = /[乙ω]/.test(outer);
-    if (/[⎕•递循]/.test(outer)) return null;     // 最外层有读屏 / 系统指令 / 递归：等第 6 条
+    if (/[⎕•]/.test(outer)) return null;         // 最外层有读屏 / 系统指令：不试
+    const name = dfnName(code);
+    const rk = recKind(body, name);              // 递归：认出来，转圈那一处挖个洞
+    if (/[循⍢]/.test(outer)) return null;        // 循 = 换个操作数再来一遍，是算子在转
     if (/[◇\n]/.test(outer)) return null;       // 最外层多语句：一张树画不下
     /* 一层套一层就够看了：花括号里再套花括号，说明结构不止两层，不硬猜。 */
     let depth = 0, maxDepth = 0;
@@ -272,10 +322,15 @@ window.AOC_TREE = (() => {
     /* 挑样值：按体里的算子挑。吃左边的喂一对，只吃右边的喂一串，
        一个参数都不吃，就原样摊开（也能看见它里面怎么调用）。 */
     let tries;
-    if (usesLeft) tries = pick(body, true).slice(0, 6).map(s => [s.l, s.r]);
+    if (rk) {
+      /* 递归是真要转圈的：样值开大就算不完，只喂「判停」那几栏里最靠前的几个小整数。 */
+      tries = usesLeft ? [['3', '2'], ['4', '3'], ['2', '3']]
+            : usesRight ? [[null, '3'], [null, '2'], [null, '1'], [null, '1 2 3']]
+            : [[null, null]];
+    } else if (usesLeft) tries = pick(body, true).slice(0, 6).map(s => [s.l, s.r]);
     else if (usesRight) tries = pick(body, false).slice(0, 6).map(s => [null, s.text]);
     else tries = [[null, null]];
-    let sample = '', hz = '', apl = '', tried = '', cond = null;
+    let sample = '', hz = '', apl = '', tried = '', tailSrc = '', cond = null, rec = null, noValue = false;
     try {
       for (const [l, r] of tries) {
         /* 样值一律括起来：括号保证它当成一个整体，
@@ -293,16 +348,36 @@ window.AOC_TREE = (() => {
           const raw = yes ? cut.a : cut.b;
           part = fill(raw, l, r);
           const po = outerOnly(raw);
-          if (/[⎕•递循?若]/.test(po) || /[◇\n]/.test(po)) continue;
+          if (/[⎕•循⍢?若]/.test(po) || /[◇\n]/.test(po)) continue;
           cond = { test: cut.test.trim(), verdict: yes ? '真' : '假', branch: yes ? '真' : '假' };
         }
+        /* 递归：把「转圈那一处」换成那一片什么都不改的叶子，算式形状原样留着。 */
+        const pg = punch(part, name);
+        if (pg.n) part = pg.text;
         const a = dissect(sess, prefix, 'apl', part);
         if (a.err || !TREE_MARK.test(a.text)) continue;
         /* 界面上说清楚喂了什么：喂了两边就两边都写，只喂右边就只写右边。 */
         sample = usesLeft ? ('甲 = ' + l + (usesRight ? '、乙 = ' + r : '')) : (usesRight ? r : '');
         /* 取最终值要跑「整段体」，可是带「若」的那一段出了花括号就不是一句合法的
-           表达式了。走的那一支算出来的就是整段的结果，所以直接拿它取。 */
-        apl = a.text; tried = cut ? part : src;
+           表达式了。走的那一支算出来的就是整段的结果，所以直接拿它取。
+           递归更不行：占位把那一片换掉了，算出来的不是它自己的答案，
+           得把原样的体包成函数，带着真样值真跑一遍。 */
+        apl = a.text;
+        if (pg.n) {
+          /* 体里没有「若」就是没有收手的地方：真跑会一直转，那就不跑，
+             只画树、不报值（卡片上不出现「这次算出来是」）。 */
+          if (/[?若]/.test(body)) {
+            tried = (usesLeft ? '(' + l + ') ' : '')
+                  + '{ ' + body + ' }'
+                  + (usesRight ? ' (' + r + ')' : '');
+          } else {
+            tried = part; noValue = true;
+          }
+          rec = { kind: rk, hole: HOLE, rounds: pg.n };
+        } else {
+          tried = cut ? part : src;
+        }
+        tailSrc = part;
         const z = dissect(sess, prefix, 'simplified', part);
         if (!z.err && TREE_MARK.test(z.text)) hz = retitle(z.text, rename);
         break;
@@ -316,17 +391,26 @@ window.AOC_TREE = (() => {
     /* 试算值单独再跑一次：这时 trees 已经还回去了，
        打出来的才是数值本身，而不是又一张树。 */
     let value = '';
-    const v = run(sess, tried);
-    if (!v.err) value = String(v.text || '').trim();
+    if (!noValue) {
+      const v = run(sess, tried);
+      if (!v.err) value = String(v.text || '').trim();
+    }
     /* `]dissect` 会把「这一次的结果」直接粘在树的最后一行末尾（`21.25` 其实是
        右操作数 2 和结果 1.25 粘在一起）。我们手里已经有干净的结果了，
        就从树尾上把它剥掉，免得界面上出现一个看着像 21.25 的数字。
        结果本身可能是多行的（矩阵、外积那种），那就先按整块退掉后面几行，
-       再把它的第一行从树最后一行尾巴上剪掉。 */
+       再把它的第一行从树最后一行尾巴上剪掉。
+       剥的是「树那一次」算出来的值：递归的树是用占位跑的，它算出来的数
+       和真函数算出来的不是同一个，所以这份值单独再取一遍。 */
+    let tailVal = value;
+    if (tailSrc) {
+      const t = run(sess, tailSrc);
+      if (!t.err) tailVal = String(t.text || '').trim();
+    }
     const untail = text => {
-      if (!text || !value) return text;
+      if (!text || !tailVal) return text;
       let lines = String(text).split('\n');
-      const v = String(value).split('\n');
+      const v = String(tailVal).split('\n');
       const rest = v.slice(1);
       if (rest.length && lines.slice(-rest.length).join('\n') === rest.join('\n')) {
         lines = lines.slice(0, -rest.length);
@@ -345,13 +429,13 @@ window.AOC_TREE = (() => {
       const out = [];
       for (const line of String(text || '').split('\n')) {
         const label = line.replace(/^[\s├└│─]+/, '').replace(/\s+$/, '');
-        if (label.startsWith('{') && label.endsWith('}') && label.length > 2) out.push(label);
+        if (label.startsWith('{') && label.endsWith('}') && label.length > 2 && label !== HOLE) out.push(label);
       }
       return out;
     };
     const folds = foldOf(hz).length ? foldOf(hz) : foldOf(apl);
     return {
-      sample, value, folds, cond,
+      sample, value, folds, cond, rec,
       hz: hz ? h.text : '', apl: a.text,
       cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
     };

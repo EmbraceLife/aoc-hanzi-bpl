@@ -1300,6 +1300,9 @@
   /* 内层函数折成一片：整段 { … } 压在这里，后面挂个小三角，以后点它展开。 */
   .tvLabel.fold{color:#6b6152;background:rgba(0,0,0,.035);border-radius:4px;padding:0 .18em}
   .tvFold{flex:0 0 auto;margin-left:.12em;color:#b0863f;font-size:.72em;line-height:1}
+  /* 递归那一处折起来的叶子：颜色偏蓝一点，和「内层函数」的暖棕分开。 */
+  .tvLabel.hole{background:rgba(74,110,150,.12);box-shadow:inset 0 0 0 1px rgba(74,110,150,.18)}
+  .tvFold.rec{color:#4a6e96}
   /* 窄屏（手机）就上下摞起来，不挤成两小条 */
   @media (max-width:640px){ .stepTreeGrid{grid-template-columns:minmax(0,1fr)} }
   .stepTreeNote{font-size:.76rem;line-height:1.5;color:#8d806b;margin-top:5px}
@@ -1309,6 +1312,9 @@
   /* 条件：只在树上面说一句「先看谁、得什么、走哪一支」，两条枝不在树里画。 */
   .stepProbeCond{font-size:.76rem;line-height:1.5;color:#6b6152;background:rgba(176,134,63,.09);
     border-left:3px solid rgba(176,134,63,.45);border-radius:4px;padding:4px 8px;margin:0 0 6px}
+  /* 递归：哪一处折成「再来一遍」，说在前面。 */
+  .stepProbeRec{font-size:.76rem;line-height:1.5;color:#54677d;background:rgba(74,110,150,.09);
+    border-left:3px solid rgba(74,110,150,.45);border-radius:4px;padding:4px 8px;margin:0 0 6px}
   /* 二期「拼装建议」：一行版 + 零件树 + 两行版 + 复制/送去实验 */
   .pfBox{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .pfHead{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.72rem;font-weight:600;
@@ -2007,8 +2013,8 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.209"></script>
-<script src="kb/tree_view.js?v=0.1.209"></script>
+<script src="kb/step_panel.js?v=0.1.210"></script>
+<script src="kb/tree_view.js?v=0.1.210"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
