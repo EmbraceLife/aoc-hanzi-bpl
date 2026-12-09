@@ -1169,7 +1169,7 @@ window.AOC_STEP = (() => {
         let pf = null;
         try { pf = window.AOC_PF ? window.AOC_PF.build(live, raw) : null; } catch (e) { pf = null; }
         if (!pf) {
-          pfBody.append(h('div', { class: 'pfNote' }, '这个函数体里有引擎认不出的写法（条件、循环、常量、左边参数……），暂时给不出拼装写法。'));
+          pfBody.append(h('div', { class: 'pfNote' }, '这个函数体里有我暂时认不出的写法（常量、左边参数、条件／循环、没加括号的并排函数……），先不给拼装建议。'));
           return;
         }
         pfSum.append(h('span', { class: 'pfBadge' }, '✓ ' + pf.same + ' 组样值一致'));

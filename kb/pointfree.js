@@ -62,12 +62,30 @@ window.AOC_PF = (() => {
      最右一个是参数，它左边那个是函数；再往左如果还是「值」，
      就当这个函数的左参数（双目）；这一次调用的结果继续当左边函数的右参数。
      词性都问过引擎，所以 `乙 减 均 乙`（均 先吃 乙）不会被读错。 */
+  /* 括号里几个函数名并排，是「叉」（train），不是调用：
+     `(加总 除 数)` 三个，`(加 总)` 两个。词性一样问引擎，问不出来就不认。 */
+  function trainOf(sess, src, cache) {
+    const parts = String(src || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length < 2 || parts.length > 3) return null;
+    for (const p of parts) {
+      if (!/^[^\s()（）0-9¯乙ω]+$/.test(p)) return null;
+      if (valence(sess, p, cache) !== 'fn') return null;
+    }
+    return { t: 'train', parts };
+  }
+
   function parseRight(sess, items, cache) {
     if (items.length === 1) return items[0];
     if (items.length < 2) return null;
     const r = items[items.length - 1];
-    if (r.t === 'name' && valence(sess, r.n, cache) === 'fn') return null;   // 函数挨着函数：这是叉，暂不认
+    if (r.t === 'name' && valence(sess, r.n, cache) === 'fn') return null;   // 函数挨着函数：外面没写括号，认不出
     const f = items[items.length - 2];
+    if (f.t === 'train') {
+      /* `(f g h) 乙` 跟 `(f g h)` 是同一个函数，后面那个乙只是把它拿去用一次。
+         换掉最后两项继续往左吃，别把左边的 减、均 丢掉。 */
+      if (r.t !== 'omega') return null;
+      return parseRight(sess, items.slice(0, items.length - 2).concat([f]), cache);
+    }
     if (f.t !== 'name' || valence(sess, f.n, cache) !== 'fn') return null;
     let rest = items.slice(0, items.length - 2);
     let left = null;
@@ -97,7 +115,8 @@ window.AOC_PF = (() => {
           else if (src[j] === ')' || src[j] === '）') { depth--; if (!depth) break; }
         }
         if (j >= src.length) return null;
-        const inner = parse(sess, src.slice(i + 1, j), cache);
+        const raw = src.slice(i + 1, j);
+        const inner = trainOf(sess, raw, cache) || parse(sess, raw, cache);
         if (!inner) return null;
         items.push(inner);
         i = j + 1;
@@ -127,6 +146,7 @@ window.AOC_PF = (() => {
   function hasOmega(n) {
     if (!n) return false;
     if (n.t === 'omega') return true;
+    if (n.t === 'train') return true;                // 叉本身就是一个吃参数的函数
     if (n.t === 'name' && n.dep) return true;        // 替进来的中间名字，本身就是「靠参数」的函数
     if (n.t === 'call') return hasOmega(n.l) || hasOmega(n.r);
     return false;
@@ -144,6 +164,11 @@ window.AOC_PF = (() => {
     if (n.t === 'omega') return { ok: true, code: '右' };
     if (n.t === 'name') return { ok: true, code: n.n };
     if (n.t === 'num') return { ok: false };                     // 光一个数，变不成函数
+    if (n.t === 'train') {
+      /* 叉原样保留：`(加 总)` 本身就是合法的两元叉，写成 `加 承 总` 反而语法错
+         （双目函数不能被 承 串起来，我实测过）。 */
+      return { ok: true, code: '(' + n.parts.join(' ') + ')' };
+    }
     if (n.t === 'call') {
       if (n.l == null) {
         if (n.r && n.r.t === 'num') return { ok: false };         // 单目吃常数＝常数函数，拼不出来
