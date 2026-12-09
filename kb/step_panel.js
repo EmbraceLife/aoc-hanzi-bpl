@@ -3,8 +3,9 @@
    真正算值仍然走 AoC 自己的 BPL WASM；这里只负责逐步展开、排版和点阵图。 */
 window.AOC_STEP = (() => {
   'use strict';
-  /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。 */
-  const VER = '0.1.204';
+  /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
+     0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。 */
+  const VER = '0.1.205';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1142,82 +1143,6 @@ window.AOC_STEP = (() => {
       block.append(h('div', { class: 'stepTreeNote' }, probes
         ? '这个函数是 { … } 直接写出来的，引擎不会把它拆成零件；下面拿一小段样值试算一次，让它把「这次怎么算的」画出来。'
         : '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。'));
-      /* 二期「拼装建议」：放在「结构」最上面：卡片打开就能看见这一行，点开才跑引擎——省得每张卡都白试一遍。 */
-      const pfBox = h('details', { class: 'pfBox' });
-      const pfSum = h('summary', { class: 'pfHead' }, '拼装建议');
-      pfBox.append(pfSum);
-      const pfBody = h('div', { class: 'pfBody' });
-      pfBox.append(pfBody);
-      pfBox.addEventListener('toggle', () => {
-        if (!pfBox.open || pfBody.dataset.built) return;
-        pfBody.dataset.built = '1';
-        let pf = null;
-        try { pf = window.AOC_PF ? window.AOC_PF.build(live, raw) : null; } catch (e) { pf = null; }
-        if (!pf) {
-          let why = '';
-          try { why = (window.AOC_PF && window.AOC_PF.reason) ? window.AOC_PF.reason() : ''; } catch (e) { why = ''; }
-          pfBody.append(h('div', { class: 'pfNote' }, why || '这个函数体里有我暂时认不出的写法，先不给拼装建议。'));
-          return;
-        }
-        pfSum.append(h('span', { class: 'pfBadge' }, '✓ ' + pf.same + ' 组样值一致'));
-        pfBody.append(h('div', { class: 'pfNote' }, '引擎不拆 { … } 里面的东西；换成拼装写法，它就能被画成零件树：'));
-        pfBody.append(h('pre', { class: 'pfCode' }, pf.one));
-        /* 树要能画，就得让引擎吃得下：把零件名就地换成它自己的 { … } 身子。 */
-        let treeExpr = pf.one;
-        if (pf.defs && pf.defs.length) {
-          for (const d of pf.defs) treeExpr = treeExpr.split(d.name).join('({ ' + d.src + ' })');
-        }
-        let t = null;
-        try { t = TREE.of(live, cfg.prefix || '', treeExpr, { bare: true }); } catch (e) { t = null; }
-        if (t && (t.hz || t.apl)) {
-          const pgrid = h('div', { class: 'stepTreeGrid' });
-          for (const [tag, text] of [['汉字', t.hz], ['符号', t.apl]]) {
-            if (!text) continue;
-            const pcol = h('div', { class: 'tvCol' });
-            pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text));
-            pgrid.append(pcol);
-          }
-          pfBody.append(pgrid);
-        }
-        const oneText = pf.root + ' 是 ' + pf.one;
-        const multiText = (pf.lines && pf.lines.length)
-          ? pf.lines.map(l => l.name + ' 是 ' + l.code).join('\n') : '';
-        if (multiText) {
-          const hasParts = !!(pf.defs && pf.defs.length);
-          pfBody.append(h('div', { class: 'pfNote' }, hasParts
-            ? '拆成几行：翻不动的那一小段留在花括号里当零件，其余都是拼装——每一行都有自己的树。'
-            : '想让每一小段都有自己的一棵树，就拆成两行（名字挑的是没被占用的）：'));
-          pfBody.append(h('pre', { class: 'pfCode' }, multiText));
-        }
-        const btns = h('div', { class: 'pfBtns' });
-        const copyBtn = (label, text) => {
-          const b = h('button', { class: 'pfBtn', type: 'button' }, label);
-          b.addEventListener('click', ev => {
-            ev.preventDefault();
-            let ok = false;
-            try { navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
-            if (ok) { const was = label; b.textContent = '已复制'; setTimeout(() => { b.textContent = was; }, 1200); }
-          });
-          return b;
-        };
-        if (!(pf.defs && pf.defs.length)) btns.append(copyBtn('复制一行版', oneText));
-        if (multiText) btns.append(copyBtn(pf.defs && pf.defs.length ? '复制全部行' : '复制两行版', multiText));
-        const go = h('button', { class: 'pfBtn', type: 'button' }, '送去实验');
-        go.addEventListener('click', ev => {
-          ev.preventDefault();
-          let enc = '';
-          try {
-            const payload = JSON.stringify({ v: 1, title: '拼装实验', code: multiText || oneText });
-            enc = btoa(String.fromCharCode(...new TextEncoder().encode(payload)))
-              .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-          } catch (e) { enc = ''; }
-          if (enc) location.href = 'quick-experiment.html#paste=' + enc;
-        });
-        btns.append(go);
-        pfBody.append(btns);
-        pfBody.append(h('div', { class: 'pfNote' }, '样值一致只说明这几组数上算得一样；改完自己再拿几组数核一下。'));
-      });
-      block.append(pfBox);
       if (probes) {
         const pbox = h('div', { class: 'stepProbe' });
         pbox.append(h('div', { class: 'stepProbeHead' }, `代入 ${pr.sample} 试算一次`));
