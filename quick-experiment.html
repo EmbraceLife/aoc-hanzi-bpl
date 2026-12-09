@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>快速实验 · 汉字 BPL</title>
+<meta name="description" content="一键进入汉字 BPL 的实验代码框：题目、数据、Study 面板全部收起，打开就能写。">
+<link rel="canonical" href="index.html">
+<!-- 这个页面本身不装引擎：它把地址换成 index.html?quick=1，
+     那边认 ?quick=1 就新建一篇只有代码框的 Experiment 并摊开。 -->
+<script>
+(function(){
+  var hash = location.hash || '';
+  // 万一带了关卡站的 #paste=，也原样带过去，让那边的导入逻辑先接住
+  location.replace('index.html?quick=1' + hash);
+})();
+</script>
+<style>
+  body{margin:0;font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    background:#faf7f1;color:#2a2721;display:grid;place-items:center;min-height:100vh}
+  .box{text-align:center;padding:24px}
+  .box code{background:#fff;border:1px solid #e5ded0;border-radius:6px;padding:1px 6px}
+  a{color:#b4622a}
+</style>
+</head>
+<body>
+  <div class="box">
+    <p>正在打开快速实验…</p>
+    <p>没跳过去的话，点 <a href="index.html?quick=1">这里</a>（也可以直接开 <code>index.html?quick=1</code>）。</p>
+  </div>
+</body>
+</html>

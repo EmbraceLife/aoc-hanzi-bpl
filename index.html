@@ -160,6 +160,19 @@
   .vbtn:hover{border-color:var(--accent)}
   .vbtn.on{background:var(--ink);border-color:var(--ink);color:#fffdf8}
   .vbtn.on small{color:#cfc7bb}
+  /* 快速实验：一颗带闪电的按钮，橙一点，和黑色的 AoC 解题分得开 */
+  .vbtn.quickLab{border-color:#d9a25f;background:#fff8ec;color:#7a4413}
+  .vbtn.quickLab b::before{content:'⚡ '}
+  .vbtn.quickLab:hover{background:#ffeed6;border-color:var(--accent)}
+  /* 快速实验模式里的那条细横幅：告诉你在哪儿、怎么出去 */
+  .quickLabBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:7px 12px;
+    border:1px solid #e4c48f;border-radius:8px;background:#fff8ec;color:#6b4a1d;font-size:12.5px}
+  .quickLabBar b{color:#7a4413;letter-spacing:.02em}
+  .quickLabBar .qlbHint{color:#8a7350}
+  .quickLabBar .qlbSpacer{flex:1 1 auto}
+  .quickLabBar button{border:1px solid #d9a25f;border-radius:999px;background:#fff;color:#7a4413;
+    font-size:11.5px;padding:3px 10px;cursor:pointer;white-space:nowrap}
+  .quickLabBar button:hover{background:#ffeed6}
   /* 同一个按钮备两套字：桌面用全称，手机读态用短名（日志 / 版本历史），省一格宽度 */
   .lblShort{display:none}
   .readOnlyLink{display:none}
@@ -1425,6 +1438,8 @@
   <div class="navLine">
     <nav class="viewswitch" role="group" aria-label="Advent of Code">
       <button type="button" class="vbtn on" aria-current="page" title="Advent of Code · 原始输入与汉字 BPL"><b>AoC 解题</b></button>
+      <!-- 快速实验：一键落到「只有 Experiment 代码框」的状态（面板全收，键 X） -->
+      <button type="button" class="vbtn quickLab" id="quickLabBtn" title="一键开一篇全新的 Experiment：题目、数据、Study 面板全收起，直接写代码（快捷键 X）"><b>快速实验</b></button>
       <a class="vbtn" id="progressLink" href="progress.html" title="从 BPL Series 工作区到独立站的构建日志"><b><span class="lblFull">进展日志</span><span class="lblShort" data-i18n-ignore>日志</span></b></a>
       <!-- 读态专用：回到分享库网页（share.html）。手机上那个打开本地分享库的按钮在读态里没有意义，
            读者看完一篇想回清单，需要的是这个链接。桌面不显示。 -->
@@ -1451,6 +1466,7 @@
             <span class="keysTypeK">Experiment</span><span class="keysTypeV">独立知识点 · 单独点跑</span>
           </span>
           <span class="keysGrid">
+            <span class="keysK">X</span><span>快速实验（一键开空白实验）</span>
             <span class="keysK">M</span><span>总结</span>
             <span class="keysK">P</span><span>题目</span>
             <span class="keysK">D</span><span>数据</span>
@@ -1662,6 +1678,14 @@
       </div>
     </div>
   </section>
+  </div>
+
+  <div class="quickLabBar" id="quickLabBar" hidden>
+    <b>快速实验模式</b>
+    <span class="qlbHint">题目、数据、Study 面板都收起了，直接在下面写；保存走这一格的「保存」。</span>
+    <span class="qlbSpacer"></span>
+    <button type="button" id="quickLabWorkbench" title="把 AOC / Experiment 工作台展开（题目、文件夹、导出都在那里）">展开工作台</button>
+    <button type="button" id="quickLabExit" title="收起这条横幅，回到 AoC 解题的界面">回 AoC 解题</button>
   </div>
 
   <div class="labhead" id="aocDataHead" hidden>
@@ -2515,7 +2539,7 @@ function togglePanel(name){
 }
 
 /* ── 键盘快捷键：只在非输入状态生效 ───────────────────────── */
-const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyE:'expandAll', KeyF:'display', KeyG:'share', KeyH:'hideBlock', KeyN:'noRun', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim' };
+const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyE:'expandAll', KeyF:'display', KeyG:'share', KeyH:'hideBlock', KeyN:'noRun', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim', KeyX:'quickLab' };
 function isTextEntry(el){
   if(!el) return false;
   const tag = el.tagName;
@@ -2657,6 +2681,9 @@ function handleShortcut(e){
     saveAllLocal();
   }else if(action === 'share'){
     openShareModal();
+  }else if(action === 'quickLab'){
+    /* X：一键开快速实验（面板全收，只留一格实验代码） */
+    openQuickLab().catch(e => toast('开快速实验失败：' + (e && e.message || e), true));
   }else if(action === 'toc'){
     toggleStudyToc();
   }else{
@@ -3615,10 +3642,10 @@ function experimentDocText(doc){
   });
   return `---\n${front}\n---\n\n# ${title}\n\n## Experiment\n\n<!-- EXP:STEP -->\n${block}\n<!-- /EXP:STEP -->\n`;
 }
-async function createExperimentDoc(){
+async function createExperimentDoc(opts = {}){
   if(S.currentDocId && !S.demoActive) saveCurrentDoc({ quiet:true });
   const id = newUserDocId();
-  const title = '新的 Experiment';
+  const title = String(opts.title || '新的 Experiment').slice(0, 60);
   const row = {
     study:false, section:'Experiment', display:false, expUid:id, tag:title, lang:'zh',
     code:{ bpl:'', zh:'' }, topComments:null, lineComments:null, en:'',
@@ -3634,10 +3661,10 @@ async function createExperimentDoc(){
   persistUserDoc(doc);
   upsertUserDocIndex(doc);
   S.userDocs = readUserDocIndex();
-  await openUserDoc(doc, { autoRun:false });
+  await openUserDoc(doc, { autoRun:opts.autoRun === true });
   setPaneTab('exp');
   renderExpDocList();
-  toast('已新建 Experiment：只有实验代码框，没有题目、数据格和 Study 格。', false);
+  if(!opts.quiet) toast('已新建 Experiment：只有实验代码框，没有题目、数据格和 Study 格。', false);
   return doc;
 }
 async function renameExperimentDoc(){
@@ -5674,6 +5701,108 @@ function applyExpOnlyChrome(isExp){
     for(const n of names) setPanelOpen(n, st[n] !== false, false);
   }
 }
+
+/* ── 快速实验：一键落到「只有 Experiment 代码框」的实验态 ──────────
+   入口有两个：顶栏「⚡ 快速实验」按钮（快捷键 X），和独立页面 quick-experiment.html
+   （它跳到 index.html?quick=1）。落地后收掉总结 / 题目工作台 / 数据 / Study 四块面板，
+   只留下一格展开的实验代码，光标直接落在里面，其余一律等你想用再点开。 */
+let QUICK_LAB_SNAP = null;      // 进来之前的面板开关，出去时原样还回去
+let QUICK_LAB_DISPLAY = null;   // 进来之前的「仅展示」开关，同样还回去
+function currentDocIsEmptyExperiment(){
+  if(!S.currentDocId || S.demoActive) return false;
+  const doc = (S.userDocs || []).find(d => d.id === S.currentDocId);
+  if(!doc || !doc.expOnly) return false;
+  const rows = (S.rows || []).filter(r => r && r.row && r.row.isConnected && !r.study);
+  if(!rows.length) return true;
+  return rows.every(r => !String((r.tas && r.tas.zh && r.tas.zh.value) || '').trim()
+                      && !String((r.tas && r.tas.bpl && r.tas.bpl.value) || '').trim());
+}
+function setQuickLab(on){
+  const onNow = !!on;
+  const bar = $('#quickLabBar');
+  if(bar) bar.hidden = !onNow;
+  document.body.classList.toggle('quickLab', onNow);
+  if(onNow){
+    if(!QUICK_LAB_SNAP) QUICK_LAB_SNAP = readPanelState();
+    for(const n of ['summary','problem','data','study']) setPanelOpen(n, false, false);
+    /* 上一手如果开着「仅展示」，别的格子会折成横条；快速实验里要让这一格摊开写字 */
+    if(S.displayOnly){
+      QUICK_LAB_DISPLAY = true;
+      S.displayOnly = false;
+      syncDisplayOnly();
+      applyDisplayFilter();
+    }else if(QUICK_LAB_DISPLAY == null){
+      QUICK_LAB_DISPLAY = false;
+    }
+  }else{
+    const st = QUICK_LAB_SNAP;
+    QUICK_LAB_SNAP = null;
+    if(st) for(const n of ['summary','problem','data','study']) setPanelOpen(n, st[n] !== false, false);
+    if(QUICK_LAB_DISPLAY){
+      S.displayOnly = true;
+      syncDisplayOnly();
+      applyDisplayFilter();
+    }
+    QUICK_LAB_DISPLAY = null;
+  }
+  S.quickLab = onNow;
+}
+function quickLabEditorRec(){
+  const rows = (S.rows || []).filter(r => r && r.row && r.row.isConnected && !r.study
+    && r.row.parentElement && r.row.parentElement.id === 'labRows');
+  return rows[rows.length - 1] || null;
+}
+function focusQuickLabEditor(){
+  const rec = quickLabEditorRec();
+  if(!rec) return;
+  const lang = rec.lang || 'zh';
+  const ta = rec.tas && rec.tas[lang];
+  if(!ta) return;
+  const chromeH = ($('.chrome')?.getBoundingClientRect().height) || 0;
+  /* 先把那条「快速实验模式」横幅顶到顶栏下面，横幅 + 代码一起露出来；
+     只对着代码格滚会把横幅滚出屏幕，人就不知道自己在哪个模式里了。 */
+  const bar = $('#quickLabBar');
+  const anchor = (bar && !bar.hidden) ? bar : rec.row;
+  const top = anchor.getBoundingClientRect().top + scrollY - chromeH - 8;
+  window.scrollTo({ top: Math.max(0, top) });
+  try{ ta.focus({ preventScroll:true }); }catch(e){ ta.focus(); }
+  try{ const n = ta.value.length; ta.setSelectionRange(n, n); }catch(e){}
+}
+function quickLabTitle(){
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${tr('快速实验')} · ${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+async function openQuickLab(opts = {}){
+  /* 已经站在一篇空白实验上就接着用：反复点按钮、刷新页面，不会堆一串空草稿。 */
+  const reuse = opts.reuse !== false && currentDocIsEmptyExperiment();
+  if(!reuse) await createExperimentDoc({ quick:true, quiet:true, title:quickLabTitle() });
+  setPaneTab('exp');
+  setQuickLab(true);
+  if(!reuse){
+    toast('新实验开好了：其他面板都收起，直接写代码。', false);
+  }
+  requestAnimationFrame(focusQuickLabEditor);
+  setTimeout(focusQuickLabEditor, 120);
+}
+function exitQuickLab(){
+  setQuickLab(false);
+  setPaneTab('aoc');
+  try{ toast('已回到 AoC 解题。', false); }catch(e){}
+}
+async function openQuickLabFromLocation(){
+  let quick = false;
+  try{
+    quick = new URLSearchParams(location.search).get('quick') === '1'
+      || /\/quick-experiment(\.html)?$/.test(location.pathname);
+  }catch(e){}
+  if(!quick) return;
+  if(/#?paste=/.test(location.hash)) return;   // 关卡站「#paste=」优先，别抢它的活
+  await openQuickLab({});
+  /* 把 ?quick=1 从地址栏抹掉：刷新页面时回到普通站点（接着看刚才那篇），
+     不会因为地址里还挂着 quick=1 又生一篇空的。 */
+  try{ history.replaceState(null, '', location.pathname); }catch(e){}
+}
 async function openUserDoc(doc, opts = {}){
   if(!doc || !doc.problem) throw new Error('关卡文件缺少题目。');
   const isDemo = !!opts.demo;
@@ -5747,6 +5876,7 @@ async function openUserDoc(doc, opts = {}){
     }
   }
   applyExpOnlyChrome(!!doc.expOnly && !isDemo);
+  if(!doc.expOnly && S.quickLab) setQuickLab(false);   // 打开 AoC 关卡 = 自动离开快速实验
   renderStudyTOC();
   setDemoEditorLock(isDemo && !opts.sandbox, { sandbox:!!opts.sandbox });
   if(isDemo){
@@ -14100,6 +14230,16 @@ async function boot(){
   $('#displayOnly').addEventListener('click', toggleDisplayOnly);
   $('#toggleProblem').addEventListener('click', () => togglePanel('problem'));
   $('#toggleData').addEventListener('click', () => togglePanel('data'));
+  /* 快速实验：顶栏按钮、横幅里的两个出口 */
+  $('#quickLabBtn')?.addEventListener('click', () => {
+    openQuickLab().catch(e => toast('开快速实验失败：' + (e && e.message || e), true));
+  });
+  $('#quickLabWorkbench')?.addEventListener('click', () => {
+    setPanelOpen('problem', true, false);
+    setPaneTab('exp');
+  });
+  $('#quickLabExit')?.addEventListener('click', exitQuickLab);
+
   $('#toggleStudy').addEventListener('click', () => togglePanel('study'));
   $('#tocToggle').addEventListener('click', toggleStudyToc);
   $('#tocClose').addEventListener('click', () => setStudyTocOpen(false));
@@ -14687,7 +14827,48 @@ window.addEventListener('pagehide', () => { captureStudyView(); captureWorkspace
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){ captureStudyView(); captureWorkspace(); }
 });
-boot();
+
+/* ── 关卡站「去实验场」：把 #paste=<base64url(JSON{v,title,code})> 落成一篇 Experiment ──
+   bpl_game 的「去实验场 ↗」按钮拼好这个哈希直接打开本站；这里把它接住，
+   新建一篇只有代码框的 Experiment，内容里已经带着题目、提示和答案（都是注行）。 */
+async function importExperimentFromHash(){
+  let raw = '';
+  try{ raw = new URLSearchParams(location.hash.replace(/^#/, '')).get('paste') || ''; }catch(e){ return; }
+  if(!raw) return;
+  let payload = null;
+  try{
+    let t = raw.replace(/-/g, '+').replace(/_/g, '/');
+    while(t.length % 4) t += '=';
+    const bin = atob(t);
+    payload = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+  }catch(e){ return; }
+  if(!payload || !payload.code) return;
+  try{
+    const title = String(payload.title || '关卡导入').slice(0, 60);
+    const id = newUserDocId();
+    const row = {
+      study:false, section:'Experiment', display:false, expUid:id, tag:title, lang:'zh',
+      code:{ bpl:String(payload.code), zh:String(payload.code) }, topComments:null, lineComments:null, en:''
+    };
+    const doc = {
+      v:1, id, no:nextUserDocNo(), title, expOnly:true, pastedFrom:'bpl-game',
+      problem:{ year:0, day:0, url:'', isExperiment:true, title, statement:'', statement2:'',
+        sample:'', sample_var:'s', sample_mode:'lines', sample_answer:'',
+        input:'', input_var:'d', input_mode:'lines', input_answer:'', code:[] },
+      rows:[row], summary:'', animations:[], created:docNow(), updated:docNow(), hash:'', exportedHash:''
+    };
+    doc.hash = docContentHash(doc);
+    persistUserDoc(doc);
+    upsertUserDocIndex(doc);
+    S.userDocs = readUserDocIndex();
+    await openUserDoc(doc, { autoRun:false });
+    try{ setPaneTab('exp'); renderExpDocList(); }catch(e){}
+    try{ toast('已从关卡站导入：' + title, false); }catch(e){}
+  }catch(err){ try{ console.warn('importExperimentFromHash failed', err); }catch(_){} }
+  try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+}
+
+boot().then(importExperimentFromHash).then(openQuickLabFromLocation).catch(() => {});
 </script>
 <div class="searchWrap" id="searchWrap" role="dialog" aria-label="搜索关卡" aria-hidden="true" hidden>
   <div class="searchHead">

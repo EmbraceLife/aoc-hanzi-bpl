@@ -578,5 +578,17 @@
   "先载入一篇 Study，再渲染总结。": "Load a Study before rendering the summary.",
   "还没有总结；按 ⌘↵ 回到编辑，写几句。": "No summary yet; press ⌘↵ to go back and write a few lines.",
   "独立站日志 69 条": "Standalone log 69 entries",
-  "点文字直接改 · ⌘↵ 渲染 / 回到编辑": "Click the text to edit · ⌘↵ render / back to edit"
+  "点文字直接改 · ⌘↵ 渲染 / 回到编辑": "Click the text to edit · ⌘↵ render / back to edit",
+  "快速实验": "Quick Lab",
+  "快速实验模式": "Quick Lab mode",
+  "题目、数据、Study 面板都收起了，直接在下面写；保存走这一格的「保存」。": "Problems, data and Study are folded away — just write below. Save with this block's Save button.",
+  "展开工作台": "Open workbench",
+  "回 AoC 解题": "Back to AoC",
+  "一键开一篇全新的 Experiment：题目、数据、Study 面板全收起，直接写代码（快捷键 X）": "Open a fresh Experiment in one click: panels folded away, write code right away (key X)",
+  "把 AOC / Experiment 工作台展开（题目、文件夹、导出都在那里）": "Expand the AOC / Experiment workbench (problems, folders and export live there)",
+  "收起这条横幅，回到 AoC 解题的界面": "Hide this bar and go back to AoC",
+  "新实验开好了：其他面板都收起，直接写代码。": "New Experiment ready: other panels are folded away — write code now.",
+  "已回到 AoC 解题。": "Back to AoC.",
+  "开快速实验失败：": "Could not open Quick Lab: ",
+  "快速实验（一键开空白实验）": "Quick Lab (blank experiment in one key)"
 }
