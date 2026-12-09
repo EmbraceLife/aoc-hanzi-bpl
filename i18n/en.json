@@ -590,5 +590,7 @@
   "新实验开好了：其他面板都收起，直接写代码。": "New Experiment ready: other panels are folded away — write code now.",
   "已回到 AoC 解题。": "Back to AoC.",
   "开快速实验失败：": "Could not open Quick Lab: ",
-  "快速实验（一键开空白实验）": "Quick Lab (blank experiment in one key)"
+  "快速实验（一键开空白实验）": "Quick Lab (blank experiment in one key)",
+  "把这一篇存进浏览器草稿（写的时候也会自动存，这一下是手动确认）": "Save this experiment as a browser draft (typing autosaves too; this is the manual confirmation)",
+  "题目、数据、Study 面板都收起了，直接在下面写；写完点「保存草稿」，也可以导出这一格的「保存」。": "Problems, data and Study are folded away — just write below. Hit Save draft when done, or export with this block's Save."
 }
