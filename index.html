@@ -153,6 +153,7 @@
   /* 界面脚本版本：一眼看出跑的是哪一版 kb/*.js，省得对着缓存瞎猜 */
   .pill.kbver{font-size:10px;padding:2px 7px;opacity:.72;font-variant-numeric:tabular-nums;cursor:default}
   .pill.kbver:hover{opacity:1}
+  .pill.kbver.old{opacity:1;color:#b3452b;border-color:#e2b6a6}
 
   .viewswitch{display:flex;flex-wrap:nowrap;gap:5px;margin:0;overflow-x:auto;scrollbar-width:none}
   .viewswitch::-webkit-scrollbar{display:none}
@@ -2000,19 +2001,27 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.203"></script>
+<script src="kb/step_panel.js?v=0.1.204"></script>
 <script src="kb/tree_view.js?v=0.1.197"></script>
-<script src="kb/pointfree.js?v=0.1.203"></script>
+<script src="kb/pointfree.js?v=0.1.204"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
-  try{
-    var tag = document.querySelector('script[src*="kb/step_panel.js"]');
-    var m = tag && /v=([0-9.]+)/.exec(tag.src);
-    var el = document.getElementById('kbState');
-    if(m && el){ el.textContent = 'kb ' + m[1]; el.title = '界面脚本版本 kb/' + m[1] + '：卡片底部有「拼装建议」就是这一版'; }
-    else if(el){ el.textContent = 'kb ?'; }
-  }catch(e){}
+  function show(){
+    var el = document.getElementById('kbState'); if(!el) return;
+    /* 读文件里写死的版本号，而不是 URL 上的 v=：URL 可以新、文件还是旧的。 */
+    var step = window.AOC_STEP && window.AOC_STEP.VER;
+    var pf = window.AOC_PF && window.AOC_PF.VER;
+    var url = (/v=([0-9.]+)/.exec((document.querySelector('script[src*="kb/step_panel.js"]') || {}).src || '') || [])[1];
+    var txt = 'kb ' + (step || pf || url || '?');
+    el.textContent = txt;
+    el.classList.toggle('old', !!(step && url && step !== url));
+    el.title = '这一步的界面脚本真实版本（不是地址栏上的 v=）：kb/step_panel.js ' + (step || '?') + '，kb/pointfree.js ' + (pf || '?')
+      + (step && url && step !== url ? '——注意：页面要的版本是 ' + url + '，服务器给的却是 ' + step + '，说明这份文件没更新。' : '——卡片上部有「拼装建议」就是这一版。');
+    if(step) return true;
+    return false;
+  }
+  if(!show()){ var n = 0; var t = setInterval(function(){ if(show() || ++n > 20) clearInterval(t); }, 100); }
 })();
 </script>
 <script type="module">

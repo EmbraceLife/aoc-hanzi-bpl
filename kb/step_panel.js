@@ -3,6 +3,8 @@
    真正算值仍然走 AoC 自己的 BPL WASM；这里只负责逐步展开、排版和点阵图。 */
 window.AOC_STEP = (() => {
   'use strict';
+  /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。 */
+  const VER = '0.1.204';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1140,24 +1142,7 @@ window.AOC_STEP = (() => {
       block.append(h('div', { class: 'stepTreeNote' }, probes
         ? '这个函数是 { … } 直接写出来的，引擎不会把它拆成零件；下面拿一小段样值试算一次，让它把「这次怎么算的」画出来。'
         : '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。'));
-      if (probes) {
-        const pbox = h('div', { class: 'stepProbe' });
-        pbox.append(h('div', { class: 'stepProbeHead' }, `代入 ${pr.sample} 试算一次`));
-        const pgrid = h('div', { class: 'stepTreeGrid' });
-        for (const [tag, text] of [['汉字', pr.hz], ['符号', pr.apl]]) {
-          if (!text) continue;
-          const pcol = h('div', { class: 'tvCol' });
-          pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text));
-          pgrid.append(pcol);
-        }
-        pbox.append(pgrid);
-        if (pr.cut) pbox.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${pr.lines} 行）。`));
-        pbox.append(h('div', { class: 'stepTreeNote' },
-          (pr.value ? `这次算出来是 ${pr.value}。` : '')
-          + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
-        block.append(pbox);
-      }
-      /* 二期「拼装建议」：默认收起，点开才跑引擎——省得每张卡都白试一遍。 */
+      /* 二期「拼装建议」：放在「结构」最上面：卡片打开就能看见这一行，点开才跑引擎——省得每张卡都白试一遍。 */
       const pfBox = h('details', { class: 'pfBox' });
       const pfSum = h('summary', { class: 'pfHead' }, '拼装建议');
       pfBox.append(pfSum);
@@ -1233,6 +1218,23 @@ window.AOC_STEP = (() => {
         pfBody.append(h('div', { class: 'pfNote' }, '样值一致只说明这几组数上算得一样；改完自己再拿几组数核一下。'));
       });
       block.append(pfBox);
+      if (probes) {
+        const pbox = h('div', { class: 'stepProbe' });
+        pbox.append(h('div', { class: 'stepProbeHead' }, `代入 ${pr.sample} 试算一次`));
+        const pgrid = h('div', { class: 'stepTreeGrid' });
+        for (const [tag, text] of [['汉字', pr.hz], ['符号', pr.apl]]) {
+          if (!text) continue;
+          const pcol = h('div', { class: 'tvCol' });
+          pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text));
+          pgrid.append(pcol);
+        }
+        pbox.append(pgrid);
+        if (pr.cut) pbox.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${pr.lines} 行）。`));
+        pbox.append(h('div', { class: 'stepTreeNote' },
+          (pr.value ? `这次算出来是 ${pr.value}。` : '')
+          + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
+        block.append(pbox);
+      }
     } else {
       return;
     }
@@ -1529,5 +1531,5 @@ window.AOC_STEP = (() => {
     }
   }, true);
 
-  return { configure, render, wire, loadHost, layout, draw, resultText, itemsOf };
+  return { VER, configure, render, wire, loadHost, layout, draw, resultText, itemsOf };
 })();
