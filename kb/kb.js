@@ -231,6 +231,11 @@
   let dv_kbPanel = null, dv_kbTarget = null, dv_kbBuf = '', dv_kbHits = [], dv_kbCur = 0, dv_kbLast = null;
   let dv_kbManual = null, dv_kbDrag = null;   // 手动拖过的位置；拖动中的起点
   let dv_kbCaret = 0;   // 回显框里上次光标停的位置：框不闪了也记得住
+  /* 多行的那一格：回显框只装「光标所在的那一行」（0.1.223）。
+     整块代码塞进那条框里，框会长到几十行，把键盘一路顶到屏幕外面去。
+     dv_kbLine 是这一行在宿主里的 [起, 止]，写回去时只替换这一段，别动上下别的行。 */
+  let dv_kbLine = null;
+  let dv_kbQuiet = false;   // 自己写回宿主的那一下，别被宿主的 input 事件反过来再刷一遍
   let dv_kbCommit = null;   // 非空 = 这次面板是「改东西」用的：回车整份交出去，不插字
 
   const dv_KB_ELIGIBLE = el => !!el && el.matches
@@ -259,6 +264,25 @@
   ];
   let dv_kbSub = null;   // 'sup' | 'sub' | null：候选区正被上下标面板占着
 
+  /* 光标落在第几行：返回这一行在整段文字里的 [起, 止] 和行号。 */
+  function dv_kbLineSpan(v, caret) {
+    const value = String(v == null ? '' : v);
+    const i = Math.max(0, Math.min(Number(caret) || 0, value.length));
+    const s = value.lastIndexOf('\n', i - 1) + 1;
+    let e = value.indexOf('\n', i);
+    if (e < 0) e = value.length;
+    let n = 1;
+    for (let k = 0; k < s; k++) if (value[k] === '\n') n++;
+    return { s, e, n };
+  }
+  /* 回显框旁边挂一句「第 N 行」，让人知道自己在改整段里的哪儿。 */
+  function dv_kbLineInfo() {
+    const el = dv_kbPanel && dv_kbPanel.querySelector('#kb-lineinfo');
+    if (!el) return;
+    if (dv_kbLine) { el.hidden = false; el.textContent = '第 ' + dv_kbLine.n + ' 行'; }
+    else { el.hidden = true; el.textContent = ''; }
+  }
+
   function dv_kbBuild() {
     if (dv_kbPanel) return dv_kbPanel;
     dv_kbPanel = document.createElement('section');
@@ -269,6 +293,7 @@
       + '<textarea class="kb-live" id="kb-live" rows="1" wrap="off" spellcheck="false" inputmode="none"'
       + ' autocapitalize="off" autocomplete="off" aria-label="正在写的这一格，点一下能挪光标"></textarea>'
       + '<span class="kb-buf" id="kb-buf" aria-live="polite"></span>'
+      + '<span class="kb-lineinfo" id="kb-lineinfo" hidden></span>'
       + '<span class="kb-count" id="kb-count"></span>'
       + '<button type="button" class="kb-drag" id="kb-drag" title="按住拖动键盘；双击归位" aria-label="拖动键盘位置"><span class="kb-grip">⠿</span>拖动</button>'
       + '<button type="button" class="kb-act" data-act="close">收起</button></div>'
@@ -344,34 +369,71 @@
   function dv_kbFitLive() {
     const l = dv_kbLive();
     if (!l) return;
-    const n = Math.max(1, String(l.value || '').split('\n').length);
+    // 最多给两行高：万一有人往框里塞了换行，也别让它把键盘顶出去（超了自己滚）。
+    const n = Math.min(2, Math.max(1, String(l.value || '').split('\n').length));
     const cs = getComputedStyle(l);
     const lh = parseFloat(cs.lineHeight) || 18;
     const py = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
       + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
     const h = Math.max(30, Math.ceil(n * lh + py + 1));
-    l.style.height = h + 'px';
-    l.style.overflowY = 'hidden';
+    const lines = Math.max(1, String(l.value || '').split('\n').length);
+    l.style.height = (lines > n ? h : h) + 'px';
+    l.style.overflowY = lines > n ? 'auto' : 'hidden';
   }
 
   function dv_kbUpdateLive() {
     const l = dv_kbLive();
     if (!l) return;
+    if (dv_kbQuiet) return;   // 自己写回去的那一下，别再刷一遍
     const v = dv_kbTarget ? (dv_kbTarget.value || '') : '';
+    if (dv_kbTarget && String(v).indexOf('\n') >= 0) {
+      /* 多行：只跟「光标所在的那一行」。外面改了别处，这里跟着换行。 */
+      const caret = Number.isFinite(dv_kbTarget.selectionStart) ? dv_kbTarget.selectionStart : 0;
+      dv_kbLine = dv_kbLineSpan(v, caret);
+      const text = v.slice(dv_kbLine.s, dv_kbLine.e);
+      if (document.activeElement !== l && l.value !== text) l.value = text;
+      l.classList.toggle('empty', !l.value);
+      l.setAttribute('title', l.value);
+      dv_kbLineInfo();
+      dv_kbFitLive();
+      return;
+    }
+    dv_kbLine = null;
+    dv_kbLineInfo();
     if (document.activeElement !== l && l.value !== v) l.value = v;
     l.classList.toggle('empty', !l.value);
     l.setAttribute('title', l.value);
     dv_kbFitLive();
   }
 
-  // 回显框自己被人改过 → 整份写回宿主输入框，光标位置带回去
+  // 回显框自己被人改过 → 写回宿主输入框，光标位置带回去
   function dv_kbLiveToTarget() {
     const l = dv_kbLive();
     if (!l || !dv_kbTarget) return;
+    if (dv_kbLine) {
+      /* 多行：只替换「光标这一行」那一段，上下别的行一个字都不动。 */
+      const whole = String(dv_kbTarget.value || '');
+      const next = whole.slice(0, dv_kbLine.s) + l.value + whole.slice(dv_kbLine.e);
+      dv_kbLine.e = dv_kbLine.s + l.value.length;
+      if (whole === next) { l.classList.toggle('empty', !l.value); return; }
+      const s2 = l.selectionStart, e2 = l.selectionEnd;
+      dv_kbQuiet = true;
+      dv_kbTarget.value = next;
+      dv_kbTarget.dispatchEvent(new Event('input', { bubbles: true }));
+      dv_kbQuiet = false;
+      try { dv_kbTarget.setSelectionRange(dv_kbLine.s + (s2 ?? 0), dv_kbLine.s + (e2 ?? 0)); } catch (err) {}
+      try { l.setSelectionRange(s2, e2); } catch (err) {}
+      l.classList.toggle('empty', !l.value);
+      dv_kbLineInfo();
+      dv_kbFitLive();
+      return;
+    }
     if (dv_kbTarget.value === l.value) { l.classList.toggle('empty', !l.value); return; }
     const s = l.selectionStart, e = l.selectionEnd;
+    dv_kbQuiet = true;
     dv_kbTarget.value = l.value;
     dv_kbTarget.dispatchEvent(new Event('input', { bubbles: true }));
+    dv_kbQuiet = false;
     try { l.setSelectionRange(s, e); } catch (err) {}
     l.classList.toggle('empty', !l.value);
     dv_kbFitLive();
@@ -384,6 +446,7 @@
     dv_kbPanel.classList.toggle('editing', editing);
     const tip = dv_kbPanel.querySelector('.kb-tip');
     if (tip && dv_kbSub) { tip.textContent = '上面这块是' + (dv_kbSub === 'sup' ? '上标' : '下标') + '键：点一颗就写进正在写的那格，可以连着点；再点同一颗键收起。'; return; }
+    if (tip && dv_kbLine && !dv_kbCommit) { tip.textContent = '只在改第 ' + dv_kbLine.n + ' 行；想改别的行，点那一行。'; return; }
     if (tip) tip.textContent = dv_kbCommit
       ? '正在改这个键：上面那条随便改（打拼音找字、点键上的数字和括号都行），回车就写回这个键，Esc 不改。'
       : '打拼音、字形英文名或英文含义，回车插到光标那儿；点上面那条可以挪光标。';
@@ -741,12 +804,47 @@
     dv_kbPanel.hidden = false;
     dv_kbPanel.classList.toggle('sym', dv_kbState === 'sym');
     const l0 = dv_kbLive();
-    if (l0) { l0.value = el.value || ''; l0.classList.toggle('empty', !l0.value); dv_kbCaret = l0.value.length; dv_kbFitLive(); }
+    if (l0) {
+      /* 多行的那一格只装光标这一行：整块塞进来，框会长到几十行，把键盘顶出屏幕。 */
+      const v0 = String(el.value || '');
+      if (v0.indexOf('\n') >= 0) {
+        const caret0 = Number.isFinite(el.selectionStart) ? el.selectionStart : v0.length;
+        dv_kbLine = dv_kbLineSpan(v0, caret0);
+        l0.value = v0.slice(dv_kbLine.s, dv_kbLine.e);
+        dv_kbCaret = Math.max(0, Math.min(caret0 - dv_kbLine.s, l0.value.length));
+        try { l0.setSelectionRange(dv_kbCaret, dv_kbCaret); } catch (err) {}
+      } else {
+        dv_kbLine = null;
+        l0.value = v0;
+        dv_kbCaret = l0.value.length;
+      }
+      l0.classList.toggle('empty', !l0.value);
+      dv_kbLineInfo();
+      dv_kbFitLive();
+    }
     dv_kbRender();
     dv_kbFit();
     requestAnimationFrame(dv_kbFit);
     el.addEventListener('blur', dv_kbBlur);
     el.addEventListener('input', dv_kbUpdateLive);
+    el.addEventListener('click', dv_kbSyncTargetLine);
+    el.addEventListener('keyup', dv_kbSyncTargetLine);
+  }
+
+  /* 键盘开着的时候，人在宿主那个多行格子里又点/又挪光标：跟着换成那一行。 */
+  function dv_kbSyncTargetLine() {
+    if (!dv_kbTarget) return;
+    const l = dv_kbLive();
+    if (!l || document.activeElement === l) return;
+    const v = String(dv_kbTarget.value || '');
+    if (v.indexOf('\n') < 0) return;
+    const caret = Number.isFinite(dv_kbTarget.selectionStart) ? dv_kbTarget.selectionStart : 0;
+    dv_kbLine = dv_kbLineSpan(v, caret);
+    l.value = v.slice(dv_kbLine.s, dv_kbLine.e);
+    dv_kbCaret = l.value.length;
+    l.classList.toggle('empty', !l.value);
+    dv_kbLineInfo();
+    dv_kbFitLive();
   }
 
   function dv_kbBlur() {
@@ -764,8 +862,14 @@
     dv_kbCommit = null;
     const badge = dv_kbPanel.querySelector('.kb-editbadge');
     if (badge) badge.remove();
-    if (dv_kbTarget) { dv_kbTarget.removeEventListener('blur', dv_kbBlur); dv_kbTarget.removeEventListener('input', dv_kbUpdateLive); }
+    if (dv_kbTarget) {
+      dv_kbTarget.removeEventListener('blur', dv_kbBlur);
+      dv_kbTarget.removeEventListener('input', dv_kbUpdateLive);
+      dv_kbTarget.removeEventListener('click', dv_kbSyncTargetLine);
+      dv_kbTarget.removeEventListener('keyup', dv_kbSyncTargetLine);
+    }
     dv_kbTarget = null; dv_kbBuf = ''; dv_kbHits = []; dv_kbSub = null; dv_kbSyncSub();
+    dv_kbLine = null; dv_kbLineInfo();
     dv_kbNLHits = []; dv_kbNLQ = ''; dv_kbNLReq = ''; dv_kbNLState = '';
     dv_kbNLInputQ = ''; const nqc = dv_kbPanel.querySelector('#kb-nlq'); if (nqc) nqc.value = '';
     clearTimeout(dv_kbNLTimer); dv_kbNLSeq++;
