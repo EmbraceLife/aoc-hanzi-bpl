@@ -375,6 +375,27 @@ window.AOC_TREE = (() => {
     return parts.map(t => t.trim()).filter(Boolean);
   }
 
+  /* 这一页里定义过哪些函数：名 → 整段源码（含 `名字 是 { … }`）。
+     只认最外层、只认「名字 + 是/← + {」，花括号配不平就把这一段丢掉，不硬猜。 */
+  function defsOf(text) {
+    const src = String(text || '');
+    const out = {};
+    const re = /(^|\n)\s*([^\s←{]{1,24})\s+(?:是|←)\s*\{/g;
+    let m;
+    while ((m = re.exec(src))) {
+      const name = m[2];
+      const start = m.index + m[0].length - 1;
+      let i = start, depth = 0;
+      for (; i < src.length; i++) {
+        if (src[i] === '{') depth++;
+        else if (src[i] === '}') { depth--; if (!depth) break; }
+      }
+      if (depth || i >= src.length) continue;
+      out[name] = src.slice(m.index + m[1].length, i + 1).trim();
+    }
+    return out;
+  }
+
   function flowOf(code) {
     const body = dfnBody(code);
     if (!body) return null;
@@ -675,5 +696,5 @@ window.AOC_TREE = (() => {
     return Array.from(s).map(ch => map.get(ch) || ch).join('');
   }
 
-  return { of, probe, nameOf, rowsOf, retitlePlain, flowOf };
+  return { of, probe, nameOf, rowsOf, retitlePlain, flowOf, defsOf };
 })();

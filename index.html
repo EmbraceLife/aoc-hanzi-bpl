@@ -1346,6 +1346,12 @@
   .flowStep{display:inline-flex;align-items:baseline}
   .flowStep .flowTag{margin-right:6px}
   /* 二期「拼装建议」：一行版 + 零件树 + 两行版 + 复制/送去实验 */
+  .flowOpen{display:inline-block;margin-left:8px;padding:1px 7px;border:1px dashed #c9a768;border-radius:9px;font-size:.72rem;color:#8a6a2f;background:#fdf7ea;cursor:pointer;user-select:none;white-space:nowrap}
+  .flowOpen:hover{background:#f6ead1;border-style:solid}
+  .flowOpenBox{display:none;margin:5px 0 3px 0;padding:2px 8px 6px 10px;border-left:2px solid #e2d3b7;background:#fcf9f2;border-radius:0 8px 8px 0}
+  .flowOpenBox.on{display:block}
+  .flowOpenHead{font-size:.74rem;color:#8a7f6d;margin:4px 0 6px 0}
+  .flowOpenNote{font-size:.74rem;color:#8a7f6d;line-height:1.7}
   .pfBox{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .pfHead{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.72rem;font-weight:600;
     letter-spacing:.08em;color:var(--step-faint);list-style:none}
@@ -2043,9 +2049,9 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.218"></script>
-<script src="kb/tree_view.js?v=0.1.218"></script>
-<script src="kb/flow_view.js?v=0.1.218"></script>
+<script src="kb/step_panel.js?v=0.1.219"></script>
+<script src="kb/tree_view.js?v=0.1.219"></script>
+<script src="kb/flow_view.js?v=0.1.219"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
@@ -2850,6 +2856,11 @@ async function bootBPL(){
       getStateSeq:() => S.stateSeq,
       /* 逐步面板优先用「正在用的那个会话」：变量已经在那儿了，不用把前面的代码重放一遍。
          只有会话空闲（没有代码块在跑）时才借给它，免得两边抢同一个会话。 */
+      /* 这一页所有代码格拼起来：给「点进去」找小助手的定义用，找不到就不给入口。 */
+      getDoc:() => (S.rows || []).filter(r => r && !r.study && r.row && r.row.isConnected
+        && !AOC_DATA_TAGS.has(r.tag || ''))
+        .map(r => { try { const sn = snapshotCodeRow(r); const c = sn && sn.code; return String((c && (c.bpl || c.zh)) || ''); } catch (e) { return ''; } })
+        .join('\n'),
       getLiveSession:() => (S.bplReady && S.bpl && !runActive ? S.bpl : null),
       /* 这一格的代码和上次跑的一模一样，才说明会话里现在就是它跑完的状态。 */
       rowLive:info => {

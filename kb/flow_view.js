@@ -1,4 +1,4 @@
-/* ── 骨架图（流程图的最小样张） v0.1.218 ──
+/* ── 骨架图（流程图的最小样张） v0.1.219 ──
    树只管「这一串纯计算怎么套」，门、顺序、回头这些它画不出来。
    所以另起一张图，专画那几件事：盒子一行一句话，回边是真画出来的折线。
 
@@ -13,7 +13,7 @@
    · 只摆已经认出来的事，不自己解析源码；认不出来就不画；
    · 盒子的位置量得到才画线，量不到就不画，绝不画一条位置错的线。 */
 window.AOC_FLOW = (() => {
-  const VER = '0.1.218';
+  const VER = '0.1.219';
   const MAX = 72;          // 一个盒子里最多放这么多个字，再长就截断
 
   const el = (tag, cls, text) => {
@@ -271,6 +271,70 @@ window.AOC_FLOW = (() => {
     finishSvg(wrap, made.svg);
   }
 
+  /* ── 点进去 ──
+     盒子里提到的名字，如果这一页里真定义过，就在盒子尾巴上挂一个小入口：
+     点一下，盒子下面摊开它自己那张骨架。
+     只摊骨架（光看源码就能算），不叫引擎，点一下就出；认不出的名字一个入口都不给。 */
+  function wire(wrap, opts) {
+    const o = opts || {};
+    const defs = o.defs || {};
+    const self = String(o.self || '');
+    const depth = Number(o.depth || 0);
+    const stack = Array.isArray(o.stack) ? o.stack.slice() : [];
+    if (!wrap || depth > 2) return;
+    const T = window.AOC_TREE;
+    const boxes = Array.prototype.slice.call(wrap.querySelectorAll('.flowBox'))
+      .filter(b => !b.dataset.open && !/flowEntry|flowExit/.test(b.className));
+    boxes.forEach(box => {
+      const text = String(box.textContent || '');
+      /* 名字得是「独立一个词」：前后挨着别的汉字，就说明它是长词里的一截，不算。
+         比如「均值」出现在「均值偏差」里，不该冒出「▸ 均值」。 */
+      const hit = (s, nm) => {
+        let i = s.indexOf(nm);
+        while (i >= 0) {
+          const before = s[i - 1] || '', after = s[i + nm.length] || '';
+          if (!/[\u4e00-\u9fa5]/.test(before) && !/[\u4e00-\u9fa5]/.test(after)) return true;
+          i = s.indexOf(nm, i + 1);
+        }
+        return false;
+      };
+      /* 一个字的名字不给入口：太容易把「加」「和」这种算子当成函数名。 */
+      const names = Object.keys(defs).filter(nm => nm && nm.length > 1 && nm !== self
+        && !stack.includes(nm) && hit(text, nm));
+      if (!names.length) return;
+      const nm = names[0];
+      box.dataset.open = nm;
+      const chip = el('span', 'flowOpen', '▸ ' + nm);
+      chip.title = '点一下，看 ' + nm + ' 自己那张骨架';
+      box.append(chip);
+      const pane = el('div', 'flowOpenBox');
+      /* 摊开的那块要挂在这一句的末尾：先让这句自己的门、自己那句 ↻ 说完，
+         再摊开小助手，别把「这一句要回头」挤到展开块后面去。 */
+      let anchor = box;
+      while (anchor.nextSibling && !(anchor.nextSibling.classList
+        && anchor.nextSibling.classList.contains('flowArrow'))) anchor = anchor.nextSibling;
+      anchor.parentNode.insertBefore(pane, anchor.nextSibling);
+      chip.addEventListener('click', ev => {
+        ev.preventDefault();
+        if (pane.dataset.built) { pane.classList.toggle('on'); return; }
+        pane.dataset.built = '1';
+        pane.classList.add('on');
+        pane.append(el('div', 'flowOpenHead', '▸ ' + nm + ' 自己怎么走'));
+        let f = null;
+        try { f = T && T.flowOf ? T.flowOf(defs[nm]) : null; } catch (e) { f = null; }
+        let sub = null;
+        try { sub = f ? of({ flow: f, sample: null }) : null; } catch (e) { sub = null; }
+        if (sub) {
+          pane.append(sub);
+          try { wire(sub, { defs, self: nm, depth: depth + 1, stack: stack.concat([nm]) }); } catch (e) {}
+        } else {
+          pane.append(el('div', 'flowOpenNote',
+            nm + ' 这一段没有门、也没有回头，是一串直流水线——树已经说完了，这里就不另画一张。'));
+        }
+      });
+    });
+  }
+
   /* 挂上去以后再量、再画；宽度一变就重画（不然线会落在旧位置）。 */
   function scheduleDraw(wrap) {
     const run = () => { try { drawBacks(wrap); } catch (e) {} };
@@ -287,5 +351,5 @@ window.AOC_FLOW = (() => {
     }
   }
 
-  return { VER, of };
+  return { VER, of, wire };
 })();
