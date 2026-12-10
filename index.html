@@ -1740,6 +1740,11 @@
         <button type="button" class="miniBtn" id="expFolderScan" disabled title="扫描文件夹里的 .exp.md，读进 Experiment 列表">扫描 .exp.md</button>
         <span class="docFolderStatus" id="expFolderStatus">文件夹未绑定</span>
       </div>
+      <div class="problemBar docBar storageBar">
+        <span class="problemPick">存储</span>
+        <span class="docFolderStatus" id="expStoreStatus">正在读取 IndexedDB…</span>
+        <button type="button" class="miniBtn" id="expCleanup" disabled title="清空浏览器里的全部 Experiment 草稿">清空全部草稿</button>
+      </div>
       <div class="problemMeta" id="expMeta">自由实验页：只有 Experiment 代码框。没有题目、没有样例 / 完整输入的数据格，也没有 Study 格，随便试。</div>
     </div>
   </section>
@@ -4938,7 +4943,28 @@ function updateDocStoreUI(){
       ? `清空浏览器里的全部 ${docs.length} 篇关卡草稿；文件夹或下载文件不受影响`
       : '没有可清理的浏览器草稿';
   }
+  updateExpStoreUI();
   scheduleI18n();
+}
+/* Experiment 分栏自己的存储条：只数 expOnly 那几篇，好让人一眼看出实验攒了多少。
+   和 AOC 的存储条分开，因为“清空全部草稿”在这里只清实验，不动 AOC 关卡。 */
+function updateExpStoreUI(){
+  const status = $('#expStoreStatus');
+  const cleanup = $('#expCleanup');
+  if(!status) return;
+  const docs = (S.userDocs || []).filter(d => d.expOnly);
+  let bytes = 0;
+  for(const entry of docs) bytes += entry.bytes || USER_DOC_BYTES.get(entry.id) || 0;
+  const modeLabel = S.docStoreMode === 'idb' ? 'IndexedDB' : (S.docStoreMode === 'local' ? 'localStorage' : '存储');
+  status.textContent = docs.length
+    ? `${modeLabel} · Experiment ${docs.length} 篇${bytes ? ' · 约 ' + formatDocSize(bytes) : ''}`
+    : `${modeLabel} · 还没有 Experiment 草稿`;
+  if(cleanup){
+    cleanup.disabled = !docs.length;
+    cleanup.title = docs.length
+      ? `清空浏览器里的全部 ${docs.length} 篇 Experiment 草稿；AOC 关卡草稿、文件夹和已导出的文件都不动`
+      : '没有可清理的 Experiment 草稿';
+  }
 }
 async function clearAllDrafts(){
   const docs = S.userDocs || [];
@@ -5018,6 +5044,67 @@ async function clearAllDrafts(){
   toast(I18N_LOCALE === 'en'
     ? `Cleared ${ids.size} browser drafts and linked animations; folder/downloaded files are untouched.`
     : `已清空 ${ids.size} 篇浏览器草稿和关联动画；文件夹/下载文件不受影响。`, false);
+}
+/* Experiment 的“清空全部草稿”：只清 expOnly 那几篇，AOC 关卡一篇都不碰。
+   顺手收掉 localStorage 里的副本和索引条目，免得下拉里留下“看不见但还在”的旧实验。 */
+async function clearExpDrafts(){
+  const expDocs = (S.userDocs || []).filter(d => d.expOnly);
+  let idbExp = [];
+  try{ idbExp = ((await aocDocGetAll()) || []).filter(d => d && d.id && d.expOnly); }
+  catch(e){ console.warn('读取 IndexedDB 草稿失败：', e); }
+  const ids = new Set([...expDocs.map(d => d.id), ...idbExp.map(d => d.id)]);
+  if(!ids.size){ toast('没有可清理的 Experiment 草稿。', false); return; }
+
+  const curMine = !!(S.currentDocId && ids.has(S.currentDocId));
+  const curTitle = curMine ? (expDocs.find(d => d.id === S.currentDocId) || {}).title || '这篇 Experiment' : '';
+  const unexported = expDocs.filter(e => !(e.exportedHash && e.exportedHash === e.hash) || (e.id === S.currentDocId && S.docDirty)).length;
+  const msg = `清空浏览器里的全部 ${ids.size} 篇 Experiment 草稿？\n\n`
+    + (unexported ? `其中 ${unexported} 篇还没导出 .exp.md 或还有改动，删除后浏览器里找不回来。\n` : '')
+    + (curMine ? `现在打开的“${curTitle}”也会一起清掉，编辑框回到空白。\n` : '')
+    + 'AOC 关卡草稿一篇都不动；文件夹里的 .exp.md、已经下载的文件也不受影响。\n\n'
+    + '清空后 Experiment 下拉只剩“选择 Experiment…”这一项。';
+  if(!confirm(msg)) return;
+
+  S.workspaceReady = false;
+  S.docLoading = true;
+  clearTimeout(userDocTimer);
+  clearTimeout(workspaceTimer);
+
+  for(const id of ids){
+    let doc = null;
+    try{ doc = await readUserDocAsync(id); }catch(e){ doc = null; }
+    if(!doc) doc = idbExp.find(d => d.id === id) || null;
+    for(const ref of animRefsOf(doc)){
+      try{ await aocAnimDelete(ref.id); }catch(e){ console.warn('删除实验动画失败：', ref && ref.id, e); }
+      ANIM_CACHE.delete(ref.id);
+    }
+    forgetUserDoc(id);
+    try{ localStorage.removeItem(USER_DOC_KEY(id)); }catch(e){}
+    if(S.docStoreMode === 'idb'){
+      try{ await aocDocDelete(id); }catch(e){ console.warn('IndexedDB 删除失败：', id, e); }
+    }
+  }
+
+  const idx = readUserDocIndex().filter(x => !ids.has(x.id));
+  writeUserDocIndex(idx);
+  S.userDocs = idx;
+
+  if(curMine){
+    writeCurrentDocKey(null);
+    S.docDirty = false;
+    try{
+      localStorage.removeItem(WORKSPACE_STATE_KEY);
+      localStorage.removeItem(STUDY_STATE_KEY);
+    }catch(e){}
+    clearDocView();
+  }
+  renderDocList();
+  renderExpDocList();
+  updateDocStoreUI();
+
+  S.docLoading = false;
+  S.workspaceReady = true;
+  toast(`已清空 ${ids.size} 篇 Experiment 草稿；AOC 关卡草稿和文件夹里的文件都没动。`, false);
 }
 
 async function loadFolderHandle(){
@@ -14629,6 +14716,8 @@ async function boot(){
   });
   const expScan = $('#expFolderScan');
   if(expScan) expScan.addEventListener('click', () => scanFolderExperiments());
+  const expClean = $('#expCleanup');
+  if(expClean) expClean.addEventListener('click', () => clearExpDrafts().catch(e => toast('清空实验草稿失败：' + (e.message || e), true)));
   setPaneTab('aoc');
   $('#docShare').addEventListener('click', openShareModal);
   $('#docHistory').addEventListener('click', openShareHistory);

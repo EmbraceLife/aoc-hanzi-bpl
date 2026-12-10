@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>126</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>127</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,21 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-10">2026-12-10</time><span>Experiment 分栏也有「清空全部草稿」了：只清实验，AOC 关卡一篇都不动</span></h2>
+    <p>现象：Experiment 分栏的草稿会一直攒。每点一次「＋ 新建 Experiment」、每导入一个 <code>.exp.md</code>，下拉里就多一条，攒到几十条时光找自己刚写的那篇就要翻半天，存储也跟着涨。AOC 分栏底下有「存储 · 清空全部草稿」，Experiment 这边却只有「删除」，一次只能删当前这一篇；而上面那个按钮一按是清空整本账、连 AOC 关卡一起删，不敢拿它当实验的扫帚。</p>
+    <p>根因：实验草稿并没有单独放在 localStorage 里另存一份，它和 AOC 关卡住在同一本「我的关卡」账本里——正文在 IndexedDB 的 <code>docs</code> 表，localStorage 里留索引（<code>aoc:v1:index</code>）和正文副本，两者只靠 <code>expOnly</code> 这一枚字段区分。所以「清空实验」不能靠另开一个存储区来做，只能在这本账里按 <code>expOnly</code> 划一条线。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>分栏底下加一条「存储」行，和 AOC 那条对齐。</b>左边写清实验有几篇、占多大（<code>IndexedDB · Experiment 3 篇 · 约 2 KB</code>），右边一枚「清空全部草稿」；空态时按钮变灰，文案改成「还没有 Experiment 草稿」。</li>
+      <li><b>只认 <code>expOnly</code> 那几篇。</b>先按索引筛一遍，再去 IndexedDB 里把「索引里没有、正文还躺着」的旧实验也捞出来一起算——不然下拉看着空了，空间却没还给浏览器。AOC 关卡一篇都不碰。</li>
+      <li><b>收三处，不留残影。</b>IndexedDB 正文、localStorage 副本、索引条目，连实验挂着的动画一起清；文件夹里的 <code>.exp.md</code>、已经下载到硬盘的文件一概不动。</li>
+      <li><b>正在编辑的那篇被删，编辑框回到空白。</b>否则会留下「编辑器里有代码、背后没有草稿」的假状态：再敲一个字符，要么存不进去，要么凭空长出一篇新的。</li>
+      <li><b>二次确认说清三件事。</b>有几篇还没导出（删了就找不回来）、当前打开的这篇也会一起删、AOC 关卡不动。少写一句，人就会以为「清空草稿」等于「清空整个站点」而不敢按。</li>
+    </ul>
+    <p>实测（真实 wasm、无头浏览器走 <code>localhost:8792</code> 真页面）：先导入一篇 AOC 关卡，再去 Experiment 建三篇，存储条写「IndexedDB · Experiment 3 篇 · 约 2 KB」，按钮可用，提示语是「清空浏览器里的全部 3 篇 Experiment 草稿；AOC 关卡草稿、文件夹和已导出的文件都不动」。先点「取消」，三篇都还在、存储条一字未变；再点一次并「确认」，下拉只剩「选择 Experiment…」、存储条变成「还没有 Experiment 草稿」、按钮变灰，提示「已清空 3 篇 Experiment 草稿；AOC 关卡草稿和文件夹里的文件都没动」。刷新页面：实验仍是 0 篇，那篇 AOC 关卡照旧在（「浏览器草稿 · 测试关卡 · 已导出」，约 522 字符）。只动了 <code>index.html</code>，缓存号不变（<code>kb</code> 仍是 <code>0.1.228</code>），刷新页面就生效。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-10">2026-12-10</time><span>试算的样值能自己填了：卡片头上两个小框，改完就地重画；填坏了退回自动挑的那组，并说一句为什么</span></h2>
