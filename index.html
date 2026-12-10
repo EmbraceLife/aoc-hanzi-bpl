@@ -558,13 +558,13 @@
   .diagItem.bad .diagHead{color:#8f3a2b;background:#fbefeb;border-bottom-color:#f1d9d1}
   .diagHead b{font-weight:600;letter-spacing:.06em}
   .diagVal{padding:8px 10px}
-  /* 展开的结果行自己带一个纵向滚动区：内容太长时先滚结果框，
-     滚到底再自然把滚轮交给页面，不会把下面几行顶到屏幕外。 */
+  /* 展开的结果不再套一个 46vh 的「小方块」自己滚：
+     一条结果比整张卡还高的时候，交给下面的 fitOpenRow 把整张卡切成「流」——
+     卡片长到内容那么高、卡片不再裁剪、页面成为唯一滚动器。
+     留一点点空间给 3 行以内的小结果，它们仍然钉在代码行上。 */
   .diagWrap.lineAligned .diagItem.bare[open] > .diagVal{
-    max-height:clamp(300px, 46vh, 480px);
-    overflow-y:scroll;
-    overflow-x:hidden;
-    overscroll-behavior-y:auto;
+    max-height:none;
+    overflow:visible;
   }
   .diagWrap.lineAligned .diagItem.bare[open] > .diagVal::-webkit-scrollbar{width:9px}
   .diagWrap.lineAligned .diagItem.bare[open] > .diagVal::-webkit-scrollbar-track{background:#f4efe4;border-radius:9px}
@@ -585,6 +585,18 @@
   }
   .resCard.allExpand .diagItem.bare[open].hasScroll > .diagVal{padding-right:10px}
   .resCard.allExpand .diagItem.bare[open].hasScroll > .diagScroll{display:none}
+
+  /* 一行展开了、内容比这张卡还高：这张卡自己长高，页面来滚（0.1.222）。
+     要点是撕掉三个「剪」：卡片不再 overflow:hidden、结果框不再是定高滚动区、
+     行内不再有自己的小滚动条。只要这三处还在，滚轮就会被别人接走，
+     被剪掉的那截无论怎么滑都不会出现。 */
+  .resCard.flowOpen{height:auto!important;max-height:none!important;min-height:118px;overflow:visible}
+  .resCard.flowOpen .resBody{overflow:visible;max-height:none;overscroll-behavior:auto}
+  .resCard.flowOpen .resBody::-webkit-scrollbar{width:0;height:0}
+  .resCard.flowOpen .diagItem{overflow:visible}
+  .resCard.flowOpen .diagItem.bare[open] > .diagVal{max-height:none;overflow:visible}
+  .resCard.flowOpen .diagItem.bare[open].hasScroll > .diagScroll{display:none!important}
+  .resCard.flowOpen .diagItem.bare[open].hasScroll > .diagVal{padding-right:10px!important}
 
   /* 鼠标从代码横着扫进结果卡、展开某一行时：这一条自己“飘”出来，整段摆开。
      关键是不动整张卡的高度、也不动结果框的滚动位置——结果行是靠“滚动位置”
@@ -2056,9 +2068,9 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.221"></script>
-<script src="kb/tree_view.js?v=0.1.221"></script>
-<script src="kb/flow_view.js?v=0.1.221"></script>
+<script src="kb/step_panel.js?v=0.1.222"></script>
+<script src="kb/tree_view.js?v=0.1.222"></script>
+<script src="kb/flow_view.js?v=0.1.222"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
@@ -11133,6 +11145,7 @@ function applyAllExpand(card, on){
     if(on) resetResultLineLayout(rec, true);
     else { card.classList.remove('stepOpen'); paintResultLayout(rec); }
   }
+  if(!on) card.classList.remove('flowOpen');
   card.querySelectorAll('.resBody .diagItem').forEach(it => {
     if(on){
       /* 只是把行“打开”给人看：值直接来自运行结果（不重算），
@@ -11543,6 +11556,8 @@ function resetResultLineLayout(rec, keepScroll){
 }
 function syncResultCardHeight(rec){
   if(!rec || !rec.resCard) return;
+  // 「流」态（flowOpen）和「全部展开」一样：卡片高度由内容说了算，不许再被同步成代码框高度。
+  if(rec.resCard.classList.contains('flowOpen')){ rec.resCard.style.height = ''; return; }
   if(window.innerWidth <= 980 || !rec.row){
     rec.resCard.style.height = '';
     rec.resCard.style.minHeight = '';
@@ -11663,17 +11678,47 @@ function syncResultScroll(rec){
   if(!rec || !rec.resBody || window.innerWidth <= 980) return;
   // 「全部展开」时结果比代码长得多，两边滚动量对不上；这时让结果框自己滚，
   // 不再把代码框拖着走（否则滚到一半代码框会跳、结果框会被夹回某个位置）。
-  if(rec.resCard && rec.resCard.classList.contains('allExpand')) return;
+  if(rec.resCard && (rec.resCard.classList.contains('allExpand') || rec.resCard.classList.contains('flowOpen'))) return;
   const ta = resultActiveTa(rec);
   if(!ta || !rec.resBody.querySelector('.diagWrap')) return;
   rec.resBody.scrollTop = ta.scrollTop;
 }
+/* 一行展开了、内容比这张卡能给的还高：这张卡改成「流」。
+   量的是「这一条自己有多高」对「整张卡有多高」——一条结果比整张卡还高，
+   钉在代码行上就没有意义了：它一定会伸到卡外被剪掉，或者被下一行的白底盖住。
+   这时卸掉钉行（改回普通流），卡片长到内容高度，页面成为唯一滚动器。 */
+function fitOpenRow(rec){
+  if(!rec || !rec.resCard || !rec.resBody) return;
+  const card = rec.resCard, body = rec.resBody;
+  if(window.innerWidth <= 980) return;
+  const opens = [...body.querySelectorAll('details.diagItem[open]')].filter(it => !it.classList.contains('peekItem'));
+  if(!opens.length){
+    // 行都收起来了：退回等高+钉行的老样子。
+    if(card.classList.contains('flowOpen') && !card.classList.contains('allExpand')){
+      card.classList.remove('flowOpen');
+      paintResultLayout(rec);
+    }
+    return;
+  }
+  if(card.classList.contains('flowOpen') || card.classList.contains('allExpand')) return;
+  const cardH = card.getBoundingClientRect().height;
+  // 正飘在鼠标底下那一条是 position:fixed 的浮层，不参与这个判断。
+  const tall = opens.some(it => it.offsetHeight > cardH - 20);
+  if(!tall) return;
+  card.classList.add('flowOpen');
+  resetResultLineLayout(rec, true);
+}
+
 function wireResultDetails(rec){
   if(!rec || !rec.resBody) return;
   rec.resBody.querySelectorAll('details').forEach(d => {
     if(d.dataset.lineSyncWired) return;
     d.dataset.lineSyncWired = '1';
-    d.addEventListener('toggle', () => layoutResultLines(rec));
+    d.addEventListener('toggle', () => {
+      layoutResultLines(rec);
+      // 排完版再量：刚展开的这一条到底塞不塞得进这张卡。
+      requestAnimationFrame(() => fitOpenRow(rec));
+    });
   });
   if(!rec.resBody.dataset.resSectionLayoutWired){
     rec.resBody.dataset.resSectionLayoutWired = '1';
@@ -11708,6 +11753,7 @@ function paintResultLayout(rec){
   wireResultDetails(rec);
   layoutResultLines(rec);
   syncResultScroll(rec);
+  requestAnimationFrame(() => fitOpenRow(rec));
 }
 function wireResultSync(rec){
   if(!rec || rec._lineSyncWired) return;
@@ -11720,7 +11766,7 @@ function wireResultSync(rec){
   // 反向也同步：在结果框里滚动时，对应的代码行跟着走；两边最大滚动量已对齐，不会打架。
   rec.resBody.addEventListener('scroll', () => {
     if(Date.now() < (rec._muteResultScrollUntil || 0)) return;
-    if(rec.resCard && rec.resCard.classList.contains('allExpand')) return;
+    if(rec.resCard && (rec.resCard.classList.contains('allExpand') || rec.resCard.classList.contains('flowOpen'))) return;
     const ta = resultActiveTa(rec);
     if(!ta || ta.scrollHeight <= ta.clientHeight + 1) return;
     if(Math.abs(ta.scrollTop - rec.resBody.scrollTop) > 1) ta.scrollTop = rec.resBody.scrollTop;
