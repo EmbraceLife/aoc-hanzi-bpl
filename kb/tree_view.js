@@ -290,6 +290,7 @@ window.AOC_TREE = (() => {
       else if (ch === ';') semis.push(i);
     }
     if (!semis.length) return 'one';    // 一道门都没写另一支
+    if (opens.length > 1 && semis.length > 1) return 'bad';   // 两道门都写另一支：引擎跑不通，不猜
     const stack = [];
     let outerSemi = -1;
     depth = 0;
