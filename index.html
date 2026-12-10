@@ -1305,6 +1305,12 @@
   .tvFold.rec{color:#4a6e96}
   /* 窄屏（手机）就上下摞起来，不挤成两小条 */
   @media (max-width:640px){ .stepTreeGrid{grid-template-columns:minmax(0,1fr)} }
+  .tvFold.foldClick{cursor:pointer}
+  .tvFold.foldClick:hover{color:#8a5f12}
+  .tvOpen{display:none;margin:5px 0 6px 0;padding:3px 9px 6px 9px;border-left:2px solid #e2d3b7;background:#fcf9f2;border-radius:0 7px 7px 0}
+  .tvOpen.on{display:block}
+  .tvOpenHead{font-size:.76rem;color:#8a7f6d;margin:2px 0 5px 0}
+  .tvOpenSrc{white-space:pre-wrap;font-size:.74rem;line-height:1.6;color:#5b5347;margin:5px 0 0 0;background:rgba(0,0,0,.02);border-radius:5px;padding:5px 7px}
   .stepTreeNote{font-size:.76rem;line-height:1.5;color:#8d806b;margin-top:5px}
   /* 试算树：{ … } 函数拿一小段样值跑一次，让引擎画「这次怎么算的」。 */
   .stepProbe{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
@@ -2049,9 +2055,9 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.219"></script>
-<script src="kb/tree_view.js?v=0.1.219"></script>
-<script src="kb/flow_view.js?v=0.1.219"></script>
+<script src="kb/step_panel.js?v=0.1.220"></script>
+<script src="kb/tree_view.js?v=0.1.220"></script>
+<script src="kb/flow_view.js?v=0.1.220"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){

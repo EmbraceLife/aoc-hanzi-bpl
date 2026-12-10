@@ -6,7 +6,7 @@ window.AOC_STEP = (() => {
   /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
      0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。
      0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片；0.1.209 起带若的只判一次、只摊走的那一支；0.1.210 起递归那一处折成一片标 ↻（见 tree_view.js 的样值表）。 */
-  const VER = '0.1.219';
+  const VER = '0.1.220';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1112,7 +1112,7 @@ window.AOC_STEP = (() => {
     block.append(h('div', { class: 'stepStructHead' }, '结构'));
     /* 树是前端画的：只把每行的「枝位 + 名字」交给 CSS，线由边框生成，
        这样行高放开给汉字，竖线也不会断。 */
-    const treeBox = (text, hole) => {
+    const treeBox = (text, hole, depth) => {
       const box = h('div', { class: 'stepTree' });
       const rows = TREE.rowsOf ? TREE.rowsOf(text) : [];
       if (!rows.length) { box.append(h('div', { class: 'tvRow' }, h('span', { class: 'tvLabel' }, text))); return box; }
@@ -1130,14 +1130,67 @@ window.AOC_STEP = (() => {
           class: 'tvFold rec',
           title: '这一处是「再来一遍」：算式形状照旧，回环本身交给流程图',
         }, '↻'));
-        else if (folded) line.append(h('span', {
-          class: 'tvFold',
-          title: '这是一个内层函数，整段折成一片；以后能展开看里面',
-        }, '▸'));
+        else if (folded) {
+          const mark = h('span', {
+            class: 'tvFold foldClick',
+            title: '这一段是体里套着的内层函数；点一下摊开看它里面怎么套',
+          }, '▸');
+          const pane = h('div', { class: 'tvOpen' });
+          /* 点一下，就在这一行下面摊开：能摊成树就摊树，摊不成就摊骨架，再不成只给源码。
+             最多再往里点两层，别让人一路点下去点不完。 */
+          if ((depth || 0) < 2) {
+            mark.addEventListener('click', ev => {
+              ev.preventDefault();
+              if (pane.dataset.built) { pane.classList.toggle('on'); return; }
+              pane.dataset.built = '1';
+              pane.classList.add('on');
+              openInner(pane, label, (depth || 0) + 1);
+              if (line.parentNode) line.parentNode.insertBefore(pane, line.nextSibling);
+            });
+          }
+          line.append(mark);
+        }
         box.append(line);
       }
       return box;
     };
+    /* 摊开树里折着的那一片 `{ … }`：
+       先试引擎——给一小段样值 ]dissect 一次，就有它自己那张树；
+       摊不成（有门、多语句、里层还套着函数）就退一步摊骨架；
+       骨架也说不清，就把这段源码照原文摆出来，不硬画。 */
+    function openInner(pane, label, depth) {
+      let out = null;
+      try { out = TREE.expandInner ? TREE.expandInner(live, cfg.prefix || '', label) : null; } catch (e) { out = null; }
+      if (out && (out.hz || out.apl)) {
+        pane.append(h('div', { class: 'tvOpenHead' },
+          '▸ 摊开这一段：' + (out.sample ? '拿 ' + out.sample + ' 试算一次' : '原样摊开一次')));
+        const grid = h('div', { class: 'stepTreeGrid' });
+        for (const [tag, text] of [['汉字', out.hz], ['符号', out.apl]]) {
+          if (!text) continue;
+          const col = h('div', { class: 'tvCol' });
+          col.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text, '', depth));
+          grid.append(col);
+        }
+        pane.append(grid);
+        if (out.cut) pane.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${out.lines} 行）。`));
+        if (out.value) pane.append(h('div', { class: 'stepTreeNote' }, `这一次算出来是 ${out.value}。`));
+        return;
+      }
+      pane.append(h('div', { class: 'tvOpenHead' }, '▸ 这一段摊不成一张树'));
+      let fl = null;
+      try {
+        const f = TREE.flowOf ? TREE.flowOf(label) : null;
+        fl = (f && window.AOC_FLOW && window.AOC_FLOW.of) ? window.AOC_FLOW.of({ flow: f, sample: null }) : null;
+      } catch (e) { fl = null; }
+      if (fl) {
+        pane.append(h('div', { class: 'stepTreeNote' }, '这一段里有门、或者要回头，一张树装不下——交给骨架来看：'));
+        pane.append(fl);
+      } else {
+        pane.append(h('div', { class: 'stepTreeNote' }, '这一段摊不成图（里层还套着函数、或者带读屏），就照原文给：'));
+      }
+      pane.append(h('pre', { class: 'tvOpenSrc' }, label));
+    }
+
     if (out.hz || out.apl) {
       /* 两棵树并排：一样的形状，一行一行对得上，汉字看右边符号、符号看左边汉字。 */
       const grid = h('div', { class: 'stepTreeGrid' });

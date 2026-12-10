@@ -396,12 +396,78 @@ window.AOC_TREE = (() => {
     return out;
   }
 
+  /* 树里折着的那一片 `{ … }`：把它摊开成自己一张树。
+     跟探针一个路子：挑一小段样值填进它的甲/乙，]dissect 一次。
+     里面还套着花括号、带门、多语句、读屏——一律不摊，返回 null，
+     界面那头只给源码和骨架，不硬画一张假树。 */
+  function expandInner(sess, prefix, code) {
+    if (!sess) return null;
+    const src = String(code || '').trim();
+    if (!/^\{[\s\S]*\}$/.test(src)) return null;
+    const inner = src.slice(1, -1).trim();
+    if (!inner || inner.indexOf('{') >= 0) return null;
+    if (/[⎕•◇\n循⍢?若]/.test(inner)) return null;
+    const usesLeft = /[甲α]/.test(inner), usesRight = /[乙ω]/.test(inner);
+    if (!usesLeft && !usesRight) return null;
+    const tries = (usesLeft ? pick(inner, true) : pick(inner, false)).slice(0, 4);
+    if (!tries.length) return null;
+    /* 「甲、乙」两边混着用的一对一对喂；只吃右边的一串一串喂。 */
+    const pairs = usesLeft
+      ? (usesRight ? tries.map(t => [t.l, t.r]) : tries.map(t => [t.l, null]))
+      : tries.map(t => [null, t.text]);
+    const before = readPrefs(sess);
+    let hz = '', apl = '', sample = '', part0 = '';
+    try {
+      for (const [l, r] of pairs) {
+        const part = fill(inner, l, r);
+        const a = dissect(sess, prefix, 'apl', part);
+        if (a.err || !TREE_MARK.test(a.text)) continue;
+        const z = dissect(sess, prefix, 'simplified', part);
+        hz = (!z.err && TREE_MARK.test(z.text)) ? retitle(z.text, '') : '';
+        apl = a.text;
+        sample = (l != null ? '甲 = ' + l : '') + (r != null ? (l != null ? '、' : '') + '乙 = ' + r : '');
+        part0 = part;
+        break;
+      }
+    } finally {
+      run(sess, '•prefs ["trees":$' + (before.trees ? 't' : 'f')
+            + ' "notation":"' + before.notation + '"] ◇');
+    }
+    if (!apl) return null;
+    let value = '';
+    if (part0) {
+      const v = run(sess, part0);
+      if (!v.err) value = String(v.text || '').trim();
+    }
+    /* `]dissect` 会把这次的答案粘在树最后一行尾巴上（`└─ 2` 后面紧跟 `1.5 1.5 …`）。
+       先把这段剪掉，再把值单独说一遍，免得树上出现一个看着像 21.5 的怪数。 */
+    const strip = (text, v) => {
+      if (!text || !v) return text;
+      let lines = String(text).split('\n');
+      const vs = String(v).split('\n');
+      const rest = vs.slice(1);
+      if (rest.length && lines.slice(-rest.length).join('\n') === rest.join('\n')) lines = lines.slice(0, -rest.length);
+      const lastLine = lines[lines.length - 1];
+      if (lastLine && lastLine.endsWith(vs[0])) {
+        lines[lines.length - 1] = lastLine.slice(0, lastLine.length - vs[0].length).replace(/\s+$/, '');
+      }
+      return lines.join('\n');
+    };
+    hz = strip(hz, value);
+    apl = strip(apl, value);
+    const h = clip(hz || ''), a = clip(apl || '');
+    return { hz: h.text, apl: a.text, sample: sample, value: value, cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines) };
+  }
+
   function flowOf(code) {
-    const body = dfnBody(code);
+    /* 也认光秃秃的一段 `{ … }`：树里折着的那片叶子就是这种形状。 */
+    const rawSrc = String(code || '').trim();
+    const bare = /^\{[\s\S]*\}$/.test(rawSrc);
+    const body = bare ? rawSrc.slice(1, -1) : dfnBody(code);
     if (!body) return null;
     const outer = outerOnly(body);
     if (/[⎕•]/.test(outer)) return null;      // 读屏 / 系统指令：骨架也不摆
-    const name = dfnName(code);
+    const name = bare ? '' : dfnName(code);
 
     /* 好几句的：按分句切开，一句一个节点，前后用箭头串起来。
        每一句自己再带上门、带上回头，互不影响。 */
@@ -696,5 +762,5 @@ window.AOC_TREE = (() => {
     return Array.from(s).map(ch => map.get(ch) || ch).join('');
   }
 
-  return { of, probe, nameOf, rowsOf, retitlePlain, flowOf, defsOf };
+  return { of, probe, nameOf, rowsOf, retitlePlain, flowOf, defsOf, expandInner };
 })();
