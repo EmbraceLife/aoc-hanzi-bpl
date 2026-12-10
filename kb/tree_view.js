@@ -226,6 +226,19 @@ window.AOC_TREE = (() => {
      合法的代码；给它一个不改变算式的函数，形状就保住了。 */
   const HOLE = '{ 乙 }';
 
+  /* 手动填的样值，先挡两道：
+     · 太长（一行最多 80 个字）——那已经不是「一小段样值」了；
+     · 数太大（过 99）——递归、循环的函数是「一直做到不再变」，喂 1000 就要转 1000 圈，
+       引擎会卡在那儿一动不动。界面上先说清楚，别让人以为是页面死了。
+     只认数字串，理由是样值本来就是数；`2 2 形 1 2 3 4` 这种形状写法照样过。 */
+  function tooBig(s) {
+    const t = String(s == null ? '' : s);
+    if (t.length > 80) return 'long';
+    const nums = t.match(/\d+(?:\.\d+)?/g) || [];
+    if (nums.some(n => parseFloat(n) > 99)) return 'big';
+    return '';
+  }
+
   /* 「名字 是 { 体 }」里那个名字；没起名字就当没有。 */
   function dfnName(code) {
     const m = String(code || '').trim().match(/^(\S+)\s*(?:是|←)\s*\{/);
@@ -551,7 +564,7 @@ window.AOC_TREE = (() => {
     return run(sess, ']dissect ' + src);
   }
 
-  function probe(sess, prefix, code) {
+  function probe(sess, prefix, code, opts) {
     if (!sess) return null;
     const body = dfnBody(code);
     if (!body) return null;
@@ -577,10 +590,47 @@ window.AOC_TREE = (() => {
     if (cut === false) return null;
     const before = readPrefs(sess);
     const rename = renameMap(code);
+    /* 自动挑的那一组样值，先算出来放着。它有两个用处：
+       没人手动改的时候就直接拿它试；有人手动改的时候，它是「退路」——
+       自己填的数摊不开，界面就把输入框改回这一组，并说一句为什么。 */
+    const autoPick = usesLeft ? (pick(outer, true)[0] || null)
+                    : (usesRight ? (pick(outer, false)[0] || null) : null);
+    const autoL = (usesLeft && autoPick) ? autoPick.l : null;
+    const autoR = usesLeft
+      ? ((usesRight && autoPick) ? autoPick.r : null)
+      : (usesRight && autoPick ? autoPick.text : null);
+    /* 手动样值：界面给的。只认这一组试一次，不再偷偷换别的——
+       换了别的，输入框里写着的数就和树上画的对不上了。
+       填得不完整、太长、数太大，就直接把原因说回去，不出半张画。 */
+    const manualOf = o => {
+      if (!o || (o.l == null && o.r == null)) return null;
+      const ml = usesLeft ? String(o.l == null ? '' : o.l).trim() : null;
+      const mr = usesRight ? String(o.r == null ? '' : o.r).trim() : null;
+      if (usesLeft && !ml) return { bad: '左边（甲）还没填数' };
+      if (usesRight && !mr) return { bad: '右边（乙）还没填数' };
+      const why = tooBig(ml || '') || tooBig(mr || '');
+      if (why === 'long') return { bad: '样值太长：一行最多 80 个字，给一小段就够看' };
+      if (why === 'big') {
+        return { bad: rk
+          ? '这是要回头重来的函数：数给大了它会转很多圈，先给 99 以内的数'
+          : '这个数太大了，试算会跑很久，先给 99 以内的数' };
+      }
+      return { l: ml, r: mr };
+    };
+    let manual = null;
     /* 挑样值：按体里的算子挑。吃左边的喂一对，只吃右边的喂一串，
        一个参数都不吃，就原样摊开（也能看见它里面怎么调用）。 */
     let tries;
-    if (rk) {
+    if (opts && (opts.l != null || opts.r != null)) {
+      const m = manualOf(opts);
+      if (!m || m.bad) {
+        return { fail: 'sample', why: (m && m.bad) || '引擎没给树',
+                 usesLeft, usesRight, autoL, autoR, l: null, r: null,
+                 manual: true, hz: '', apl: '' };
+      }
+      manual = m;
+      tries = [[m.l, m.r]];
+    } else if (rk) {
       /* 递归是真要转圈的：样值开大就算不完，只喂「判停」那几栏里最靠前的几个小整数。 */
       tries = usesLeft ? [['3', '2'], ['4', '3'], ['2', '3']]
             : usesRight ? [[null, '3'], [null, '2'], [null, '1'], [null, '1 2 3']]
@@ -589,6 +639,8 @@ window.AOC_TREE = (() => {
     else if (usesRight) tries = pick(body, false).slice(0, 6).map(s => [null, s.text]);
     else tries = [[null, null]];
     let sample = '', hz = '', apl = '', tried = '', tailSrc = '', cond = null, rec = null, noValue = false;
+    /* 最后真用上的那一对样值：界面要拿它填回输入框。 */
+    let usedL = null, usedR = null;
     /* 骨架图要的那点料：门是什么、两支各是什么样、有几处要回头。
        文字都换成画图的样子——转圈那一处写成 ↻，不留原来的名字。 */
     let flow = null;
@@ -619,6 +671,7 @@ window.AOC_TREE = (() => {
         if (pg.n) part = pg.text;
         const a = dissect(sess, prefix, 'apl', part);
         if (a.err || !TREE_MARK.test(a.text)) continue;
+        usedL = l; usedR = r;
         /* 界面上说清楚喂了什么：喂了两边就两边都写，只喂右边就只写右边。 */
         sample = usesLeft ? ('甲 = ' + l + (usesRight ? '、乙 = ' + r : '')) : (usesRight ? r : '');
         /* 取最终值要跑「整段体」，可是带「若」的那一段出了花括号就不是一句合法的
@@ -652,7 +705,16 @@ window.AOC_TREE = (() => {
       run(sess, '•prefs ["trees":$' + (before.trees ? 't' : 'f')
             + ' "notation":"' + before.notation + '"] ◇');
     }
-    if (!tried) return null;
+    if (!tried) {
+      /* 手动填的那一组试不成：把原因带回去，界面好退回自动挑的并说一句，
+         不能留一个空白卡片。 */
+      if (manual) {
+        return { fail: 'sample', why: '引擎没给树',
+                 usesLeft, usesRight, autoL, autoR, l: manual.l, r: manual.r,
+                 manual: true, hz: '', apl: '' };
+      }
+      return null;
+    }
     /* 试算值单独再跑一次：这时 trees 已经还回去了，
        打出来的才是数值本身，而不是又一张树。 */
     let value = '';
@@ -703,6 +765,9 @@ window.AOC_TREE = (() => {
       sample, value, folds, cond, rec, flow: flowOf(code) || flow,
       hz: hz ? h.text : '', apl: a.text,
       cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
+      /* 界面要的那几样：这一组样值是什么、自动挑的是哪一组、
+         这个函数到底吃不吃甲、吃不吃乙（决定摆一个框还是两个框）。 */
+      l: usedL, r: usedR, autoL, autoR, usesLeft, usesRight, manual: !!manual,
     };
   }
 

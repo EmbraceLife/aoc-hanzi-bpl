@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>125</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>126</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,21 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-10">2026-12-10</time><span>试算的样值能自己填了：卡片头上两个小框，改完就地重画；填坏了退回自动挑的那组，并说一句为什么</span></h2>
+    <p>现象：<code>{ … }</code> 直接写出来的函数，引擎不肯把它拆成零件，树上画的是「拿一小段样值跑一次」的样子。可那组数以前是死的——按体里出现过哪些算子，从一张样值表里挑（<code>1 2 3 4</code> 是第一条），页面上只有一行「代入 <code>1 2 3 4</code> 试算一次」的说明字，点不动它。想问一句「要是喂 <code>5 6 7</code> 呢」，只能回去改代码。</p>
+    <p>改法：把那一行说明换成一排小输入框，右边跟两个按钮。</p>
+    <ul>
+      <li><b>吃哪个参数才给哪个框。</b>只吃乙的给一个「乙 =」，甲、乙都吃的给两个。给错了框，人就会去填一个这函数根本不吃的数，然后奇怪为什么树没变。</li>
+      <li><b>只认框里这一组。</b>以前试算是「挑一组、不成再换一组」偷偷试到成功为止；手动填的数要是也这么办，框里写着 <code>5 6 7</code>、树上画着别的数，就没人能信这张图了。所以手填的一律只试一次，不成就是不成。</li>
+      <li><b>重画整块，不只换树。</b>两张树、上面那句「先判…得…走哪一支」、「图里有几处 { … } 折成一片」、以及末尾那句「这次算出来是…」，都跟着新样值重算一遍。</li>
+      <li><b>填坏了兜底。</b>写了个不是数的东西、形状配不上、或者引擎压根不肯画这一组，就退回自动挑的那一组，用一句话说清原因，输入框也改回那一组。宁可退回默认，也不留一张空白卡片，更不留「框里 A、树上 B」。</li>
+      <li><b>数要留小。</b>一行最多 80 个字；超过 99 的数先挡下来。递归、循环是「一直做到不再变」，喂 1000 就要转 1000 圈，页面会看着像卡死——这条挡在引擎前面，报一句「先给 99 以内的数」。</li>
+      <li><b>每张卡自己记住。</b>按「这一行的源码」存一份，不按行号：上面插一行、删一行都不会串位；代码一改，key 就换了，旧样值不会跟到新函数上。刷新页面照旧，点「自动」就把它忘掉。</li>
+    </ul>
+    <p>实测（0.1.101 真实 wasm，无头浏览器走真页面）：<code>平方 是 { 乙 乘 乙 }</code> 默认 <code>1 2 3 4</code> 得 <code>1 4 9 16</code>，改成 <code>5 6 7</code> 后两张树里的操作数都变成 <code>[5 6 7]</code>、值得 <code>25 36 49</code>；<code>夹 是 { 甲 加 乙 }</code> 摆两个框（默认 <code>2 4</code> / <code>1 3</code>），填 <code>3</code> 和 <code>4</code> 得 <code>7</code>；刷新页面再打开那张卡，框里还是 <code>3</code>、<code>4</code>，树和值也还是那一组；填 <code>xx</code> 立刻退回 <code>1 2 3 4</code> 并写明「引擎没给树」；递归的 <code>爬</code> 喂 <code>1000</code> 被挡下来，只说一句「先给 99 以内的数」。缓存号推到 <code>0.1.228</code>。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-10">2026-12-10</time><span>结果卡终于按内容长：折着的内层能点开、骨架标出「取自第几句」、一行展开的结果不再被卡片剪掉、汉字键盘只装光标那一行</span></h2>

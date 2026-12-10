@@ -1344,6 +1344,23 @@
   /* 试算树：{ … } 函数拿一小段样值跑一次，让引擎画「这次怎么算的」。 */
   .stepProbe{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .stepProbeHead{font-size:.72rem;font-weight:600;letter-spacing:.08em;color:var(--step-faint);margin-bottom:5px}
+  /* 样值自己填：一行「试算 甲 = [__] 乙 = [__] [试算一次] [自动]」。
+     框要小、要紧挨着树：框里的数就是树上画的那组，别让人对不上。 */
+  .spRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}
+  .spLab{font-size:.72rem;font-weight:600;letter-spacing:.08em;color:var(--step-faint)}
+  .spTag{font-size:.76rem;color:#6c6455}
+  .spIn{width:8.5em;font:inherit;font-size:.76rem;line-height:1.5;padding:2px 6px;text-align:left;
+    border:1px solid #ddd3be;border-radius:6px;background:#fffdf8;color:#3f3a33}
+  .spIn:focus{outline:none;border-color:#b0863f;box-shadow:0 0 0 2px rgba(176,134,63,.15)}
+  .spGo,.spAuto{font:inherit;font-size:.72rem;padding:2px 9px;border-radius:6px;cursor:pointer;
+    border:1px solid #ddd3be;background:#fff;color:#5a5245}
+  .spGo{background:#f6ecd9;border-color:#d9c39a;font-weight:600}
+  .spGo:hover{background:#f1e3c9}
+  .spAuto:hover{background:#faf6ee}
+  .spGo:disabled{opacity:.55;cursor:default}
+  .spMsg{font-size:.74rem;line-height:1.5;color:#a0602c;margin:0 0 5px}
+  .spMsg:empty{display:none}
+  .spBody{display:block}
   /* 条件：只在树上面说一句「先看谁、得什么、走哪一支」，两条枝不在树里画。 */
   .stepProbeCond{font-size:.76rem;line-height:1.5;color:#6b6152;background:rgba(176,134,63,.09);
     border-left:3px solid rgba(176,134,63,.45);border-radius:4px;padding:4px 8px;margin:0 0 6px}
@@ -2085,9 +2102,9 @@
 <script src="kb/kb.js?v=0.1.223"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.227"></script>
-<script src="kb/tree_view.js?v=0.1.227"></script>
-<script src="kb/flow_view.js?v=0.1.227"></script>
+<script src="kb/step_panel.js?v=0.1.228"></script>
+<script src="kb/tree_view.js?v=0.1.228"></script>
+<script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){

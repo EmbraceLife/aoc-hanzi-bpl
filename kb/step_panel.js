@@ -5,8 +5,10 @@ window.AOC_STEP = (() => {
   'use strict';
   /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
      0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。
-     0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片；0.1.209 起带若的只判一次、只摊走的那一支；0.1.210 起递归那一处折成一片标 ↻（见 tree_view.js 的样值表）。 */
-  const VER = '0.1.227';
+     0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片；0.1.209 起带若的只判一次、只摊走的那一支；0.1.210 起递归那一处折成一片标 ↻（见 tree_view.js 的样值表）。
+     0.1.228 起试算树的样值可以自己填：卡上两个小框（吃哪个参数才给哪个框）+「试算一次」，
+     填坏了退回自动挑的那组并说明原因；每张卡按源码记住自己那组，刷新不重置。 */
+  const VER = '0.1.228';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -41,6 +43,26 @@ window.AOC_STEP = (() => {
   };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const note = text => h('div', { class: 'stepNote' }, text);
+
+  /* ── 试算样值：自己填的那组要记住 ──
+     每张卡按「这一行的源码」记一份，代码改了 key 就换了，旧样值不会串到新函数上
+     （按行号记的话，上面插一行、删一行就全串位了）。
+     存的是 { l, r } 一对（不吃左边就存 null），刷新页面照旧。 */
+  const probeKey = raw => {
+    const s = String(raw || '').replace(/\s+/g, ' ');
+    let a = 2166136261, b = 0;
+    for (let i = 0; i < s.length; i++) {
+      a = ((a ^ s.charCodeAt(i)) * 16777619) >>> 0;
+      b = ((b * 131) + s.charCodeAt(i)) >>> 0;
+    }
+    return 'aoc.probe.' + a.toString(36) + '.' + b.toString(36) + '.' + s.length;
+  };
+  const sampleLoad = key => {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+  };
+  const sampleStore = (key, val) => {
+    try { if (val == null) localStorage.removeItem(key); else localStorage.setItem(key, val); } catch (e) {}
+  };
 
   /* ── 值 → 形状 / 点阵 ───────────────────────────────────────── */
   function itemsOf(v) {
@@ -1204,9 +1226,17 @@ window.AOC_STEP = (() => {
       if (out.cut) block.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${out.lines} 行）。`));
     } else if (out.kind === 'source') {
       /* 一期「试算树」：不改写、不拆行，只让引擎拿一小段样值把「这一次怎么算的」画出来。
-         树是引擎打的；试不了就什么都不加，只留一句实话。 */
-      let pr = null;
-      try { pr = TREE.probe ? TREE.probe(live, cfg.prefix || '', raw) : null; } catch (e) { pr = null; }
+         树是引擎打的；试不了就什么都不加，只留一句实话。
+         0.1.228 起样值可以自己填，并且按这一行的源码记住（localStorage），刷新不重置。 */
+      let pr = null, fellBack = false;
+      const saved = sampleLoad(probeKey(raw));
+      try { pr = TREE.probe ? TREE.probe(live, cfg.prefix || '', raw, saved) : null; } catch (e) { pr = null; }
+      if (saved && (!pr || pr.fail)) {
+        /* 记下的那组数现在摊不开了（代码改过、或者本来就不合用）：退回自动挑的，并说一句。 */
+        try { pr = TREE.probe ? TREE.probe(live, cfg.prefix || '', raw, null) : null; } catch (e) { pr = null; }
+        sampleStore(probeKey(raw), null);
+        fellBack = true;
+      }
       const probes = !!(pr && (pr.hz || pr.apl));
       /* 骨架的料光看源码就算得出来：树装不下去的那几种（门里套门），骨架照样摆。 */
       let flSrc = null;
@@ -1220,67 +1250,151 @@ window.AOC_STEP = (() => {
         : (flSrc
           ? '这一段引擎不肯画成树（门里套门、要回头、或者一段体里挤着好几句，一张树装不下）；但门、回头、先后顺序本来就该由骨架来说，下面这张就是。'
           : '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。')));
+
+      /* 骨架图：门、顺序、回头这些树画不出来的事，交给它摆。
+         单独装在一个盒子里，是因为样值一改，骨架上的「拿 … 试算一次」也得跟着换。
+         AOC_FLOW 不在就一个都不加，不留半成品。 */
+      const flowWrap = h('div');
+      const drawFlow = src => {
+        flowWrap.innerHTML = '';
+        if (!src || !window.AOC_FLOW || !window.AOC_FLOW.of) return;
+        let fl = null;
+        try { fl = window.AOC_FLOW.of(src); } catch (e) { fl = null; }
+        if (!fl) return;
+        flowWrap.append(h('div', { class: 'stepStructHead' }, '骨架'));
+        flowWrap.append(fl);
+        /* 盒子里提到的小助手：这一页里真定义过，才在盒子尾巴挂一个「点进去」。
+           找不到定义就一个入口都不给，图上不多一个字。 */
+        try {
+          if (window.AOC_FLOW.wire) {
+            const doc = cfg.getDoc ? String(cfg.getDoc() || '') : '';
+            const defs = TREE.defsOf ? TREE.defsOf(doc) : {};
+            window.AOC_FLOW.wire(fl, {
+              defs: defs,
+              self: TREE.nameOf ? TREE.nameOf(raw) : '',
+              depth: 0, stack: [],
+            });
+          }
+        } catch (e) {}
+        flowWrap.append(h('div', { class: 'stepTreeNote' },
+          '骨架只摆门、回头、出口这几件事；盒子里的算式怎么套，看上面那张树。'));
+      };
+
+      /* 试算树这一块：头一行就是样值的输入槽 + 两个按钮，底下才是树。
+         为什么要挨着树放而不是放到别处：输入框里写着的数，必须和树上画的那组是同一组，
+         一眼就看得见，改完立刻重画，不用猜「刚才那棵树用的是哪组数」。 */
+      const drawProbe = (box, prx, msg) => {
+        box.innerHTML = '';
+        const usesL = !!(prx && prx.usesLeft), usesR = !!(prx && prx.usesRight);
+        const curL = prx && prx.l != null ? prx.l : (prx && prx.autoL != null ? prx.autoL : '');
+        const curR = prx && prx.r != null ? prx.r : (prx && prx.autoR != null ? prx.autoR : '');
+        const row = h('div', { class: 'spRow' });
+        row.append(h('span', { class: 'spLab' }, '试算'));
+        let inL = null, inR = null;
+        if (usesL) {
+          inL = h('input', { class: 'spIn', type: 'text', spellcheck: 'false', value: curL,
+            placeholder: '甲的数', 'aria-label': '甲（左边）的样值' });
+          row.append(h('span', { class: 'spTag' }, '甲 ='), inL);
+        }
+        if (usesR) {
+          inR = h('input', { class: 'spIn', type: 'text', spellcheck: 'false', value: curR,
+            placeholder: '乙的数', 'aria-label': '乙（右边）的样值' });
+          row.append(h('span', { class: 'spTag' }, '乙 ='), inR);
+        }
+        if (!usesL && !usesR) row.append(h('span', { class: 'spTag' }, '它不吃参数，原样摊开一次'));
+        const msgEl = h('div', { class: 'spMsg' }, msg || '');
+        const bodyEl = h('div', { class: 'spBody' });
+        box.append(row, msgEl, bodyEl);
+
+        /* 树的正文：跟以前一样，一样不少——条件、回头、两张树、截断提示、算出来的值。 */
+        if (prx) {
+          if (prx.cond) {
+            bodyEl.append(h('div', { class: 'stepProbeCond' },
+              `先判 ${prx.cond.test}，得 ${prx.cond.verdict}，就走${prx.cond.branch}那一支；另一支不画。`));
+          }
+          if (prx.rec) {
+            bodyEl.append(h('div', { class: 'stepProbeRec' },
+              (prx.rec.kind === '递'
+                ? '体里写了「递」，它要自己再来一遍。'
+                : '体里它自己的名字又叫了一次，它要自己再来一遍。')
+              + '转圈那一处折成一片、标着 ↻；回环本身不画，交给流程图。'));
+          }
+          const pgrid = h('div', { class: 'stepTreeGrid' });
+          for (const [tag, text] of [['汉字', prx.hz], ['符号', prx.apl]]) {
+            if (!text) continue;
+            const pcol = h('div', { class: 'tvCol' });
+            pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text, prx.rec && prx.rec.hole));
+            pgrid.append(pcol);
+          }
+          bodyEl.append(pgrid);
+          if (prx.cut) bodyEl.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${prx.lines} 行）。`));
+          if (prx.folds && prx.folds.length) {
+            bodyEl.append(h('div', { class: 'stepTreeNote' },
+              `图里 ${prx.folds.length} 处 { … } 是内层函数，整段折成一片（标着 ▸），里面先不展开。`));
+          }
+          bodyEl.append(h('div', { class: 'stepTreeNote' },
+            (prx.value ? `这次算出来是 ${prx.value}。` : '')
+            + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
+        }
+
+        if (!usesL && !usesR) return;
+        const goBtn = h('button', { class: 'spGo', type: 'button', title: '拿这两个框里的数试算一次' }, '试算一次');
+        const autoBtn = h('button', { class: 'spAuto', type: 'button',
+          title: '回到按体里的算子自动挑的那组样值，并忘掉你填的这组' }, '自动');
+        row.append(goBtn, autoBtn);
+
+        const ask = manual => {
+          try { return TREE.probe ? TREE.probe(live, cfg.prefix || '', raw, manual) : null; } catch (e) { return null; }
+        };
+        const rerun = manual => {
+          goBtn.disabled = true;
+          const got = ask(manual);
+          goBtn.disabled = false;
+          if (manual && (!got || got.fail)) {
+            /* 填坏了：退回自动挑的那组，原因写出来，输入框也改回那组——
+               不能留一张空卡，也不能让框里写着 A 树上画着 B。 */
+            const back = ask(null);
+            sampleStore(probeKey(raw), null);
+            if (back && (back.hz || back.apl)) {
+              const backTxt = [
+                back.usesLeft ? `甲 = ${back.l == null ? '—' : back.l}` : '',
+                back.usesRight ? `乙 = ${back.r == null ? '—' : back.r}` : '',
+              ].filter(Boolean).join('、');
+              drawProbe(box, back, '这组数摊不开' + (got && got.why ? `：${got.why}` : '')
+                + `，已退回自动挑的${backTxt ? '：' + backTxt : ''}。`);
+              drawFlow(back.flow ? { flow: back.flow, sample: back.sample } : null);
+            } else if (got && got.why) {
+              msgEl.textContent = '这组数摊不开：' + got.why + '。';
+            } else {
+              msgEl.textContent = '这一行试算不出树来：引擎不肯画这一组数。';
+            }
+            return;
+          }
+          if (!got || (!got.hz && !got.apl)) {
+            msgEl.textContent = '这一行试算不出树来：引擎不肯画这一组数。';
+            return;
+          }
+          if (manual) sampleStore(probeKey(raw), JSON.stringify({ l: got.l, r: got.r }));
+          drawProbe(box, got, manual ? '这组数是你自己填的，树就照这组数画。' : '');
+          drawFlow(got.flow ? { flow: got.flow, sample: got.sample } : null);
+        };
+        goBtn.addEventListener('click', () => rerun({
+          l: inL ? inL.value : null, r: inR ? inR.value : null,
+        }));
+        autoBtn.addEventListener('click', () => { sampleStore(probeKey(raw), null); rerun(null); });
+        const onKey = ev => { if (ev.key === 'Enter') { ev.preventDefault(); goBtn.click(); } };
+        if (inL) inL.addEventListener('keydown', onKey);
+        if (inR) inR.addEventListener('keydown', onKey);
+      };
+
+      let pbox = null;
       if (probes) {
-        const pbox = h('div', { class: 'stepProbe' });
-        pbox.append(h('div', { class: 'stepProbeHead' }, pr.sample
-          ? `代入 ${pr.sample} 试算一次`
-          : '它不吃参数，原样摊开一次'));
-        /* 带「若」的：判一次、把结果说清楚，只摊走的那一支。 */
-        if (pr.cond) {
-          pbox.append(h('div', { class: 'stepProbeCond' },
-            `先判 ${pr.cond.test}，得 ${pr.cond.verdict}，就走${pr.cond.branch}那一支；另一支不画。`));
-        }
-        /* 递归：说清楚哪一处折起来了，别让人以为树画漏了。 */
-        if (pr.rec) {
-          pbox.append(h('div', { class: 'stepProbeRec' },
-            (pr.rec.kind === '递'
-              ? '体里写了「递」，它要自己再来一遍。'
-              : '体里它自己的名字又叫了一次，它要自己再来一遍。')
-            + '转圈那一处折成一片、标着 ↻；回环本身不画，交给流程图。'));
-        }
-        const pgrid = h('div', { class: 'stepTreeGrid' });
-        for (const [tag, text] of [['汉字', pr.hz], ['符号', pr.apl]]) {
-          if (!text) continue;
-          const pcol = h('div', { class: 'tvCol' });
-          pcol.append(h('span', { class: 'stepTreeTag' }, tag), treeBox(text, pr.rec && pr.rec.hole));
-          pgrid.append(pcol);
-        }
-        pbox.append(pgrid);
-        if (pr.cut) pbox.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${pr.lines} 行）。`));
-        if (pr.folds && pr.folds.length) {
-          pbox.append(h('div', { class: 'stepTreeNote' },
-            `图里 ${pr.folds.length} 处 { … } 是内层函数，整段折成一片（标着 ▸），里面先不展开。`));
-        }
-        pbox.append(h('div', { class: 'stepTreeNote' },
-          (pr.value ? `这次算出来是 ${pr.value}。` : '')
-          + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
+        pbox = h('div', { class: 'stepProbe' });
         block.append(pbox);
       }
-      /* 骨架图：门、顺序、回头这些树画不出来的事，交给它摆。
-         AOC_FLOW 不在就连一块都不加，不留半成品。 */
-      if (flSrc && window.AOC_FLOW && window.AOC_FLOW.of) {
-        let fl = null;
-        try { fl = window.AOC_FLOW.of(flSrc); } catch (e) { fl = null; }
-        if (fl) {
-          block.append(h('div', { class: 'stepStructHead' }, '骨架'));
-          block.append(fl);
-          /* 盒子里提到的小助手：这一页里真定义过，才在盒子尾巴挂一个「点进去」。
-             找不到定义就一个入口都不给，图上不多一个字。 */
-          try {
-            if (window.AOC_FLOW.wire) {
-              const doc = cfg.getDoc ? String(cfg.getDoc() || '') : '';
-              const defs = TREE.defsOf ? TREE.defsOf(doc) : {};
-              window.AOC_FLOW.wire(fl, {
-                defs: defs,
-                self: TREE.nameOf ? TREE.nameOf(raw) : '',
-                depth: 0, stack: [],
-              });
-            }
-          } catch (e) {}
-          block.append(h('div', { class: 'stepTreeNote' },
-            '骨架只摆门、回头、出口这几件事；盒子里的算式怎么套，看上面那张树。'));
-        }
-      }
+      block.append(flowWrap);
+      drawFlow(flSrc);
+      if (pbox) drawProbe(pbox, pr, fellBack ? '上次记下的那组数这行摊不开了，已退回自动挑的。' : '');
     } else {
       return;
     }
