@@ -257,6 +257,9 @@ window.AOC_TREE = (() => {
       if (ch === '}') { depth = Math.max(0, depth - 1); out += ch; continue; }
       if (!depth) {
         if (ch === '递' || ch === '∇') { out += rep; n++; continue; }
+        /* 循（⍢）是「换一份操作数再来一遍」的转圈；只在骨架那一档折成 ↻，
+           树那头照样不认它（树装不下算子在转）。 */
+        if (to === '↻' && (ch === '循' || ch === '⍢')) { out += rep; n++; continue; }
         if (name && name.length > 1 && s.startsWith(name, i)) {
           out += rep; n++; i += name.length - 1; continue;
         }
@@ -349,7 +352,7 @@ window.AOC_TREE = (() => {
     const body = dfnBody(code);
     if (!body) return null;
     const outer = outerOnly(body);
-    if (/[⎕•循⍢◇\n]/.test(outer)) return null;   // 读屏 / 循 / 多语句：骨架也不摆
+    if (/[⎕•◇\n]/.test(outer)) return null;   // 读屏 / 多语句：骨架也不摆
     const name = dfnName(code);
     const pg = punch(body, name, '↻');
     const g = gatesOf(body, name, 0);
