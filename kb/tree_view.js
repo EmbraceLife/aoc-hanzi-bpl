@@ -244,9 +244,11 @@ window.AOC_TREE = (() => {
     return null;
   }
 
-  /* 把最外层「转圈那一处」换成 HOLE，数一下换了几处。
-     内层 `{ … }` 一个字都不碰：那里面的递是它自己的事。 */
-  function punch(body, name) {
+  /* 把最外层「转圈那一处」换成 to（默认是那一片 HOLE），数一下换了几处。
+     内层 `{ … }` 一个字都不碰：那里面的递是它自己的事。
+     换个替换物 `↻` 是为了画骨架图：图上不摆代码，只标一句「这里再来一遍」。 */
+  function punch(body, name, to) {
+    const rep = to || HOLE;
     const s = String(body || '');
     let out = '', depth = 0, n = 0;
     for (let i = 0; i < s.length; i++) {
@@ -254,9 +256,9 @@ window.AOC_TREE = (() => {
       if (ch === '{') { depth++; out += ch; continue; }
       if (ch === '}') { depth = Math.max(0, depth - 1); out += ch; continue; }
       if (!depth) {
-        if (ch === '递' || ch === '∇') { out += HOLE; n++; continue; }
+        if (ch === '递' || ch === '∇') { out += rep; n++; continue; }
         if (name && name.length > 1 && s.startsWith(name, i)) {
-          out += HOLE; n++; i += name.length - 1; continue;
+          out += rep; n++; i += name.length - 1; continue;
         }
       }
       out += ch;
@@ -331,6 +333,9 @@ window.AOC_TREE = (() => {
     else if (usesRight) tries = pick(body, false).slice(0, 6).map(s => [null, s.text]);
     else tries = [[null, null]];
     let sample = '', hz = '', apl = '', tried = '', tailSrc = '', cond = null, rec = null, noValue = false;
+    /* 骨架图要的那点料：门是什么、两支各是什么样、有几处要回头。
+       文字都换成画图的样子——转圈那一处写成 ↻，不留原来的名字。 */
+    let flow = null;
     try {
       for (const [l, r] of tries) {
         /* 样值一律括起来：括号保证它当成一个整体，
@@ -350,6 +355,8 @@ window.AOC_TREE = (() => {
           const po = outerOnly(raw);
           if (/[⎕•循⍢?若]/.test(po) || /[◇\n]/.test(po)) continue;
           cond = { test: cut.test.trim(), verdict: yes ? '真' : '假', branch: yes ? '真' : '假' };
+          flow = { test: cut.test.trim(), yes: punch(cut.a, name, '↻').text,
+                   no: punch(cut.b, name, '↻').text, rounds: 0, act: '' };
         }
         /* 递归：把「转圈那一处」换成那一片什么都不改的叶子，算式形状原样留着。 */
         const pg = punch(part, name);
@@ -374,6 +381,8 @@ window.AOC_TREE = (() => {
             tried = part; noValue = true;
           }
           rec = { kind: rk, hole: HOLE, rounds: pg.n };
+          flow = flow || { test: '', yes: '', no: '', rounds: 0, act: '' };
+          flow.rounds = pg.n; flow.act = punch(body, name, '↻').text;
         } else {
           tried = cut ? part : src;
         }
@@ -435,7 +444,7 @@ window.AOC_TREE = (() => {
     };
     const folds = foldOf(hz).length ? foldOf(hz) : foldOf(apl);
     return {
-      sample, value, folds, cond, rec,
+      sample, value, folds, cond, rec, flow,
       hz: hz ? h.text : '', apl: a.text,
       cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
     };

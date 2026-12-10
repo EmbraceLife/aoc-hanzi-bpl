@@ -1315,6 +1315,25 @@
   /* 递归：哪一处折成「再来一遍」，说在前面。 */
   .stepProbeRec{font-size:.76rem;line-height:1.5;color:#54677d;background:rgba(74,110,150,.09);
     border-left:3px solid rgba(74,110,150,.45);border-radius:4px;padding:4px 8px;margin:0 0 6px}
+  /* 骨架图：盒子 + 往下的箭头，一条一条排着看。 */
+  .flowWrap{margin-top:6px;padding:10px 10px 8px;border:1px dotted #e6ddcc;border-radius:6px;background:rgba(255,255,255,.6)}
+  .flowRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .flowBox{display:inline-block;border:1px solid #d9cdb6;border-radius:6px;background:#fffdf7;padding:5px 9px;
+    font-size:.78rem;line-height:1.5;color:#4a4235;max-width:100%;vertical-align:middle}
+  .flowExitTag{font-size:.74rem;color:#4d5f49;background:#f5faf3;border:1px solid #cfd8c9;
+    border-radius:4px;padding:3px 7px}
+  .flowEntry{border-color:#c8d6e2;background:#f4f8fb;color:#54677d}
+  .flowGate{border-radius:14px;border-color:#c9b28c;background:#fbf4e6;font-weight:600}
+  .flowYes{border-color:#c8d6e2;background:#f6fafd}
+  .flowNo{border-color:#c9b28c;background:#fdf8ee}
+  .flowExit{border-color:#cfd8c9;background:#f5faf3;color:#4d5f49}
+  .flowTag{display:inline-block;margin-right:6px;padding:0 5px;border-radius:3px;
+    font-size:.7rem;background:rgba(74,110,150,.14);color:#39536e}
+  .flowArrow{font-size:.78rem;color:#b0863f;line-height:1.9;padding-left:30px}
+  .flowArrowSide{padding:0 2px}
+  .flowBack{margin:4px 0 4px 26px;padding:3px 8px;font-size:.76rem;color:#39536e;
+    border-left:3px solid rgba(74,110,150,.45);background:rgba(74,110,150,.08);border-radius:4px}
+  .flowNote{font-size:.74rem;color:#8a7f6d;padding-left:26px;margin-top:2px}
   /* 二期「拼装建议」：一行版 + 零件树 + 两行版 + 复制/送去实验 */
   .pfBox{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .pfHead{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.72rem;font-weight:600;
@@ -2013,8 +2032,9 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.210"></script>
-<script src="kb/tree_view.js?v=0.1.210"></script>
+<script src="kb/step_panel.js?v=0.1.211"></script>
+<script src="kb/tree_view.js?v=0.1.211"></script>
+<script src="kb/flow_view.js?v=0.1.211"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){

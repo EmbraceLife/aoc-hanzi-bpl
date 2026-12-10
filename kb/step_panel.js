@@ -6,7 +6,7 @@ window.AOC_STEP = (() => {
   /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
      0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。
      0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片；0.1.209 起带若的只判一次、只摊走的那一支；0.1.210 起递归那一处折成一片标 ↻（见 tree_view.js 的样值表）。 */
-  const VER = '0.1.210';
+  const VER = '0.1.211';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1193,6 +1193,16 @@ window.AOC_STEP = (() => {
           (pr.value ? `这次算出来是 ${pr.value}。` : '')
           + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
         block.append(pbox);
+        /* 骨架图：门、顺序、回头这些树画不出来的事，交给它摆。
+           AOC_FLOW 不在就连一块都不加，不留半成品。 */
+        let fl = null;
+        try { fl = (window.AOC_FLOW && window.AOC_FLOW.of) ? window.AOC_FLOW.of(pr) : null; } catch (e) { fl = null; }
+        if (fl) {
+          block.append(h('div', { class: 'stepStructHead' }, '骨架'));
+          block.append(fl);
+          block.append(h('div', { class: 'stepTreeNote' },
+            '骨架只摆门、回头、出口这几件事；盒子里的算式怎么套，看上面那张树。'));
+        }
       }
     } else {
       return;
