@@ -1,4 +1,4 @@
-/* ── 骨架图（流程图的最小样张） v0.1.219 ──
+/* ── 骨架图（流程图的最小样张） v0.1.221 ──
    树只管「这一串纯计算怎么套」，门、顺序、回头这些它画不出来。
    所以另起一张图，专画那几件事：盒子一行一句话，回边是真画出来的折线。
 
@@ -13,7 +13,7 @@
    · 只摆已经认出来的事，不自己解析源码；认不出来就不画；
    · 盒子的位置量得到才画线，量不到就不画，绝不画一条位置错的线。 */
 window.AOC_FLOW = (() => {
-  const VER = '0.1.219';
+  const VER = '0.1.220';
   const MAX = 72;          // 一个盒子里最多放这么多个字，再长就截断
 
   const el = (tag, cls, text) => {
@@ -77,6 +77,11 @@ window.AOC_FLOW = (() => {
       box.append(el('span', 'flowTag', String(i + 1)));
       const lead = st.lhs ? st.lhs + ' ← ' : '';
       box.append(el('span', null, cut(lead + String(st.text || ''))));
+      /* 这个值是从上面哪一句来的：盒子尾巴上挂一个小牌，省得人顺着名字往上翻。 */
+      if (Array.isArray(st.from) && st.from.length) {
+        const NUM = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨'];
+        box.append(el('span', 'flowFrom', '取自 ' + st.from.map(i2 => NUM[i2] || (i2 + 1)).join('、')));
+      }
       wrap.append(box);
       if (isGate(st.gate)) {
         const sub = el('div', 'flowSub');

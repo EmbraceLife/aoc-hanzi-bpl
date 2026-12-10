@@ -459,6 +459,19 @@ window.AOC_TREE = (() => {
     return { hz: h.text, apl: a.text, sample: sample, value: value, cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines) };
   }
 
+  /* 这个名字在不在这段话里，而且要「独立成词」：
+     `s` 夹在 `step` 里不算，`均值` 夹在 `均值偏差` 里也不算。 */
+  function nameHits(s, nm) {
+    if (!nm) return false;
+    const word = ch => /[A-Za-z0-9_\u4e00-\u9fa5]/.test(ch || '');
+    let i = String(s || '').indexOf(nm);
+    while (i >= 0) {
+      if (!word(s[i - 1]) && !word(s[i + nm.length])) return true;
+      i = s.indexOf(nm, i + 1);
+    }
+    return false;
+  }
+
   function flowOf(code) {
     /* 也认光秃秃的一段 `{ … }`：树里折着的那片叶子就是这种形状。 */
     const rawSrc = String(code || '').trim();
@@ -484,6 +497,17 @@ window.AOC_TREE = (() => {
         /* rounds 只管「这一句自己转」；tail 是「回到开头重来」，
            画线的时候 tail 要连到第 ① 句去，不能当成自环。 */
         return { lhs, text: pg.text.trim(), gate: g || null, rounds: pg.loop, tail: pg.tail };
+      });
+      /* 每句引用了前面哪一句给的名字：照名字往上连，连不上就空着。
+         有了这一栏，盒子才说得清「这个值是从上面哪一句来的」。 */
+      /* 边扫边记：问的是「在这一句之前，这个名字是哪一句给的」，
+         所以先拿旧的 owner 查，再把这一句自己记进去（免得自己算自己）。 */
+      const owner = {};
+      seq.forEach((st, i) => {
+        const refs = [];
+        Object.keys(owner).forEach(nm => { if (nameHits(st.text, nm)) refs.push(owner[nm]); });
+        if (refs.length) st.from = refs.sort((a, b) => a - b);
+        if (st.lhs) owner[st.lhs] = i;
       });
       const rounds = seq.reduce((a, b) => a + b.rounds + b.tail, 0);
       return { seq, rounds };
