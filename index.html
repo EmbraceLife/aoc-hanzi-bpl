@@ -597,6 +597,13 @@
   .resCard:has(.diagItem[open]) .resBody{overflow:visible;max-height:none}
   .resCard:has(.stepFold[open]){height:auto!important;max-height:none!important;overflow:visible}
   .resCard:has(.stepFold[open]) .resBody{overflow:visible;max-height:none}
+  /* 展开的那一条自己也不许剪（0.1.227）：它是一条 position:absolute 的浮层，
+     一旦谁给它加了高度（或者内容后来才长出来），overflow:hidden 就会在它自己的
+     边框处把下半截切掉——外面看起来就是「卡片里有个盒子里被截断」。
+     展开着的这一条一律放开，让内容照自己的高度摆出去。 */
+  .diagWrap.lineAligned .diagItem[open]{overflow:visible!important;max-height:none!important}
+  .diagWrap.lineAligned .diagItem.def[open]{overflow:visible!important;max-height:none!important}
+  .diagWrap.lineAligned .diagItem[open] > .diagVal{overflow:visible!important;max-height:none!important}
   /* ?debug=1 时的读数条：卡多高、内容底在哪、flowOpen 开没开 */
   .fitdbg{font:11px/1.4 monospace;color:#8a6a2f;background:#fff6df;border-top:1px dashed #e3cfa0;padding:3px 8px;white-space:pre-wrap}
 
@@ -2078,9 +2085,9 @@
 <script src="kb/kb.js?v=0.1.223"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.226"></script>
-<script src="kb/tree_view.js?v=0.1.226"></script>
-<script src="kb/flow_view.js?v=0.1.226"></script>
+<script src="kb/step_panel.js?v=0.1.227"></script>
+<script src="kb/tree_view.js?v=0.1.227"></script>
+<script src="kb/flow_view.js?v=0.1.227"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
@@ -15198,7 +15205,7 @@ boot().then(importExperimentFromHash).then(openQuickLabFromLocation).catch(() =>
        ? '.' + el.className.trim().split(/\s+/).slice(0,2).join('.') : '');
   function tick(){
     const cards = [...document.querySelectorAll('.resCard')].filter(c => c.getClientRects().length);
-    if(!cards.length){ box.textContent = 'v0.1.226 · 现在没有结果卡'; return; }
+    if(!cards.length){ box.textContent = 'v0.1.227 · 现在没有结果卡'; return; }
     let card = null, score = -1;
     cards.forEach(c => {
       const open = c.querySelector('.diagItem[open], .stepFold[open]');
@@ -15210,7 +15217,7 @@ boot().then(importExperimentFromHash).then(openQuickLabFromLocation).catch(() =>
     const cs = getComputedStyle(card);
     const r = card.getBoundingClientRect();
     const lines = [];
-    lines.push('v0.1.226 ｜ 卡 ' + Math.round(r.height) + 'px（client ' + card.clientHeight
+    lines.push('v0.1.227 ｜ 卡 ' + Math.round(r.height) + 'px（client ' + card.clientHeight
       + '，内容 ' + card.scrollHeight + '）');
     lines.push('  卡样式: height=' + cs.height + ' max-h=' + cs.maxHeight + ' overflow=' + cs.overflowY
       + ' ｜ :has 命中=' + card.matches('.resCard:has(.diagItem[open])'));
@@ -15221,6 +15228,14 @@ boot().then(importExperimentFromHash).then(openQuickLabFromLocation).catch(() =>
     } else {
       lines.push('  这一张里没有 [open] 的行');
     }
+    /* 所有结果卡都列出来：卡有好几张，只报一张很容易报错对象（上一轮的教训）。 */
+    cards.slice(0, 4).forEach((c, i) => {
+      const cr = c.getBoundingClientRect();
+      lines.push('  卡' + (i + 1) + ': 视口 y ' + Math.round(cr.top) + '→' + Math.round(cr.bottom)
+        + '（h' + Math.round(cr.height) + '） ov=' + getComputedStyle(c).overflowY
+        + (c === card ? ' ← 本文上面讲的是这张' : ''));
+    });
+    lines.push('  页面滚动 scrollY=' + Math.round(scrollY) + '，视口高 ' + innerHeight);
     let el = card, cut = null, chain = [];
     while(el && el !== document.documentElement){
       const b = el.getBoundingClientRect(), c = getComputedStyle(el);
