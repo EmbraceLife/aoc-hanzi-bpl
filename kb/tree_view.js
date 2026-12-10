@@ -251,28 +251,32 @@ window.AOC_TREE = (() => {
     const rep = to || HOLE;
     const s = String(body || '');
     let out = '', depth = 0, n = 0;
+    /* 回头分两种，画的线不一样：
+         tail = 回到这一段体的开头（递归、循）——多语句里得连到第 ① 句去；
+         loop = 只在这一句里转（次 永）——就在这一句上绕自环。 */
+    let tail = 0, loop = 0;
     for (let i = 0; i < s.length; i++) {
       const ch = s[i];
       if (ch === '{') { depth++; out += ch; continue; }
       if (ch === '}') { depth = Math.max(0, depth - 1); out += ch; continue; }
       if (!depth) {
-        if (ch === '递' || ch === '∇') { out += rep; n++; continue; }
+        if (ch === '递' || ch === '∇') { out += rep; n++; tail++; continue; }
         /* 循（⍢）是「换一份操作数再来一遍」的转圈；只在骨架那一档折成 ↻，
            树那头照样不认它（树装不下算子在转）。 */
-        if (to === '↻' && (ch === '循' || ch === '⍢')) { out += rep; n++; continue; }
+        if (to === '↻' && (ch === '循' || ch === '⍢')) { out += rep; n++; tail++; continue; }
         /* 「次 永」（⍣∞）= 一直做到不再变。实测能跑：步 次 永 s 会收敛。
-           这也是转圈，跟循一样只在骨架这一档折成 ↻。 */
+           它只在自己这一句里转，不回到上面重来，所以记成 loop。 */
         if (to === '↻' && (ch === '次' || ch === '⍣')) {
           const m = /^(次\s*永|次永|⍣\s*∞)/.exec(s.slice(i));
-          if (m) { out += rep; n++; i += m[0].length - 1; continue; }
+          if (m) { out += rep; n++; loop++; i += m[0].length - 1; continue; }
         }
         if (name && name.length > 1 && s.startsWith(name, i)) {
-          out += rep; n++; i += name.length - 1; continue;
+          out += rep; n++; tail++; i += name.length - 1; continue;
         }
       }
       out += ch;
     }
-    return { text: out, n };
+    return { text: out, n, tail, loop };
   }
 
   /* 门里套门：把体切成一张「门的小树」。
@@ -390,9 +394,11 @@ window.AOC_TREE = (() => {
         const rhs = m ? m[2] : t;
         const pg = punch(rhs, name, '↻');
         const g = gatesOf(rhs, name, 0);
-        return { lhs, text: pg.text.trim(), gate: g || null, rounds: pg.n };
+        /* rounds 只管「这一句自己转」；tail 是「回到开头重来」，
+           画线的时候 tail 要连到第 ① 句去，不能当成自环。 */
+        return { lhs, text: pg.text.trim(), gate: g || null, rounds: pg.loop, tail: pg.tail };
       });
-      const rounds = seq.reduce((a, b) => a + b.rounds, 0);
+      const rounds = seq.reduce((a, b) => a + b.rounds + b.tail, 0);
       return { seq, rounds };
     }
 

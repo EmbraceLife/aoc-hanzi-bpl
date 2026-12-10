@@ -1,4 +1,4 @@
-/* ── 骨架图（流程图的最小样张） v0.1.217 ──
+/* ── 骨架图（流程图的最小样张） v0.1.218 ──
    树只管「这一串纯计算怎么套」，门、顺序、回头这些它画不出来。
    所以另起一张图，专画那几件事：盒子一行一句话，回边是真画出来的折线。
 
@@ -13,7 +13,7 @@
    · 只摆已经认出来的事，不自己解析源码；认不出来就不画；
    · 盒子的位置量得到才画线，量不到就不画，绝不画一条位置错的线。 */
 window.AOC_FLOW = (() => {
-  const VER = '0.1.217';
+  const VER = '0.1.218';
   const MAX = 72;          // 一个盒子里最多放这么多个字，再长就截断
 
   const el = (tag, cls, text) => {
@@ -73,6 +73,7 @@ window.AOC_FLOW = (() => {
       wrap.append(el('div', 'flowArrow', '↓'));
       const box = el('div', 'flowBox flowStep');
       box.dataset.rounds = String(Number(st.rounds || 0));
+      box.dataset.tail = String(Number(st.tail || 0));
       box.append(el('span', 'flowTag', String(i + 1)));
       const lead = st.lhs ? st.lhs + ' ← ' : '';
       box.append(el('span', null, cut(lead + String(st.text || ''))));
@@ -85,6 +86,13 @@ window.AOC_FLOW = (() => {
       } else if (Number(st.rounds || 0)) {
         wrap.append(el('div', 'flowBack',
           '↻ 这一句要回头再来一遍' + (Number(st.rounds) > 1 ? '（' + st.rounds + ' 处）' : '')));
+      }
+      /* 递归这种回头不是「回到这一句」，是「回到开头从头再走一遍」，
+         所以线要连到第 ① 句，话也得这么说。 */
+      if (i > 0 && Number(st.tail || 0)) {
+        wrap.append(el('div', 'flowBack',
+          '↻ 这一句要回到第 ① 句，从头再走一遍'
+          + (Number(st.tail) > 1 ? '（' + st.tail + ' 处）' : '')));
       }
     });
     wrap.append(el('div', 'flowArrow', '↓'));
@@ -176,7 +184,7 @@ window.AOC_FLOW = (() => {
   }
 
   /* 自环：从盒子下方出去、贴着左边往上、箭头指回盒子自己的上方。 */
-  function selfLoopInto(svg, wb, box, rounds) {
+  function selfLoopInto(svg, wb, box, rounds, base) {
     const nb = box.getBoundingClientRect();
     if (!wb.width || !nb.height) return;
     const x0 = nb.left - wb.left;
@@ -186,13 +194,30 @@ window.AOC_FLOW = (() => {
     /* 盒子只有一行高，圆角就按这点高度算，别让两个拐角挤成一团。 */
     const r = Math.max(3, Math.min(9, (y1 - y2) / 2 - 1));
     for (let i = 0; i < rounds; i++) {
-      const rail = 8 + i * 9;
+      const rail = 8 + (Number(base || 0) + i) * 9;
       const dx = x0 - (rail + r);
       if (dx < 4) continue;         // 左边没有空槽就不画，别让线压住字
       addPath(svg,
         `M ${x0} ${y1} H ${rail + r} Q ${rail} ${y1} ${rail} ${y1 - r}`
         + ` V ${y2 + r} Q ${rail} ${y2} ${rail + r} ${y2} H ${x0 - 1}`);
     }
+  }
+
+  /* 跨句回边：从这一句的左边出去、贴着左边空槽往上，箭头指到前面某一句的左边。
+     递归就是这种：第 ② 句里喊自己，等于回到第 ① 句从头再走一遍。 */
+  function crossLoopInto(svg, wb, from, to, k) {
+    const fb = from.getBoundingClientRect(), tb = to.getBoundingClientRect();
+    if (!wb.width || !fb.height || !tb.height) return;
+    const x0 = fb.left - wb.left;
+    const xt = tb.left - wb.left;
+    const y0 = fb.top - wb.top + fb.height / 2;
+    const yt = tb.top - wb.top + tb.height / 2;
+    const rail = 8 + (Number(k || 0)) * 9;
+    const r = 5;
+    const dir = y0 > yt ? -1 : 1;
+    addPath(svg,
+      `M ${x0} ${y0} H ${rail + r} Q ${rail} ${y0} ${rail} ${y0 + dir * r}`
+      + ` V ${yt - dir * r} Q ${rail} ${yt} ${rail + r} ${yt} H ${xt - 1}`);
   }
 
   /* 门那一档：从「假这一支」左边出去、贴着左边空槽往上、箭头指回门的左边。 */
@@ -218,11 +243,21 @@ window.AOC_FLOW = (() => {
   function drawBacks(wrap) {
     /* 多语句：每一句自己一个盒子，哪句要回头就在那句上绕一条自环。 */
     if (wrap.dataset.seq) {
-      const boxes = Array.prototype.slice.call(wrap.querySelectorAll('.flowStep'))
-        .filter(b => Number(b.dataset.rounds || 0) > 0);
-      if (!boxes.length) return;
+      const steps = Array.prototype.slice.call(wrap.querySelectorAll('.flowStep'));
+      const want = steps.reduce((a, b) => a + Number(b.dataset.rounds || 0) + Number(b.dataset.tail || 0), 0);
+      if (!want) return;
       const made = newSvg(wrap);
-      boxes.forEach(b => selfLoopInto(made.svg, made.wb, b, Number(b.dataset.rounds || 0)));
+      /* k 是左边空槽的序号：一条线一个槽，自环和跨句回边排着队用，谁也不压住谁。 */
+      let k = 0;
+      steps.forEach((b, i) => {
+        const lp = Number(b.dataset.rounds || 0);
+        const tl = Number(b.dataset.tail || 0);
+        if (lp) { selfLoopInto(made.svg, made.wb, b, lp, k); k += lp; }
+        if (!tl) return;
+        /* 第 ① 句喊自己，那还是这一句上绕自环；往后的句子喊自己，就是回到第 ① 句。 */
+        if (i === 0) { selfLoopInto(made.svg, made.wb, b, tl, k); k += tl; return; }
+        for (let j = 0; j < tl; j++) { crossLoopInto(made.svg, made.wb, b, steps[0], k); k++; }
+      });
       finishSvg(wrap, made.svg);
       return;
     }
