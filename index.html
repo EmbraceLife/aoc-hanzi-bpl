@@ -2068,9 +2068,9 @@
 <script src="kb/kb.js?v=0.1.223"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.222"></script>
-<script src="kb/tree_view.js?v=0.1.222"></script>
-<script src="kb/flow_view.js?v=0.1.222"></script>
+<script src="kb/step_panel.js?v=0.1.224"></script>
+<script src="kb/tree_view.js?v=0.1.224"></script>
+<script src="kb/flow_view.js?v=0.1.224"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
@@ -11701,12 +11701,30 @@ function fitOpenRow(rec){
     return;
   }
   if(card.classList.contains('flowOpen') || card.classList.contains('allExpand')) return;
-  const cardH = card.getBoundingClientRect().height;
+  const cardRect = card.getBoundingClientRect();
   // 正飘在鼠标底下那一条是 position:fixed 的浮层，不参与这个判断。
-  const tall = opens.some(it => it.offsetHeight > cardH - 20);
+  /* 两种「塞不下」都算：这一条比整张卡还高；或者它钉在某一行上往下长，
+     长到卡片底边以外去了（后面那半截就是被卡片 overflow:hidden 剪掉的）。 */
+  const tall = opens.some(it => {
+    const r = it.getBoundingClientRect();
+    return it.offsetHeight > cardRect.height - 20 || (r.bottom - cardRect.bottom) > 24;
+  });
   if(!tall) return;
   card.classList.add('flowOpen');
   resetResultLineLayout(rec, true);
+}
+
+/* 结果区里内容一变高（比如逐步执行那块是异步长出来的），就重新量一次：
+   免得「刚打开时还塞得下、长完就塞不下」，人却还卡在被剪的状态里。 */
+function watchFitOpenRow(rec){
+  if(!rec || !rec.resBody || rec._fitRO || !window.ResizeObserver) return;
+  rec._fitRO = new ResizeObserver(() => {
+    if(rec._fitPending) return;
+    rec._fitPending = true;
+    requestAnimationFrame(() => { rec._fitPending = false; fitOpenRow(rec); });
+  });
+  rec._fitRO.observe(rec.resBody);
+  rec.resBody.querySelectorAll('.diagItem').forEach(it => rec._fitRO.observe(it));
 }
 
 function wireResultDetails(rec){
@@ -11753,6 +11771,7 @@ function paintResultLayout(rec){
   wireResultDetails(rec);
   layoutResultLines(rec);
   syncResultScroll(rec);
+  watchFitOpenRow(rec);
   requestAnimationFrame(() => fitOpenRow(rec));
 }
 function wireResultSync(rec){
