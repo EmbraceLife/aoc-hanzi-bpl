@@ -1,4 +1,4 @@
-/* ── 骨架图（流程图的最小样张） v0.1.215 ──
+/* ── 骨架图（流程图的最小样张） v0.1.216 ──
    树只管「这一串纯计算怎么套」，门、顺序、回头这些它画不出来。
    所以另起一张图，专画那几件事：盒子一行一句话，回边是真画出来的折线。
 
@@ -13,7 +13,7 @@
    · 只摆已经认出来的事，不自己解析源码；认不出来就不画；
    · 盒子的位置量得到才画线，量不到就不画，绝不画一条位置错的线。 */
 window.AOC_FLOW = (() => {
-  const VER = '0.1.215';
+  const VER = '0.1.216';
   const MAX = 72;          // 一个盒子里最多放这么多个字，再长就截断
 
   const el = (tag, cls, text) => {
@@ -65,9 +65,44 @@ window.AOC_FLOW = (() => {
 
   /* 一张骨架：入口 →（门）→ 这一圈的活 → 回头 → 出口。
      没有门也没有回头，就是不画：那是一条直流水线，树已经说完了。 */
+  /* 一句一个节点：入口 → ① → ② → … → 出口。
+     某一句自己带门、带回头，就缩进一块画在那句底下。 */
+  function drawSeq(wrap, seq) {
+    wrap.dataset.seq = '1';
+    seq.forEach((st, i) => {
+      wrap.append(el('div', 'flowArrow', '↓'));
+      const box = el('div', 'flowBox flowStep');
+      box.append(el('span', 'flowTag', String(i + 1)));
+      const lead = st.lhs ? st.lhs + ' ← ' : '';
+      box.append(el('span', null, cut(lead + String(st.text || ''))));
+      wrap.append(box);
+      if (isGate(st.gate)) {
+        const sub = el('div', 'flowSub');
+        sub.append(el('div', 'flowSubTag', '这一句里有一道门'));
+        drawGate(sub, st.gate, 0, Number(st.rounds || 0));
+        wrap.append(sub);
+      } else if (Number(st.rounds || 0)) {
+        wrap.append(el('div', 'flowBack',
+          '↻ 这一句要回头再来一遍' + (Number(st.rounds) > 1 ? '（' + st.rounds + ' 处）' : '')));
+      }
+    });
+    wrap.append(el('div', 'flowArrow', '↓'));
+    wrap.append(el('div', 'flowBox flowExit', '出口：最后一句算出来的就是结果'));
+  }
+
   function of(pr) {
     const f = pr && pr.flow;
     if (!f) return null;
+    /* 多语句：一句一个节点，串起来（顺序本身就是骨架要说的事之一）。 */
+    if (Array.isArray(f.seq)) {
+      const wrap = el('div', 'flowWrap');
+      wrap.append(el('div', 'flowBox flowEntry',
+        pr.sample === '' ? '入口：它不吃参数'
+          : (pr.sample ? '入口：' + pr.sample : '入口')));
+      drawSeq(wrap, f.seq);
+      scheduleDraw(wrap);
+      return wrap;
+    }
     const gate = String(f.test || '').trim();
     const rounds = Number(f.rounds || 0);
     if (!gate && !rounds) return null;
@@ -143,6 +178,7 @@ window.AOC_FLOW = (() => {
   }
 
   function drawBacks(wrap) {
+    if (wrap.dataset.seq) return;   // 多语句的形态：线先不硬画，盒子里写着 ↻
     const rounds0 = Number(wrap.dataset.rounds || 0);
     const gate = wrap.querySelector('.flowGate');
     const no = wrap.querySelector('.flowNo');

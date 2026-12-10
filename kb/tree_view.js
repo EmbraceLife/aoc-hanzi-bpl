@@ -348,12 +348,48 @@ window.AOC_TREE = (() => {
 
   /* 骨架要的料，光看源码就能算出来：不开引擎、不试算。
      所以「树装不下」的那几种（门里套门、多语句之外的门），骨架照样摆得出来。 */
+  /* 一段体里可能有好几句：`◇` 和换行都是分句符，只切最外层。
+     切出来的每一句自己带门、自己带回头，谁也不影响谁。 */
+  function splitSteps(body) {
+    const s = String(body || '');
+    let depth = 0, cur = '';
+    const parts = [];
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '{') { depth++; cur += ch; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); cur += ch; continue; }
+      if (!depth && (ch === '◇' || ch === '\n')) { parts.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    parts.push(cur);
+    return parts.map(t => t.trim()).filter(Boolean);
+  }
+
   function flowOf(code) {
     const body = dfnBody(code);
     if (!body) return null;
     const outer = outerOnly(body);
-    if (/[⎕•◇\n]/.test(outer)) return null;   // 读屏 / 多语句：骨架也不摆
+    if (/[⎕•]/.test(outer)) return null;      // 读屏 / 系统指令：骨架也不摆
     const name = dfnName(code);
+
+    /* 好几句的：按分句切开，一句一个节点，前后用箭头串起来。
+       每一句自己再带上门、带上回头，互不影响。 */
+    const steps = splitSteps(body);
+    if (steps.length > 1) {
+      const seq = steps.map(t => {
+        /* 「n ← 算式」这种给名字的一句：名字单摆一处，门和回头只算右边那段算式，
+           不然门上会顶着「n ←」变成一句读不通的话。 */
+        const m = t.match(/^([^\s←]+)\s*←\s*([\s\S]*)$/);
+        const lhs = m ? m[1] : '';
+        const rhs = m ? m[2] : t;
+        const pg = punch(rhs, name, '↻');
+        const g = gatesOf(rhs, name, 0);
+        return { lhs, text: pg.text.trim(), gate: g || null, rounds: pg.n };
+      });
+      const rounds = seq.reduce((a, b) => a + b.rounds, 0);
+      return { seq, rounds };
+    }
+
     const pg = punch(body, name, '↻');
     const g = gatesOf(body, name, 0);
     if (g) { g.rounds = pg.n; g.act = pg.text.trim(); return g; }
