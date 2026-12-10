@@ -1745,7 +1745,7 @@
         <span class="docFolderStatus" id="expStoreStatus">正在读取 IndexedDB…</span>
         <button type="button" class="miniBtn" id="expCleanup" disabled title="清空浏览器里的全部 Experiment 草稿">清空全部草稿</button>
       </div>
-      <div class="problemMeta" id="expMeta">自由实验页：只有 Experiment 代码框。没有题目、没有样例 / 完整输入的数据格，也没有 Study 格，随便试。</div>
+      <div class="problemMeta" id="expMeta">自由实验页：只有 Experiment 代码框。没有题目、没有样例 / 完整输入的数据格，也没有 Study 格，随便试。下拉里再选一篇会接在已有格子后面（原来那几篇不动），选几篇就并排几格。</div>
     </div>
   </section>
 
@@ -3670,25 +3670,27 @@ function parseExperimentDoc(text){
   const body = docSection(md, 'EXP:STEP') || md;
   const steps = parseStudyMD(body);
   if(!steps.length) throw new Error('这个 exp.md 里没有找到 <!-- STEP --> 代码块。');
-  const st = steps[0];
-  const lang = (meta.lang === 'bpl' || st.lang === 'bpl') ? 'bpl' : 'zh';
-  const row = {
+  const lang = (meta.lang === 'bpl' || steps[0].lang === 'bpl') ? 'bpl' : 'zh';
+  /* 一个 .exp.md 里可以放好几个 STEP 块：拼装页导出时就是这么写的。
+     读完要一格一格还回来，不能只认第一格——否则拼装页存出去、再导入就只剩一格了。 */
+  const rows = steps.map((st, i) => ({
     study:false,
     section:'Experiment',
     display:false,
     expUid:uid,
-    tag:String(meta.tag || st.tag || title).trim(),
-    lang,
+    tag:String((i === 0 && meta.tag) || st.tag || title).trim(),
+    lang:(st.lang === 'bpl' || st.lang === 'zh') ? st.lang : lang,
     code:{ bpl:st.code || '', zh:st.zhCode || '' },
     topComments:st.topComments || null,
     lineComments:st.lineComments || null,
     en:'',
-  };
+  }));
   return {
     id, uid, title,
-    tag:row.tag,
+    tag:rows[0].tag,
     lang,
-    row,
+    row:rows[0],
+    rows,
     created:String(meta.created || ''),
     updated:String(meta.updated || ''),
   };
@@ -3707,7 +3709,7 @@ function experimentDocFromParsed(exp, no){
     no:no || nextUserDocNo(),
     title:exp.title,
     problem,
-    rows:[exp.row],
+    rows:(exp.rows && exp.rows.length ? exp.rows : [exp.row]).filter(Boolean),
     summary:'',
     animations:[],
     expOnly:true,
@@ -3773,9 +3775,11 @@ function renderExpDocList(){
   }
   updateFolderUI();
 }
-/* 一篇独立 Experiment 的 .exp.md 文本：只带代码、行注释和两种写法。 */
+/* 一篇独立 Experiment 的 .exp.md 文本：只带代码、行注释和两种写法。
+   一页可以有好几个代码格（拼装页），所以格要一块一块都写进去；导入时按块一格一格还回来。 */
 function experimentDocText(doc){
-  const row = (doc.rows || [])[0] || {};
+  const rows = (doc.rows && doc.rows.length ? doc.rows : [{}]);
+  const row = rows[0] || {};
   const title = String(doc.title || row.tag || 'Experiment').replace(/\r?\n/g, ' ').trim() || 'Experiment';
   const id = String(doc.id || ('exp-' + Date.now().toString(36)));
   const uid = String(row.expUid || id);
@@ -3789,17 +3793,17 @@ function experimentDocText(doc){
     `created: ${docFrontScalar(doc.created || docNow())}`,
     `updated: ${docFrontScalar(doc.updated || docNow())}`,
   ].join('\n');
-  const block = docStepBlock({
-    tag: row.tag || title,
-    section: row.section || 'Experiment',
-    lang: row.lang || 'zh',
-    display: !!row.display,
-    code: { bpl: String(row.code && row.code.bpl || ''), zh: String(row.code && row.code.zh || '') },
-    topComments: row.topComments || null,
-    lineComments: row.lineComments || null,
-    en: row.en || '',
-  });
-  return `---\n${front}\n---\n\n# ${title}\n\n## Experiment\n\n<!-- EXP:STEP -->\n${block}\n<!-- /EXP:STEP -->\n`;
+  const blocks = rows.map((r, i) => docStepBlock({
+    tag: r.tag || (i === 0 ? title : ''),
+    section: r.section || 'Experiment',
+    lang: r.lang || 'zh',
+    display: !!r.display,
+    code: { bpl: String(r.code && r.code.bpl || ''), zh: String(r.code && r.code.zh || '') },
+    topComments: r.topComments || null,
+    lineComments: r.lineComments || null,
+    en: r.en || '',
+  })).join('\n\n');
+  return `---\n${front}\n---\n\n# ${title}\n\n## Experiment\n\n<!-- EXP:STEP -->\n${blocks}\n<!-- /EXP:STEP -->\n`;
 }
 async function createExperimentDoc(opts = {}){
   if(S.currentDocId && !S.demoActive) saveCurrentDoc({ quiet:true });
@@ -3825,6 +3829,70 @@ async function createExperimentDoc(opts = {}){
   renderExpDocList();
   if(!opts.quiet) toast('已新建 Experiment：只有实验代码框，没有题目、数据格和 Study 格。', false);
   return doc;
+}
+/* 下拉里再选一篇 Experiment：不清空页面，把这篇的代码格接在已有的格子后面。
+   第一次接的时候另存成一篇「拼装」草稿——原来那几篇一个字都不动，所以选错、选多都不会毁文件；
+   之后再接都加在这一篇上。一页拼多格，导出时一格一块写进同一个 .exp.md，导入能一格一格回来。 */
+function docStamp(iso){
+  const d = iso ? new Date(iso) : new Date();
+  const x = isNaN(d.getTime()) ? new Date() : d;
+  return `${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')} `
+    + `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`;
+}
+async function stackExperimentDoc(doc, opts = {}){
+  if(!doc || !doc.expOnly) return false;
+  const addRows = (doc.rows && doc.rows.length ? doc.rows : [doc.row]).filter(Boolean);
+  if(!addRows.length) return false;
+  /* 已经在页面上的不再加一遍：同一篇接两次，会让人分不清哪一格是哪一格。 */
+  const liveUids = new Set((S.rows || []).filter(r => !r.study && r.expUid).map(r => String(r.expUid)));
+  if(liveUids.has(String(doc.id)) || addRows.some(r => liveUids.has(String(r.expUid || '')))){
+    toast('这一篇已经在页面上了；要再来一份，先把它导出，再导入一次。', false);
+    return false;
+  }
+  if(S.currentDocId && !S.demoActive && !saveCurrentDoc({ quiet:true })) return false;
+
+  const curRows = (S.rows || []).filter(r => !r.study && !AOC_DATA_TAGS.has(r.tag || '')).map(docRowSnapshot);
+  let base = null;
+  if(S.currentDocId) base = await readUserDocAsync(S.currentDocId).catch(() => null);
+  const stacked = !!(base && base.expOnly && base.stacked);
+  const created = (stacked && base.created) ? base.created : docNow();
+  const rows = curRows.concat(addRows.map(r => Object.assign({}, r, { study:false })));
+  const title = `拼装 · ${rows.length} 格 · ${docStamp(created)}`;
+  const out = {
+    v:1,
+    id: stacked ? base.id : newUserDocId(),
+    no: stacked ? base.no : nextUserDocNo(),
+    title,
+    expOnly:true,
+    stacked:true,
+    problem:{
+      year:0, day:0, url:'', title, isExperiment:true,
+      statement:'', statement2:'',
+      sample:'', sample_var:'s', sample_mode:'lines', sample_answer:'',
+      input:'', input_var:'d', input_mode:'lines', input_answer:'',
+      code:[],
+    },
+    rows,
+    summary:'',
+    animations:[],
+    created,
+    updated:docNow(),
+    hash:'',
+    exportedHash: stacked ? (base.exportedHash || '') : '',
+    folderName: stacked ? (base.folderName || '') : '',
+  };
+  out.hash = docContentHash(out);
+  if(!persistUserDoc(out)) return false;
+  if(!upsertUserDocIndex(out)) return false;
+  S.userDocs = readUserDocIndex();
+  await openUserDoc(out);
+  setPaneTab('exp');
+  renderExpDocList();
+  renderDocList();
+  if(!opts.quiet){
+    toast(`已接上第 ${rows.length} 格（${doc.title}）；这是一篇新的「${title}」，原来那几篇一个字都没动。`, false);
+  }
+  return true;
 }
 async function renameExperimentDoc(){
   if(!S.currentDocId) return false;
@@ -4289,6 +4357,7 @@ function snapshotCurrentDoc(){
     summary:String(S.studySummary || ''),
     animations:(S.docAnimations || old.animations || []).map(x => Object.assign({}, x)),
     expOnly:!!old.expOnly,
+    stacked:!!old.stacked,
     created:old.created || docNow(),
     updated:docNow(),
     hash:'',
@@ -6102,7 +6171,13 @@ async function openUserDoc(doc, opts = {}){
   if(shareBar) shareBar.hidden = !(isDemo && doc.sharedGistId);
   const status = $('#studyStatus');
   if(status && doc.expOnly){
-    status.textContent = `独立 Experiment · ${doc.title} · ${S.rows.length} 个代码格；没有 AoC 题目、数据或 Study。`;
+    if(doc.stacked){
+      const tags = (S.rows || []).filter(r => !r.study).map(r => String(r.tag || '').trim()).filter(Boolean);
+      const name = tags.length > 6 ? tags.slice(0, 6).join(' + ') + ` + 另 ${tags.length - 6} 格` : tags.join(' + ');
+      status.textContent = `拼装页 · ${S.rows.length} 个代码格${name ? '：' + name : ''}；下拉里再选一篇会接在后面。`;
+    }else{
+      status.textContent = `独立 Experiment · ${doc.title} · ${S.rows.length} 个代码格；没有 AoC 题目、数据或 Study。`;
+    }
   }else if(status){
     if(isDemo){
       const shareLabel = doc.sharedGistId
@@ -14663,8 +14738,27 @@ async function boot(){
   if(expSel) expSel.addEventListener('change', async e => {
     const id = e.target.value;
     if(!id) return;
-    if(S.currentDocId && !S.demoActive && id !== S.currentDocId && !confirmLeaveCurrentDoc()){ renderExpDocList(); return; }
-    if(S.currentDocId && !S.demoActive && id !== S.currentDocId && !saveCurrentDoc({ quiet:true })){ renderExpDocList(); return; }
+    if(id === S.currentDocId){ renderExpDocList(); return; }
+    /* 页面已经是实验页、而且已经有代码格：再选一篇不是换掉，是接在后面。
+       选几篇就并排几格；想只留一篇，用「＋ 新建 Experiment」从空白开始。 */
+    const pageIsExp = !!(S.problem && S.problem.isExperiment) && !S.demoActive;
+    const liveRows = (S.rows || []).filter(r => !r.study);
+    /* 刚新建、还空着的那一页不算“已经写了东西”：这时候选一篇，就该像以前一样打开它。 */
+    const blankPage = liveRows.length <= 1
+      && !liveRows.some(r => String((typeof fullCode === 'function' ? fullCode(r, 'zh') : '') || '').trim());
+    if(pageIsExp && liveRows.length > 0 && !blankPage){
+      try{
+        const doc = await readUserDocAsync(id);
+        if(!doc) throw new Error('这篇 Experiment 不在浏览器里了。');
+        await stackExperimentDoc(doc);
+      }catch(err){
+        toast('接上 Experiment 失败：' + (err.message || err), true);
+      }
+      renderExpDocList();
+      return;
+    }
+    if(S.currentDocId && !S.demoActive && !confirmLeaveCurrentDoc()){ renderExpDocList(); return; }
+    if(S.currentDocId && !S.demoActive && !saveCurrentDoc({ quiet:true })){ renderExpDocList(); return; }
     try{
       const doc = await readUserDocAsync(id);
       if(!doc) throw new Error('这篇 Experiment 不在浏览器里了。');

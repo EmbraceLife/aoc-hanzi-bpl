@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>127</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>128</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,22 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-10">2026-12-10</time><span>Experiment 下拉里再选一篇，不再清空页面：接在后面，选几篇就并排几格</span></h2>
+    <p>现象：文件夹里扫出几十篇 <code>.exp.md</code>，下拉里一条一篇。可每选一篇，整页就被换掉——原来开着的格子全没了，只剩这一篇的代码框。想同时看两三篇、比一比写法，只能来回切，切一次丢一次。</p>
+    <p>根因：下拉的 <code>change</code> 直接调 <code>openUserDoc</code>，而这个函数第一件事就是 <code>clearLabForProblem()</code>——把页面上的代码格全清掉，再按新文档的 <code>rows</code> 重建。它本来就是「换一篇关卡」用的，拿来「再开一篇」，自然就是清空。一页本来就能放好几格（AoC 关卡也这么用），缺的只是「接着往下加」这条路。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>选一篇就接一格。</b>页面已经是实验页、而且已经有写过的格子时，下拉不再换页：把这一篇的代码格读出来，接在已有格子后面，原来的格一个不动。选三篇，就是三格。</li>
+      <li><b>接的时候另存成一篇「拼装」草稿。</b>第一次接会新建一篇（名字就写「拼装 · 3 格 · 12-10 21:13」），把那几格放进去；原来那几篇的草稿和文件一个字都不动。之后再接都加在这一篇上——接错、接多都不会毁掉源文件，要撤就删这篇拼装页。</li>
+      <li><b>每格自己带名字。</b>格头的小牌写它从哪篇来（甲实验 / 乙实验 / 丙实验），编号 01、02、03 从上往下排；运行、结果卡、边敲边运行各管各的。</li>
+      <li><b>同一篇不重复接。</b>按格子的 <code>expUid</code> 认：这篇已经在页面上，再选它只提示一句，不再加一格——两格一模一样，谁也分不清哪格是哪格。</li>
+      <li><b>空白页照旧。</b>刚点「＋ 新建 Experiment」、格子还空着的时候，选一篇就是「打开它」，不会莫名多出一格空白。</li>
+      <li><b>导出、导入都认多格。</b>一页 N 格，导出时 N 个 <code>&lt;!-- STEP --&gt;</code> 块写进同一个 <code>&lt;!-- EXP:STEP --&gt;</code> 里；导入回来是一篇 N 格的文档，一格不少。</li>
+    </ul>
+    <p>实测（真实 wasm、无头浏览器走 <code>localhost:8792</code> 真页面）：导入甲/乙/丙三篇，新建一篇空白页，然后选甲得 1 格；再选乙，页面变 2 格、下拉变成「拼装 · 2 格 · 12-10 21:13」；再选丙，3 格，编号 01/02/03，格头分别写甲实验、乙实验、丙实验。存储条 5 篇（三篇原件 + 那篇空白 + 这篇拼装）。再选一次乙，仍是 3 格，只提示「这一篇已经在页面上了」。刷新页面，拼装页仍是 3 格。导出得「拼装-3-格-…exp.md」，里面 3 个 STEP 块、三句代码都在；把它改个 id 再导入，读回来仍是 3 格。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-10">2026-12-10</time><span>Experiment 分栏也有「清空全部草稿」了：只清实验，AOC 关卡一篇都不动</span></h2>
