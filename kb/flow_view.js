@@ -1,4 +1,4 @@
-/* ── 骨架图（流程图的最小样张） v0.1.216 ──
+/* ── 骨架图（流程图的最小样张） v0.1.217 ──
    树只管「这一串纯计算怎么套」，门、顺序、回头这些它画不出来。
    所以另起一张图，专画那几件事：盒子一行一句话，回边是真画出来的折线。
 
@@ -13,7 +13,7 @@
    · 只摆已经认出来的事，不自己解析源码；认不出来就不画；
    · 盒子的位置量得到才画线，量不到就不画，绝不画一条位置错的线。 */
 window.AOC_FLOW = (() => {
-  const VER = '0.1.216';
+  const VER = '0.1.217';
   const MAX = 72;          // 一个盒子里最多放这么多个字，再长就截断
 
   const el = (tag, cls, text) => {
@@ -72,6 +72,7 @@ window.AOC_FLOW = (() => {
     seq.forEach((st, i) => {
       wrap.append(el('div', 'flowArrow', '↓'));
       const box = el('div', 'flowBox flowStep');
+      box.dataset.rounds = String(Number(st.rounds || 0));
       box.append(el('span', 'flowTag', String(i + 1)));
       const lead = st.lhs ? st.lhs + ' ← ' : '';
       box.append(el('span', null, cut(lead + String(st.text || ''))));
@@ -139,36 +140,33 @@ window.AOC_FLOW = (() => {
     return wrap;
   }
 
-  /* ── 回边：从「假这一支」左边出去，沿左边空槽往上，箭头指回门的左边 ──
-     盒子是 HTML 排的（文字好换行），线就得自己量：量出三块的位置，
-     再用一条 SVG 把「出去、往上、进门」画成圆角折线。量不到就什么都不画，
-     原位留着那句 ↻ 的话——宁可少一条线，不许画一条位置错的线。 */
-  /* 没有门、只有回头（比如「循」这类的）：线就绕在那个盒子左边，
-     从盒子下方出去、贴着左边往上、箭头指回盒子自己的上方——一条自环。 */
-  function drawSelfLoop(wrap, box, rounds) {
-    const wb = wrap.getBoundingClientRect(), nb = box.getBoundingClientRect();
-    if (!wb.width || !nb.height) return;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  /* ── 回边 ──
+     盒子是 HTML 排的（文字好换行），线就得自己量：量出盒子的位置，
+     再用一条 SVG 把「出去、往上、回来」画成圆角折线。
+     一张骨架只挂一个 svg，所有线都往同一张里放——后画的一条不会把先画的删掉。
+     量不到就什么都不画，原位留着那句 ↻ 的话：宁可少一条线，不许画一条位置错的线。 */
+  const NS = 'http://www.w3.org/2000/svg';
+
+  function newSvg(wrap) {
+    const wb = wrap.getBoundingClientRect();
+    const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'flowSvg');
     svg.setAttribute('width', wb.width);
     svg.setAttribute('height', wb.height);
     svg.setAttribute('viewBox', '0 0 ' + wb.width + ' ' + wb.height);
-    const x0 = nb.left - wb.left;
-    for (let i = 0; i < rounds; i++) {
-      const rail = 8 + i * 9;
-      const r = 5;
-      const y1 = nb.top - wb.top + nb.height - 6;
-      const y2 = nb.top - wb.top + 6;
-      if (y1 - y2 < 12) continue;
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d',
-        `M ${x0} ${y1} H ${rail + r} Q ${rail} ${y1} ${rail} ${y1 - r}`
-        + ` V ${y2 + r} Q ${rail} ${y2} ${rail + r} ${y2} H ${x0 - 1}`);
-      path.setAttribute('class', 'flowRail');
-      path.setAttribute('marker-end', 'url(#flowHead)');
-      svg.append(path);
-    }
-    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    return { svg, wb };
+  }
+
+  function addPath(svg, d) {
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', 'flowRail');
+    path.setAttribute('marker-end', 'url(#flowHead)');
+    svg.append(path);
+  }
+
+  function finishSvg(wrap, svg) {
+    const defs = document.createElementNS(NS, 'defs');
     defs.innerHTML = '<marker id="flowHead" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">'
       + '<path d="M0,0 L7,3.5 L0,7 z" fill="#4a6e96"/></marker>';
     svg.append(defs);
@@ -177,48 +175,65 @@ window.AOC_FLOW = (() => {
     wrap.append(svg);
   }
 
-  function drawBacks(wrap) {
-    if (wrap.dataset.seq) return;   // 多语句的形态：线先不硬画，盒子里写着 ↻
-    const rounds0 = Number(wrap.dataset.rounds || 0);
-    const gate = wrap.querySelector('.flowGate');
-    const no = wrap.querySelector('.flowNo');
-    if (!no || !rounds0) return;
-    if (!gate) { drawSelfLoop(wrap, no, rounds0); return; }
-    const wb = wrap.getBoundingClientRect(), gb = gate.getBoundingClientRect(), nb = no.getBoundingClientRect();
+  /* 自环：从盒子下方出去、贴着左边往上、箭头指回盒子自己的上方。 */
+  function selfLoopInto(svg, wb, box, rounds) {
+    const nb = box.getBoundingClientRect();
     if (!wb.width || !nb.height) return;
-    const rounds = Number(wrap.dataset.rounds || 0);
-    if (rounds <= 0) return;          // 没有回头，一条线都不画
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'flowSvg');
-    svg.setAttribute('width', wb.width);
-    svg.setAttribute('height', wb.height);
-    svg.setAttribute('viewBox', '0 0 ' + wb.width + ' ' + wb.height);
+    const x0 = nb.left - wb.left;
+    const y1 = nb.top - wb.top + nb.height - 6;
+    const y2 = nb.top - wb.top + 6;
+    if (y1 - y2 < 10) return;
+    /* 盒子只有一行高，圆角就按这点高度算，别让两个拐角挤成一团。 */
+    const r = Math.max(3, Math.min(9, (y1 - y2) / 2 - 1));
+    for (let i = 0; i < rounds; i++) {
+      const rail = 8 + i * 9;
+      const dx = x0 - (rail + r);
+      if (dx < 4) continue;         // 左边没有空槽就不画，别让线压住字
+      addPath(svg,
+        `M ${x0} ${y1} H ${rail + r} Q ${rail} ${y1} ${rail} ${y1 - r}`
+        + ` V ${y2 + r} Q ${rail} ${y2} ${rail + r} ${y2} H ${x0 - 1}`);
+    }
+  }
+
+  /* 门那一档：从「假这一支」左边出去、贴着左边空槽往上、箭头指回门的左边。 */
+  function gateLoopInto(svg, wb, gate, no, rounds) {
+    const gb = gate.getBoundingClientRect(), nb = no.getBoundingClientRect();
+    if (!wb.width || !nb.height) return;
     const x0 = nb.left - wb.left;
     const xg = gb.left - wb.left;
     const yNo = nb.top - wb.top + nb.height / 2;
     const yGate = gb.top - wb.top + gb.height / 2;
-    /* 几处回头就画几条，一条比一条靠里，看得见是几条。 */
     for (let i = 0; i < rounds; i++) {
       const rail = 8 + i * 9;
       const dy = (i - (rounds - 1) / 2) * 6;
       const r = 5;
       const y1 = yNo + dy, y2 = yGate;
       const dir = y1 > y2 ? -1 : 1;
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d',
+      addPath(svg,
         `M ${x0} ${y1} H ${rail + r} Q ${rail} ${y1} ${rail} ${y1 + dir * r}`
         + ` V ${y2 - dir * r} Q ${rail} ${y2} ${rail + r} ${y2} H ${xg - 1}`);
-      path.setAttribute('class', 'flowRail');
-      path.setAttribute('marker-end', 'url(#flowHead)');
-      svg.append(path);
     }
-    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-    defs.innerHTML = '<marker id="flowHead" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">'
-      + '<path d="M0,0 L7,3.5 L0,7 z" fill="#4a6e96"/></marker>';
-    svg.append(defs);
-    const old = wrap.querySelector('.flowSvg');
-    if (old) old.remove();
-    wrap.append(svg);
+  }
+
+  function drawBacks(wrap) {
+    /* 多语句：每一句自己一个盒子，哪句要回头就在那句上绕一条自环。 */
+    if (wrap.dataset.seq) {
+      const boxes = Array.prototype.slice.call(wrap.querySelectorAll('.flowStep'))
+        .filter(b => Number(b.dataset.rounds || 0) > 0);
+      if (!boxes.length) return;
+      const made = newSvg(wrap);
+      boxes.forEach(b => selfLoopInto(made.svg, made.wb, b, Number(b.dataset.rounds || 0)));
+      finishSvg(wrap, made.svg);
+      return;
+    }
+    const rounds = Number(wrap.dataset.rounds || 0);
+    const gate = wrap.querySelector('.flowGate');
+    const no = wrap.querySelector('.flowNo');
+    if (!no || !rounds) return;
+    const made = newSvg(wrap);
+    if (!gate) selfLoopInto(made.svg, made.wb, no, rounds);
+    else gateLoopInto(made.svg, made.wb, gate, no, rounds);
+    finishSvg(wrap, made.svg);
   }
 
   /* 挂上去以后再量、再画；宽度一变就重画（不然线会落在旧位置）。 */

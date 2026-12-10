@@ -260,6 +260,12 @@ window.AOC_TREE = (() => {
         /* 循（⍢）是「换一份操作数再来一遍」的转圈；只在骨架那一档折成 ↻，
            树那头照样不认它（树装不下算子在转）。 */
         if (to === '↻' && (ch === '循' || ch === '⍢')) { out += rep; n++; continue; }
+        /* 「次 永」（⍣∞）= 一直做到不再变。实测能跑：步 次 永 s 会收敛。
+           这也是转圈，跟循一样只在骨架这一档折成 ↻。 */
+        if (to === '↻' && (ch === '次' || ch === '⍣')) {
+          const m = /^(次\s*永|次永|⍣\s*∞)/.exec(s.slice(i));
+          if (m) { out += rep; n++; i += m[0].length - 1; continue; }
+        }
         if (name && name.length > 1 && s.startsWith(name, i)) {
           out += rep; n++; i += name.length - 1; continue;
         }
