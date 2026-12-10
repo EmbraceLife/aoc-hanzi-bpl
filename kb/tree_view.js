@@ -266,10 +266,101 @@ window.AOC_TREE = (() => {
     return { text: out, n };
   }
 
+  /* 门里套门：把体切成一张「门的小树」。
+     只切最外层那一刀；某一支里要是还写着「有若、也有分号」的整句，
+     就把它当又一道门再切一层，最多往里三层。切不干净就收手，不瞎切。 */
+  /* 门里套门的时候，分号按「最近那道「若」先收口」来配：
+     乙 大 0 若 乙 小 10 若 乙 ; 0
+     只有一个分号，它收的是里那道门，外面那道就是「只写一支」。
+     写成两道门都带另一支（两个分号），两个分号才一对一。
+     分号多出来、对不上号的，一律不猜，返回 false。 */
+  function splitGate(s) {
+    const str = String(s || '');
+    let depth = 0;
+    const first = str.search(/[?若]/);
+    if (first < 0) return null;
+    const opens = [];
+    const semis = [];
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (ch === '{') { depth++; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); continue; }
+      if (depth) continue;
+      if (ch === '?' || ch === '若') opens.push(i);
+      else if (ch === ';') semis.push(i);
+    }
+    if (!semis.length) return 'one';    // 一道门都没写另一支
+    const stack = [];
+    let outerSemi = -1;
+    depth = 0;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (ch === '{') { depth++; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); continue; }
+      if (depth) continue;
+      if (ch === '?' || ch === '若') { stack.push(i); continue; }
+      if (ch === ';') {
+        if (!stack.length) return 'bad';  // 多出来的分号：配不上，不猜
+        const op = stack.pop();
+        if (op === opens[0]) outerSemi = i;
+      }
+    }
+    if (outerSemi < 0) return 'one';    // 最外那道门没写另一支
+    const out = { test: str.slice(0, opens[0]), a: str.slice(opens[0] + 1, outerSemi), b: str.slice(outerSemi + 1) };
+    if (!out.test.trim() || !out.a.trim() || !out.b.trim()) return 'bad';
+    out.nested = !!(/[?若]/.test(outerOnly(out.a)) || /[?若]/.test(outerOnly(out.b)));
+    return out;
+  }
+
+  function gatesOf(body, name, depth) {
+    const d = depth || 0;
+    if (d > 2) return null;
+    const cut = splitGate(body);
+    if (cut === 'bad') return null;   // 分号对不上号：不猜，这块就不画
+    if (!cut || cut === 'one') {
+      /* 只写了「条件 + 一支」，没有分号：也算一道门，只是另一支空着。
+         图上把「空着」明说出来，别让人以为漏画了。 */
+      const o = outerOnly(body);
+      const q = o.search(/[?若]/);
+      if (q < 0) return null;
+      return {
+        test: String(body).slice(0, q).trim(),
+        yes: armOf(String(body).slice(q + 1), name, d + 1),
+        no: { text: '（没写另一支）' },
+      };
+    }
+    return {
+      test: String(cut.test).trim(),
+      yes: armOf(cut.a, name, d + 1),
+      no: armOf(cut.b, name, d + 1),
+    };
+  }
+
+  /* 一支要么是一句话（折成盒子里的文字），要么是又一道门。 */
+  function armOf(t, name, depth) {
+    const g = gatesOf(t, name, depth);
+    return g || { text: punch(t, name, '↻').text.trim() };
+  }
+
+  /* 骨架要的料，光看源码就能算出来：不开引擎、不试算。
+     所以「树装不下」的那几种（门里套门、多语句之外的门），骨架照样摆得出来。 */
+  function flowOf(code) {
+    const body = dfnBody(code);
+    if (!body) return null;
+    const outer = outerOnly(body);
+    if (/[⎕•循⍢◇\n]/.test(outer)) return null;   // 读屏 / 循 / 多语句：骨架也不摆
+    const name = dfnName(code);
+    const pg = punch(body, name, '↻');
+    const g = gatesOf(body, name, 0);
+    if (g) { g.rounds = pg.n; g.act = pg.text.trim(); return g; }
+    if (pg.n) return { test: '', yes: { text: '' }, no: { text: '' }, rounds: pg.n, act: pg.text.trim() };
+    return null;
+  }
+
   /* 体里带「若」，就只在最外层切一刀，切成 条件 / 真那一支 / 假那一支。
      没有「若」返回 null；有一刀但切不干净（没有分号、某一支空着、
      两支里还套着「若」）返回 false——不猜。 */
-  function splitIf(body) {
+  function splitIf(body, nested) {
     const s = String(body || '');
     let depth = 0, q = -1, semi = -1;
     for (let i = 0; i < s.length; i++) {
@@ -284,7 +375,9 @@ window.AOC_TREE = (() => {
     if (semi < 0) return false;
     const out = { test: s.slice(0, q), a: s.slice(q + 1, semi), b: s.slice(semi + 1) };
     if (!out.test.trim() || !out.a.trim() || !out.b.trim()) return false;
-    if (/[?若]/.test(outerOnly(out.a)) || /[?若]/.test(outerOnly(out.b))) return false;
+    /* 默认不认「支里还套着若」；骨架那边要往里再切一层，才把 nested 打开。 */
+    if (!nested && (/[?若]/.test(outerOnly(out.a)) || /[?若]/.test(outerOnly(out.b)))) return false;
+    out.nested = !!(nested && (/[?若]/.test(outerOnly(out.a)) || /[?若]/.test(outerOnly(out.b))));
     return out;
   }
 
@@ -444,7 +537,7 @@ window.AOC_TREE = (() => {
     };
     const folds = foldOf(hz).length ? foldOf(hz) : foldOf(apl);
     return {
-      sample, value, folds, cond, rec, flow,
+      sample, value, folds, cond, rec, flow: flowOf(code) || flow,
       hz: hz ? h.text : '', apl: a.text,
       cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
     };
@@ -530,5 +623,5 @@ window.AOC_TREE = (() => {
     return Array.from(s).map(ch => map.get(ch) || ch).join('');
   }
 
-  return { of, probe, nameOf, rowsOf, retitlePlain };
+  return { of, probe, nameOf, rowsOf, retitlePlain, flowOf };
 })();

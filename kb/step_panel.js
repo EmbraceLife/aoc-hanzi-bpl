@@ -6,7 +6,7 @@ window.AOC_STEP = (() => {
   /* 文件自己的版本号：徽章读这个，才能分辨「URL 是新的、文件是旧的」。
      0.1.205 起只管一期「试算树」；二期「拼装建议」按用户要求撤掉。
      0.1.207 起试算树的样值按体里的算子挑；0.1.208 起内层 { … } 折成一片；0.1.209 起带若的只判一次、只摊走的那一支；0.1.210 起递归那一处折成一片标 ↻（见 tree_view.js 的样值表）。 */
-  const VER = '0.1.212';
+  const VER = '0.1.213';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1155,9 +1155,18 @@ window.AOC_STEP = (() => {
       let pr = null;
       try { pr = TREE.probe ? TREE.probe(live, cfg.prefix || '', raw) : null; } catch (e) { pr = null; }
       const probes = !!(pr && (pr.hz || pr.apl));
+      /* 骨架的料光看源码就算得出来：树装不下去的那几种（门里套门），骨架照样摆。 */
+      let flSrc = null;
+      if (probes && pr.flow) {
+        flSrc = { flow: pr.flow, sample: pr.sample };
+      } else if (!probes && TREE.flowOf) {
+        try { const f = TREE.flowOf(raw); if (f) flSrc = { flow: f, sample: null }; } catch (e) { flSrc = null; }
+      }
       block.append(h('div', { class: 'stepTreeNote' }, probes
         ? '这个函数是 { … } 直接写出来的，引擎不会把它拆成零件；下面拿一小段样值试算一次，让它把「这次怎么算的」画出来。'
-        : '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。'));
+        : (flSrc
+          ? '这一段引擎不肯画成树（门里套门、或者要回头，一张树装不下）；但门和回头本来就该由骨架来说，下面这张就是。'
+          : '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。')));
       if (probes) {
         const pbox = h('div', { class: 'stepProbe' });
         pbox.append(h('div', { class: 'stepProbeHead' }, pr.sample
@@ -1193,10 +1202,12 @@ window.AOC_STEP = (() => {
           (pr.value ? `这次算出来是 ${pr.value}。` : '')
           + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
         block.append(pbox);
-        /* 骨架图：门、顺序、回头这些树画不出来的事，交给它摆。
-           AOC_FLOW 不在就连一块都不加，不留半成品。 */
+      }
+      /* 骨架图：门、顺序、回头这些树画不出来的事，交给它摆。
+         AOC_FLOW 不在就连一块都不加，不留半成品。 */
+      if (flSrc && window.AOC_FLOW && window.AOC_FLOW.of) {
         let fl = null;
-        try { fl = (window.AOC_FLOW && window.AOC_FLOW.of) ? window.AOC_FLOW.of(pr) : null; } catch (e) { fl = null; }
+        try { fl = window.AOC_FLOW.of(flSrc); } catch (e) { fl = null; }
         if (fl) {
           block.append(h('div', { class: 'stepStructHead' }, '骨架'));
           block.append(fl);

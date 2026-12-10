@@ -1338,6 +1338,10 @@
   .flowBack{margin:4px 0 4px 0;padding:3px 8px;font-size:.76rem;color:#39536e;
     border-left:3px solid rgba(74,110,150,.45);background:rgba(74,110,150,.08);border-radius:4px}
   .flowNote{font-size:.74rem;color:#8a7f6d;padding-left:0;margin-top:2px}
+  /* 门里套门：真/假某一支又是一道门，就缩进一块接着画。 */
+  .flowSub{margin:4px 0 2px 18px;padding:6px 8px 5px;border-left:3px solid rgba(74,110,150,.3);
+    background:rgba(74,110,150,.045);border-radius:4px;min-width:0}
+  .flowSubTag{font-size:.72rem;color:#54677d;margin-bottom:3px}
   /* 二期「拼装建议」：一行版 + 零件树 + 两行版 + 复制/送去实验 */
   .pfBox{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .pfHead{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.72rem;font-weight:600;
@@ -2036,9 +2040,9 @@
 <script src="kb/kb.js?v=0.1.98y"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.212"></script>
-<script src="kb/tree_view.js?v=0.1.212"></script>
-<script src="kb/flow_view.js?v=0.1.212"></script>
+<script src="kb/step_panel.js?v=0.1.213"></script>
+<script src="kb/tree_view.js?v=0.1.213"></script>
+<script src="kb/flow_view.js?v=0.1.213"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
