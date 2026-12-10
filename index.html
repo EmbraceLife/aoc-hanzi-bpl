@@ -593,8 +593,10 @@
   /* 兜底（0.1.225）：只要这张卡里有任何一行是 <details open>，就不许再剪。
      这条是 CSS 自己判的，不需要任何 JS 被调到、也不需要等一帧——
      前面两版都栽在「触发函数没被调到」上，所以这一条必须是「无条件成立」。 */
-  .resCard:has(.resBody .diagItem[open]){height:auto!important;max-height:none!important;overflow:visible}
-  .resCard:has(.resBody .diagItem[open]) .resBody{overflow:visible;max-height:none}
+  .resCard:has(.diagItem[open]){height:auto!important;max-height:none!important;overflow:visible}
+  .resCard:has(.diagItem[open]) .resBody{overflow:visible;max-height:none}
+  .resCard:has(.stepFold[open]){height:auto!important;max-height:none!important;overflow:visible}
+  .resCard:has(.stepFold[open]) .resBody{overflow:visible;max-height:none}
   /* ?debug=1 时的读数条：卡多高、内容底在哪、flowOpen 开没开 */
   .fitdbg{font:11px/1.4 monospace;color:#8a6a2f;background:#fff6df;border-top:1px dashed #e3cfa0;padding:3px 8px;white-space:pre-wrap}
 
@@ -2076,9 +2078,9 @@
 <script src="kb/kb.js?v=0.1.223"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.225"></script>
-<script src="kb/tree_view.js?v=0.1.225"></script>
-<script src="kb/flow_view.js?v=0.1.225"></script>
+<script src="kb/step_panel.js?v=0.1.226"></script>
+<script src="kb/tree_view.js?v=0.1.226"></script>
+<script src="kb/flow_view.js?v=0.1.226"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
 (function(){
@@ -11728,7 +11730,8 @@ function fitDebug(rec, opens, on){
   if(!rec._dbg){
     rec._dbg = document.createElement('div');
     rec._dbg.className = 'fitdbg';
-    card.appendChild(rec._dbg);
+    // 放在卡片最上面：卡底那截会先被剪掉，写在底部的字等于没写。
+    card.insertBefore(rec._dbg, card.firstChild);
   }
   const wrap = body.querySelector('.diagWrap');
   const cardR = card.getBoundingClientRect();
@@ -11790,6 +11793,9 @@ function muteResultScrollSync(rec, ms = 220){
 }
 function paintResultLayout(rec){
   if(!rec || rec.displayFolded) return;
+  /* 把每一份 rec 记下来：下面有个属性观察器要能「谁展开了我都找得到它」，
+     不依赖某一次点击有没有走到 toggle 回调。 */
+  (window.__AOC_RECS = window.__AOC_RECS || new Set()).add(rec);
   // 排版会改结果卡高度、把结果框 scrollTop 夹回 0；这属于程序滚动，
   // 不能反过来把正在编辑的代码框也拖回顶部。
   muteResultScrollSync(rec);
@@ -15096,5 +15102,141 @@ boot().then(importExperimentFromHash).then(openQuickLabFromLocation).catch(() =>
   <div class="searchScope" id="searchScope">搜索范围：正在建立总结索引…</div>
   <div class="searchResults" id="searchResults" hidden></div>
 </div>
+
+<script>
+/* 0.1.226 · 「谁在剪」属性观察器
+   前面三版都靠某个回调「被叫到」才生效；这里改成盯着所有 <details> 的 open 属性：
+   只要有人展开（不管是用鼠标点、用快捷键、还是脚本自己设的），都能找到它的结果卡，
+   立刻重排一次。那条「什么时候被叫到」的运气问题就没了。 */
+(function(){
+  let pending = false;
+  const specs = new Set();
+  function sweep(){
+    pending = false;
+    (window.__AOC_RECS ? [...window.__AOC_RECS] : []).forEach(rec => {
+      if(!rec || !rec.resBody || !rec.resBody.isConnected) return;
+      try{
+        layoutResultLines(rec);
+        fitOpenRow(rec);
+      }catch(e){ /* 单张卡出错不连累别的卡 */ }
+    });
+  }
+  function queue(){
+    if(pending) return;
+    pending = true;
+    requestAnimationFrame(sweep);
+  }
+  const mo = new MutationObserver(muts => {
+    for(const m of muts){
+      if(m.type === 'attributes' && m.attributeName === 'open'){ queue(); return; }
+    }
+  });
+  document.addEventListener('toggle', queue, true);
+  function arm(){
+    document.querySelectorAll('details').forEach(d => mo.observe(d, { attributes:true, attributeFilter:['open'] }));
+  }
+  if(document.readyState === 'complete') arm();
+  else window.addEventListener('load', arm);
+  // 新渲染出来的 details 也要盯上：每 2 秒补一次，代价很小
+  setInterval(arm, 2000);
+  window.__AOC_OPENWATCH = { queue, sweep };
+})();
+</script>
+
+<script>
+/* 0.1.226 · 「不许剪」的护栏（每 0.4 秒自己看一遍）
+   前面三版的毛病是「等某个回调叫我」；这条谁都不用等：自己数每张结果卡
+   『内容比卡高多少』，高出 24px 就直接给它贴上 flowOpen（卡长到内容高、不许裁剪）。
+   这就是那道最后的保险：只要真的塞不下，卡片就一定不再剪。 */
+(function(){
+  function recOf(card){
+    const recs = window.__AOC_RECS ? [...window.__AOC_RECS] : [];
+    for(const rec of recs){
+      if(rec && rec.resCard === card) return rec;
+    }
+    return null;
+  }
+  function guard(){
+    document.querySelectorAll('.resCard').forEach(card => {
+      if(!card.getClientRects().length) return;
+      if(card.classList.contains('allExpand')) return;
+      const over = card.scrollHeight - card.clientHeight;
+      const rec = recOf(card);
+      if(over > 24){
+        if(!card.classList.contains('flowOpen')){
+          card.classList.add('flowOpen');
+          if(rec) layoutResultLines(rec);
+        }
+        return;
+      }
+      const openIt = card.querySelector('.diagItem[open], .stepFold[open]');
+      if(!openIt && card.classList.contains('flowOpen')){
+        card.classList.remove('flowOpen');
+        if(rec) paintResultLayout(rec);
+      }
+    });
+  }
+  setInterval(guard, 400);
+  window.__AOC_FITGUARD = guard;
+})();
+</script>
+
+<script>
+/* 0.1.226 · ?debug=1 的读数牌
+   放在窗口左上角，不放在卡片里——卡片下半截会被剪掉，写在里面的字跟着一起没。
+   它不问任何排版函数，自己量 DOM：卡多高、内容多高、哪个祖先把它切了。 */
+(function(){
+  if(location.search.indexOf('debug=1') < 0) return;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99999;max-width:min(820px,92vw);'
+    + 'font:11px/1.5 ui-monospace,Menlo,monospace;background:#fffbea;border:1px solid #d9a63a;'
+    + 'border-radius:8px;padding:7px 9px;white-space:pre-wrap;color:#4a3a14;'
+    + 'box-shadow:0 8px 24px rgba(0,0,0,.16)';
+  function boot(){ document.body.appendChild(box); tick(); setInterval(tick, 500); }
+  const name = el => el.tagName.toLowerCase()
+    + (typeof el.className === 'string' && el.className.trim()
+       ? '.' + el.className.trim().split(/\s+/).slice(0,2).join('.') : '');
+  function tick(){
+    const cards = [...document.querySelectorAll('.resCard')].filter(c => c.getClientRects().length);
+    if(!cards.length){ box.textContent = 'v0.1.226 · 现在没有结果卡'; return; }
+    let card = null, score = -1;
+    cards.forEach(c => {
+      const open = c.querySelector('.diagItem[open], .stepFold[open]');
+      const over = c.scrollHeight - c.clientHeight;
+      const s = (open ? 1000 : 0) + over;
+      if(s > score){ score = s; card = c; }
+    });
+    const openIt = card.querySelector('.diagItem[open]') || card.querySelector('.stepFold[open]');
+    const cs = getComputedStyle(card);
+    const r = card.getBoundingClientRect();
+    const lines = [];
+    lines.push('v0.1.226 ｜ 卡 ' + Math.round(r.height) + 'px（client ' + card.clientHeight
+      + '，内容 ' + card.scrollHeight + '）');
+    lines.push('  卡样式: height=' + cs.height + ' max-h=' + cs.maxHeight + ' overflow=' + cs.overflowY
+      + ' ｜ :has 命中=' + card.matches('.resCard:has(.diagItem[open])'));
+    if(openIt){
+      const ir = openIt.getBoundingClientRect();
+      lines.push('  展开的那条: ' + name(openIt) + ' 高 ' + Math.round(ir.height)
+        + 'px，它的底比卡底低 ' + Math.round(ir.bottom - r.bottom) + 'px');
+    } else {
+      lines.push('  这一张里没有 [open] 的行');
+    }
+    let el = card, cut = null, chain = [];
+    while(el && el !== document.documentElement){
+      const b = el.getBoundingClientRect(), c = getComputedStyle(el);
+      const over = el.scrollHeight - el.clientHeight;
+      chain.push(name(el) + ' h' + Math.round(b.height) + (over > 1 ? ' 溢出' + over : '')
+        + (c.overflowY !== 'visible' ? ' ' + c.overflowY : ''));
+      if(!cut && el.clientHeight + 1 < el.scrollHeight && c.overflowY !== 'visible') cut = name(el);
+      el = el.parentElement;
+    }
+    lines.push('  祖先: ' + chain.slice(0, 5).join(' ▸ '));
+    lines.push('  真正的剪子: ' + (cut || '没找到（那可能是被窗口高度挡住了）'));
+    box.textContent = lines.join('\n');
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
 </body>
 </html>
