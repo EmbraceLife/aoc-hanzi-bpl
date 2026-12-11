@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>131</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>132</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,19 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-11">2026-12-11</time><span>逐步面板不再偷偷改你的变量：`a 是 a 加 3` 开一次面板就 +3，现在只读不写</span></h2>
+    <p>现象：<code>a 是 10</code>、<code>a 是 a 加 3</code> 两格。第 10 行展开是 10，没问题；第 11 行点开却写着 13，再点一次变 16，再点一次 19，连编辑器里 <code>a</code> 都跟着涨。明明只赋过一次 10，看着像凭空多出来 9。</p>
+    <p>根因：逐步面板没有自己的工作区——引擎只有一份全局会话，新开会话会把用户的变量全清空，所以面板只能「借」页面正在用的那一个会话来重放。借来算就得真赋值，于是：<b>①</b> 为了拿显示文本，把整行再 <code>run</code> 了一遍，等于又赋一次（这一开就是 +6，13 变 16）；<b>②</b> 每次打开面板都从会话当前的值起算，<code>a 是 a 加 3</code> 这种「自己吃自己」的写法，开一次叠一次，算完还把结果留在用户会话里。数字就这么一路 10 → 13 → 16 → 19 涨上去。这不是加法错，是面板把「看」当成了「再跑一遍」。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>算前记旧值，算完写回去。</b>凡是等号右边提到了自己（<code>a 是 a 加 3</code>、<code>v 是 v , 4</code>）的赋值，先 <code>eval</code> 一下那个名字把旧值留住（引擎给的描述，不复制数据），整块算完再 <code>bind</code> 回去。写回去是原样还原，不是再算一次。普通赋值（<code>a 是 10</code>、<code>d 是 读文件 …</code>）重放出来就是同一个值，不用管。</li>
+      <li><b>显示文本在赋值之前读。</b>以前拿显示文字要整行 <code>run</code> 一次，现在改成只 <code>run</code> 等号右边那段——读，不改值，顺带把那多出来的一次赋值也去掉了。</li>
+      <li><b>这一格刚跑过，就直接读会话里的结果。</b>跑的时候顺手记下「被赋值的那个名字现在是多少」（<code>rec.lastRan</code>，只记数字 / 字符串这种小的，不复制数组）。面板发现代码没改过、会话还是那一轮，就只 <code>eval</code> 那个名字，不重放。记的值带着会话编号，复位或重开会话就作废，不会拿上一轮的答案冒充。</li>
+    </ul>
+    <p>实测（0.1.231，真引擎 + 真页面）：<code>a 是 10</code> 开面板后 <code>a</code> 还是 10；<code>a 是 a 加 3</code> 开一次显示 13、连开三次都还是 13，会话里 <code>a</code> 一直是 10（跑过一次则是 13，显示也是 13）；<code>v 是 v , 4</code> 显示 1 2 3 4、会话里 <code>v</code> 仍是 1 2 3，开几次都一样。结构面板的老本行没受影响：<code>{s←0 ◇ {s加←乙}遍乙 ◇ s}1 2 3</code> 照样出树 + 三句骨架。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-11">2026-12-11</time><span>引擎的英文报错底下多一句人话：串不能赋值、名字还没定义，都说清楚该改成什么写法</span></h2>
