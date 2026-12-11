@@ -42,9 +42,13 @@ window.AOC_TREE = (() => {
     };
   }
 
-  /* 「名字 是 …」「名字 ← …」里的名字。别的行（出是、注释、纯表达式）一概不认。 */
+  /* 「名字 是 …」「名字 ← …」里的名字。别的行（出是、注释、纯表达式）一概不认。
+     以 `{` 开头的是没起名字的函数字面量：`{s←0 ◇ …}` 里那个 `←` 是体内
+     的赋值，不是给整行起名字，所以这里必须先挡掉，免得把 `{s` 当名字。 */
   function nameOf(code) {
-    const m = String(code || '').trim().match(/^([^\s]+?)\s*(?:是|←)\s*[\s\S]+$/);
+    const src = String(code || '').trim();
+    if (src[0] === '{') return '';
+    const m = src.match(/^([^\s]+?)\s*(?:是|←)\s*[\s\S]+$/);
     return m ? m[1].trim() : '';
   }
 
@@ -184,10 +188,32 @@ window.AOC_TREE = (() => {
       .map(x => x.s);
   }
 
-  /* 「名字 是 { 体 }」里的体。没起名字、不是花括号的一律不认。 */
+  /* 从 s 里第 i 个 `{` 开始，找跟它配对的那个 `}` 在哪；配不平返回 -1。 */
+  function braceEnd(s, i) {
+    let depth = 0;
+    for (let k = i; k < s.length; k++) {
+      if (s[k] === '{') depth++;
+      else if (s[k] === '}') { depth--; if (!depth) return k; }
+    }
+    return -1;
+  }
+
+  /* 「名字 是 { 体 }」里的体。两种写法也认：
+       · 光秃秃的一段 `{ … }`：没起名字的函数字面量（`{s←0 ◇ … ◇ s}`）；
+       · 尾巴跟着实参的 `{ … } 1 2 3`：先剥掉尾巴上的实参，只看那对花括号。
+     以前的正则要求「以 } 收尾」，这两种一律认不出来，结构面板就什么都不挂。
+     没花括号的一律不认。 */
   function dfnBody(code) {
-    const m = String(code || '').trim().match(/(?:是|←)\s*\{([\s\S]*)\}\s*$/);
-    return m ? m[1] : '';
+    const src = String(code || '').trim();
+    if (src[0] === '{') {
+      const end = braceEnd(src, 0);
+      return end > 0 ? src.slice(1, end) : '';
+    }
+    const m = src.match(/(?:是|←)\s*\{/);
+    if (!m) return '';
+    const start = m.index + m[0].length - 1;
+    const end = braceEnd(src, start);
+    return end > 0 ? src.slice(start + 1, end) : '';
   }
 
   /* 体里套着的 `{ … }` 是它自己的函数，有自己的甲、乙。所以下面两件事
@@ -239,9 +265,13 @@ window.AOC_TREE = (() => {
     return '';
   }
 
-  /* 「名字 是 { 体 }」里那个名字；没起名字就当没有。 */
+  /* 「名字 是 { 体 }」里那个名字；没起名字就当没有。
+     一行以 `{` 开头就是函数字面量，整行没有名字可取——不能把 `{s←0`
+     当成名字（那会拿 `{s` 去引擎里查，查不到就整块不画）。 */
   function dfnName(code) {
-    const m = String(code || '').trim().match(/^(\S+)\s*(?:是|←)\s*\{/);
+    const src = String(code || '').trim();
+    if (src[0] === '{') return '';
+    const m = src.match(/^(\S+?)\s*(?:是|←)\s*\{/);
     return m ? m[1] : '';
   }
 
@@ -485,15 +515,35 @@ window.AOC_TREE = (() => {
     return false;
   }
 
+  /* 一句里「名字 ← 算式」切一刀：只认最外层那个箭头。
+     `{s加←乙}遍乙` 这种是内层函数在改名字，不是给整句起名字——一刀都不切，
+     不然名字会切出个 `{s加` 来，盒子上的字就变成半截。 */
+  function splitAssign(t) {
+    const s = String(t || '');
+    let depth = 0, at = -1;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '{') { depth++; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); continue; }
+      if (!depth && ch === '←') { at = i; break; }
+    }
+    if (at < 0) return null;
+    const lhs = s.slice(0, at).trim();
+    if (!lhs || /[\s{}]/.test(lhs)) return null;      // 名字里不夹空格、不夹花括号
+    return { lhs, rhs: s.slice(at + 1) };
+  }
+
   function flowOf(code) {
-    /* 也认光秃秃的一段 `{ … }`：树里折着的那片叶子就是这种形状。 */
+    /* 体从 dfnBody 拿：光秃秃的一段 `{ … }`、尾巴跟着实参的 `{ … } 1 2 3`、
+       以及 `名字 是/← { … }` 三种形状都认。
+       骨架是给「树画不出来」的场合兜底的，所以体里套体（`{s加←乙}遍乙`
+       这种内层函数）照样往里走：内层整段当一个零件，门上、顺序上都不拆它。 */
     const rawSrc = String(code || '').trim();
-    const bare = /^\{[\s\S]*\}$/.test(rawSrc);
-    const body = bare ? rawSrc.slice(1, -1) : dfnBody(code);
+    const body = dfnBody(rawSrc);
     if (!body) return null;
     const outer = outerOnly(body);
     if (/[⎕•]/.test(outer)) return null;      // 读屏 / 系统指令：骨架也不摆
-    const name = bare ? '' : dfnName(code);
+    const name = dfnName(rawSrc);
 
     /* 好几句的：按分句切开，一句一个节点，前后用箭头串起来。
        每一句自己再带上门、带上回头，互不影响。 */
@@ -502,9 +552,9 @@ window.AOC_TREE = (() => {
       const seq = steps.map(t => {
         /* 「n ← 算式」这种给名字的一句：名字单摆一处，门和回头只算右边那段算式，
            不然门上会顶着「n ←」变成一句读不通的话。 */
-        const m = t.match(/^([^\s←]+)\s*←\s*([\s\S]*)$/);
-        const lhs = m ? m[1] : '';
-        const rhs = m ? m[2] : t;
+        const as = splitAssign(t);
+        const lhs = as ? as.lhs : '';
+        const rhs = as ? as.rhs : t;
         const pg = punch(rhs, name, '↻');
         const g = gatesOf(rhs, name, 0);
         /* rounds 只管「这一句自己转」；tail 是「回到开头重来」，
@@ -516,11 +566,29 @@ window.AOC_TREE = (() => {
       /* 边扫边记：问的是「在这一句之前，这个名字是哪一句给的」，
          所以先拿旧的 owner 查，再把这一句自己记进去（免得自己算自己）。 */
       const owner = {};
+      /* 这一句有没有在原处改这个名字（`s加←乙`、`s减←1` 这种改一下）：
+         改了就算这一句写的，下一句读它时值是从这一句来的。
+         内层 `{s加←乙}遍乙` 也算：修改赋值是顺着外层找同名绑定的，
+         那个 s 就是这一句外面的那个 s。只认「加了个算子再 ←」的写法，
+         光秃秃 `s←` 在内层是另起一个局部名字，不算改外面。 */
+      const modifies = (t, nm) => {
+        let i = t.indexOf(nm);
+        while (i >= 0) {
+          const before = i === 0 || !/[A-Za-z0-9_\u4e00-\u9fa5]/.test(t[i - 1]);
+          if (before && /^[^\s←{}◇?]+←/.test(t.slice(i + nm.length))) return true;
+          i = t.indexOf(nm, i + 1);
+        }
+        return false;
+      };
       seq.forEach((st, i) => {
         const refs = [];
-        Object.keys(owner).forEach(nm => { if (nameHits(st.text, nm)) refs.push(owner[nm]); });
+        const ot = st.text;
+        Object.keys(owner).forEach(nm => {
+          if (nameHits(st.text, nm)) refs.push(owner[nm]);
+        });
         if (refs.length) st.from = refs.sort((a, b) => a - b);
         if (st.lhs) owner[st.lhs] = i;
+        Object.keys(owner).forEach(nm => { if (modifies(ot, nm)) owner[nm] = i; });
       });
       const rounds = seq.reduce((a, b) => a + b.rounds + b.tail, 0);
       return { seq, rounds };
@@ -779,15 +847,24 @@ window.AOC_TREE = (() => {
      kind：
        'tree'   —— 引擎真给了树（拼出来的函数，点叉、组合、fork 这些）
        'source' —— 函数是 { … } 直接写的，引擎把源码本身当结构，没有第二棵树
-       ''       —— 显示出来的不是函数（比如赋值的是个数值），就别硬画 */
+       ''       —— 显示出来的不是函数（比如赋值的是个数值），就别硬画
+     args：这一行尾巴跟着的实参（`{ … } 1 2 3` 那种）；有的话界面说一句，
+           告诉人「结构只看花括号那一段」。 */
   function of(sess, prefix, code, opts) {
     if (!sess) return null;
-    const bare = !!(opts && opts.bare);
-    const name = nameOf(code);
+    const src = String(code || '').trim();
+    /* 一行以 `{` 开头：没起名字的函数字面量。尾巴跟着实参的
+       `{ … } 1 2 3`，只把花括号那一段交给引擎——引擎要的是「函数值」，
+       给它整行（后面还挂着实参）就等于在算一道题，字面量就看不见了。 */
+    const end = src[0] === '{' ? braceEnd(src, 0) : -1;
+    const literal = end > 0 ? src.slice(0, end + 1) : '';
+    const args = literal ? src.slice(literal.length).trim() : '';
+    const bare = !!(opts && opts.bare) || !!literal;
+    const name = nameOf(src);
     if (!name && !bare) return null;
     /* 有名字就显示名字；没名字就把整行括起来显示——括号保证「承 加」这种
        两个词的组合不会被当成并列的两项。 */
-    const expr = name ? name : '(' + String(code || '').trim() + ')';
+    const expr = name ? name : '(' + (literal || src) + ')';
     const before = readPrefs(sess);
     const P = prefix + '•prefs ["hanzi_aliases":$t "notation":"';
     const rename = renameMap(code);
@@ -804,8 +881,8 @@ window.AOC_TREE = (() => {
     if (!aplOn && !hzOn) {
       /* { … } 直接写的函数，引擎显示出来就是那段源码本身（有时干脆一个字都不显示），
          没有分叉可画。认出来就说一句实话，别让它悄悄空着。 */
-      const src = /^\s*\{/.test(hz) || /^\s*\{/.test(apl) || /(?:是|←)\s*\{/.test(String(code || ''));
-      return { name, kind: src ? 'source' : '', hz: '', apl: '', cut: false, lines: 0 };
+      const litSrc = /^\s*\{/.test(hz) || /^\s*\{/.test(apl) || /(?:是|←)\s*\{/.test(src);
+      return { name, kind: litSrc ? 'source' : '', hz: '', apl: '', cut: false, lines: 0, args };
     }
     const h = clip(hz), a = clip(apl);
     return {
