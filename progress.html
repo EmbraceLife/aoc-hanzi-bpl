@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>130</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>131</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-11">2026-12-11</time><span>引擎的英文报错底下多一句人话：串不能赋值、名字还没定义，都说清楚该改成什么写法</span></h2>
+    <p>现象：<code>f←乘</code>、<code>x←3</code>、<code>x隔f←4</code> 这三行，点逐步执行，第 33 行弹出来一句英文：<code>SYNTAX ERROR: a strand can't be assigned: write A.[I]← or (I⌷A)← to assign a selection, or [a b]← to assign several names</code>，后面跟着一句我们自己的敷衍话「这句写法引擎不认，或者这一格还没在当前会话里跑过」。两句话把两件不同的事混成一件：真写错了，和「这一格没跑过」，看起来一模一样。</p>
+    <p>根因：这是引擎的规则，不是站点的 bug——<code>←</code> 左边一旦被读成「一串并排的东西」（strand），就不许整个拿去赋值。可真机上试下来，<code>x隔f←4</code> 在 <code>f</code> 已经是函数时是合法的（<code>x←3</code>、<code>f←乘</code> 都在同一会话里跑过，这行不报错，接着 <code>x隔f 4</code> 得 12）；只有在 <code>f</code> 这时候还不存在时，<code>x隔f</code> 才只是一串普通的东西，于是报错。所以这一句真正想说的是：「<code>f</code> 这会儿还不是函数」或者「你其实想改某一格，写法少了一个点」。站点这边一句中文都没翻，把人堵在英文里。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>新建一张对照表 <code>kb/err_hint.js</code>。</b><code>AOC_ERRHINT(err, code)</code> 先认报错是什么类型，再回头看一眼那行代码长什么样，给出引擎自己认可的改法（每条都在真 wasm 上试过）。认不出来的报错一律返回空串——不猜，界面上照原样显示引擎的话。</li>
+      <li><b>串不能赋值，按左边形状分三种说法。</b><code>名字[下标]</code> 直接跟方括号：提示写 <code>名字.[下标]←</code>（中间那个点不能省）或 <code>(下标⌷名字)←</code>；<code>隔</code> 拼起来的纯名字：提示先想清楚是「一次给几个名字各配一个值」（<code>[x f]←…</code>）还是「只算不赋」（直接写算式），并挑明最常见的原因——其中一个是函数名而这会儿会话里还没有它；其余形状给通用说法。</li>
+      <li><b>另外两条常客也翻了。</b><code>undefined name: X</code> → 名字 X 还没定义，拼错了或定义它的那格没跑过，先整格跑一次；<code>a bound function takes one argument</code> → 这是「绑住一半」的函数（比如 <code>1+</code>），它只吃一个参数，这一句却给了一串。</li>
+      <li><b>逐步面板不再糊一句。</b>错误提示拆成两段：先是引擎原文，破了句号，后面直接接中文 hint；hint 命中时不再补那句「可能这一格没跑过」。结果卡和逐行诊断的出错框也一样，在英文下面加一条虚线上分隔的中文。</li>
+    </ul>
+    <p>实测（0.1.230，本机 <code>localhost:8792</code> 真页面 + 真 wasm）：<code>x隔f←4</code> 在空会话里点逐步执行，提示变成「引擎把 ← 左边（x 与 f）整串读成了『并排的几样东西』……最可能的原因：其中一个是函数名而这会儿会话里还没有它，先把定义它的那一格跑一遍」，后面还给了 <code>[x f]←…</code>、<code>名字.[下标]←…</code>、只算不赋三种写法；<code>x[1]←4</code> 报的是「要写 <code>x.[1]←…</code> 或 <code>(1⌷x)←…</code>」，实测这两种都得到 <code>1 4 3</code>；<code>f←乘</code> 在没定义 <code>乘</code> 的会话里报「名字 乘 在这一格里还没有定义」；认不出的报错还是原样一句英文，不加任何多余的话。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-11">2026-12-11</time><span>没名字的花括号函数也有结构了：尾巴带实参的只认花括号那一段，树画不了就交给骨架</span></h2>
