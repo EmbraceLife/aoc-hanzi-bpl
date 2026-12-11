@@ -533,6 +533,74 @@ window.AOC_TREE = (() => {
     return { lhs, rhs: s.slice(at + 1) };
   }
 
+  /* `]dissect` 会把这次算出来的值粘在树最后一行尾巴上（`└─ 412` 其实是 4 和结果 12）。
+     手里已经有干净的值了，就从树尾把它剪掉，免得树上冒出一个看着像 412 的怪数。 */
+  function stripTail(text, value) {
+    if (!text || !value) return String(text || '');
+    let lines = String(text).split('\n');
+    const v = String(value).split('\n');
+    const rest = v.slice(1);
+    if (rest.length && lines.slice(-rest.length).join('\n') === rest.join('\n')) {
+      lines = lines.slice(0, -rest.length);
+    }
+    const last = lines[lines.length - 1];
+    if (last && last.endsWith(v[0])) {
+      lines[lines.length - 1] = last.slice(0, last.length - v[0].length).replace(/\s+$/, '');
+    }
+    return lines.join('\n');
+  }
+  /* 把引擎画好的树整体降一级，挂到一个新根底下：
+     新根那一行写「写回 x」，原来那棵树变成它唯一的那一枝。
+     缩进按 3 个字符一格走，和 rowsOf 认的枝丫记号正好对得上。 */
+  function wrapTree(text, label) {
+    const lines = String(text || '').split('\n').filter(l => l.trim());
+    if (!lines.length) return '';
+    const body = lines.map((l, i) => (i === 0 ? '└─ ' + l.trim() : '   ' + l));
+    return [String(label || '').trim()].concat(body).join('\n');
+  }
+  /* 汉字写法里 `名字 是 值` 就是 `名字 ← 值`。赋值那一层要认出来才能补，
+     所以先把这个顶层第一个「是」换成箭头；引号里的「是」不动（那是字符串里的字）。 */
+  function toArrow(src) {
+    const s = String(src || '');
+    let q = null, depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (q) { if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") { q = ch; continue; }
+      if (ch === '{') { depth++; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); continue; }
+      if (depth) continue;
+      if (ch === '←') return s;
+      if (ch === '是') return s.slice(0, i) + '←' + s.slice(i + 1);
+    }
+    return s;
+  }
+
+  /* 修改赋值左边那点名堂：名字后面还贴着个「动词」，剥掉它才是抽屉的名字。
+     三种贴法都得认：`x乘`（算子直接贴）、`x转`（单目动词直接贴）、
+     `x隔f`（用「格」把存着动词的那个名字接上来，`f` 里装的是乘也好、转也好）。 */
+  const OPTAIL = '加减乘除连模幂交并或与取最转';
+  const ONE_NAME = /^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/;
+  const GLUE = /^(.+?)(?:隔|格|⁝)(.+)$/;
+  function splitMod(t) {
+    const whole = String(t || '').trim();
+    /* 先按算子尾巴剥：`x乘`、`x转` 都走这一路。 */
+    let base = whole, op = '';
+    while (base.length > 1 && OPTAIL.indexOf(base[base.length - 1]) >= 0) {
+      op = base[base.length - 1] + op;
+      base = base.slice(0, -1);
+    }
+    if (op) {
+      /* 剥完还得是干净的一个名字，剥出来的东西才可信。 */
+      if (ONE_NAME.test(base)) return { base, op, glue: false };
+      return { base: whole, op: '' };
+    }
+    /* 再认「格」：左边得是干净的一个名字，右边得是真有个动词接着。 */
+    const g = GLUE.exec(whole);
+    if (g && ONE_NAME.test(g[1].trim()) && g[2].trim()) return { base: g[1].trim(), op: g[2].trim(), glue: true };
+    return { base: whole, op: '' };
+  }
+
   function flowOf(code) {
     /* 体从 dfnBody 拿：光秃秃的一段 `{ … }`、尾巴跟着实参的 `{ … } 1 2 3`、
        以及 `名字 是/← { … }` 三种形状都认。
@@ -860,7 +928,14 @@ window.AOC_TREE = (() => {
     const literal = end > 0 ? src.slice(0, end + 1) : '';
     const args = literal ? src.slice(literal.length).trim() : '';
     const bare = !!(opts && opts.bare) || !!literal;
-    const name = nameOf(src);
+    /* 赋值行（顶层一个 ←）引擎只摊左边那一小截：`x乘` 摊成「先 3 乘」，
+       右边的 4 和「算完放回抽屉」整个丢了。这里把右边接回左边变成真正的算式
+       （`x 乘 4` = 3 乘 4），摊出调用树，外面再补一层「写回 x」。
+       拼不出树就退回老路子（只摊名字），原来能画的照样能画。 */
+    const asg = /^\s*\{/.test(src) ? null : splitAssign(toArrow(src));
+    /* `x转←` 右边是空的，单看名字那一截认不出来（名字得是 `x转`）：
+       认不出名字但有赋值左半边，就拿左半边顶名字，反正画树用的是 base。 */
+    const name = nameOf(src) || (asg ? asg.lhs.trim() : '');
     if (!name && !bare) return null;
     /* 有名字就显示名字；没名字就把整行括起来显示——括号保证「承 加」这种
        两个词的组合不会被当成并列的两项。 */
@@ -868,10 +943,39 @@ window.AOC_TREE = (() => {
     const before = readPrefs(sess);
     const P = prefix + '•prefs ["hanzi_aliases":$t "notation":"';
     const rename = renameMap(code);
-    let hz = '', apl = '';
+    let hz = '', apl = '', assign = null;
     try {
-      apl = run(sess, P + 'apl" "trees":$t] ◇ ' + expr).text;
-      hz  = retitle(run(sess, P + 'simplified" "trees":$t] ◇ ' + expr).text, rename);
+      const md = asg ? splitMod(asg.lhs) : { base: '', op: '' };
+      const rgt = asg ? asg.rhs.trim() : '';
+      /* 修改赋值的右边可以是空的（`x转←`：整个动词作用一遍，不用再给操作数）。
+         普通赋值右边空了就没东西可摊，照老路子走。 */
+      if (asg && !literal && (rgt || md.op) && !/^\s*\{/.test(asg.rhs)) {
+        /* 中间留空格：`x 乘 4`、`x f 4`、`转 x` 才读成一次调用。
+           贴在一起写 `x乘 4` 会被读成「先挂上乘，再拿 4 去调」，树上凭空多一层 先。 */
+        const calc = md.op ? (rgt ? md.base + ' ' + md.op + ' ' + rgt : md.op + ' ' + md.base) : rgt;
+        /* 先把算式单跑一次，拿到干净的答案（树尾上会把这个答案粘着印出来）；
+           再用 `]dissect` 让它把算式摊成树——直接跑算式只会印结果，不出树。 */
+        run(sess, P + 'simplified" "trees":$f]');
+        const valRun = run(sess, calc);
+        const valTxt = valRun.err ? '' : String(valRun.text || '').trim();
+        let a2 = '', h2 = '';
+        run(sess, P + 'apl" "trees":$t]');
+        const a2r = run(sess, ']dissect ' + calc);
+        a2 = stripTail(a2r.text, valTxt);
+        run(sess, P + 'simplified" "trees":$t]');
+        const h2r = run(sess, ']dissect ' + calc);
+        h2 = stripTail(retitle(h2r.text, rename), valTxt);
+        if (TREE_MARK.test(a2) || TREE_MARK.test(h2)) {
+          apl = TREE_MARK.test(a2) ? wrapTree(a2, md.base + ' ←') : '';
+          hz  = TREE_MARK.test(h2) ? wrapTree(h2, '写回 ' + md.base) : '';
+          assign = { lhs: asg.lhs, base: md.base, op: md.op, calc: calc.trim(), monadic: !rgt };
+        }
+      }
+      /* 没有补出「写回」那一层（普通数值赋值、或者拼不出树）：照老规矩只摊名字。 */
+      if (!hz && !apl) {
+        apl = run(sess, P + 'apl" "trees":$t] ◇ ' + expr).text;
+        hz  = retitle(run(sess, P + 'simplified" "trees":$t] ◇ ' + expr).text, rename);
+      }
     } finally {
       /* 一定要还回去：trees 和 notation 都恢复成进来时的样子。
          只动这两个，别的设置（hanzi_aliases 之类）一根汗毛都不碰。 */
@@ -886,7 +990,7 @@ window.AOC_TREE = (() => {
     }
     const h = clip(hz), a = clip(apl);
     return {
-      name, kind: 'tree',
+      name, kind: 'tree', assign,
       hz: hzOn ? h.text : '', apl: aplOn ? a.text : '',
       cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
     };
@@ -928,5 +1032,5 @@ window.AOC_TREE = (() => {
     return Array.from(s).map(ch => map.get(ch) || ch).join('');
   }
 
-  return { of, probe, nameOf, rowsOf, retitlePlain, flowOf, defsOf, expandInner };
+  return { of, probe, nameOf, rowsOf, retitlePlain, flowOf, defsOf, expandInner, modSplit: splitMod };
 })();

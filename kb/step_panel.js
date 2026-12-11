@@ -17,7 +17,7 @@ window.AOC_STEP = (() => {
      0.1.232 起不再借用户的会话：面板自己 import 一份引擎（?drill=1）当「演练会话」，
      每展开一次就从这一格之前重放一遍再算——a 是 10，那 `a 是 a 加 3` 永远是 13，
      开几次都一样；顺手把修改赋值（`a加←3`、`s连"d"`）的显示值改成「左边那个变量跑完是多少」。 */
-  const VER = '0.1.233';
+  const VER = '0.1.235';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -613,12 +613,21 @@ window.AOC_STEP = (() => {
       try {
         const v = sess.eval(prefix + engineCode(nm));
         if (v === undefined) return { ok: false };
-        if (B && B.isFn && B.isFn(v)) return { ok: false };   // 半个函数不是值
+        /* BPL 里数组本身就是常数函数，`isFn` 对数组也说“是”：
+           先放数组过去（`x转←` 算出来的就是 3 2 1），只挡真正拼出来的动词。 */
+        if (!Array.isArray(v) && !(v && typeof v === 'object' && typeof v.length === 'number') && B && B.isFn && B.isFn(v)) return { ok: false };
         return { ok: true, value: v };
       } catch (e) { return { ok: false }; }
     };
     const full = tryName(base);
     if (full.ok) return { name: base, value: full.value };
+    /* 修改赋值的左边是「名字 + 动词」：`x乘`、`x转`、`x隔f`。
+       那个动词不是名字的一部分，剥掉它才是抽屉的名字（`x转←` 里装的是 x，不是 x转）。 */
+    const md = window.AOC_TREE && window.AOC_TREE.modSplit ? window.AOC_TREE.modSplit(base) : null;
+    if (md && md.op && md.base && md.base !== base) {
+      const got = tryName(md.base);
+      if (got.ok) return { name: md.base, value: got.value };
+    }
     let nm = base;
     while (nm.length > 1 && MODOP.indexOf(nm[nm.length - 1]) >= 0) {
       nm = nm.slice(0, -1);
@@ -765,7 +774,9 @@ window.AOC_STEP = (() => {
         const text = cps.slice(ls, le).join('');
         if (!text.trim()) continue;
         const rawLine = rawCps.length === cps.length ? rawCps.slice(ls, le).join('') : text;
-        const asg = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
+        /* 右边可以是空的（`x转←`、`x乘←` 这种「就地把动词用一遍」的写法）：
+           以前这里要求 ← 后面至少一个字，于是这种行连值都读不出来。 */
+        const asg = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]*)$/);
         guardRef(rawLine);
         let value, err = null, onlyFn = false;
         try { value = walk.eval(prefix + engineCode(rawLine)); }
@@ -794,7 +805,7 @@ window.AOC_STEP = (() => {
       if (!groups.length) {
         let value, err, onlyFn = false;
         guardRef(rawCode || symCode);
-        const asg0 = String(rawCode || '').match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
+        const asg0 = String(rawCode || '').match(/^(.*?)\s*(?:←|是)\s*([\s\S]*)$/);
         try { value = walk.eval(prefix + engineCode(symCode)); }
         catch (e) {
           const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
@@ -1408,6 +1419,15 @@ window.AOC_STEP = (() => {
       }
       block.append(grid);
       if (out.cut) block.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${out.lines} 行）。`));
+      /* 赋值那层是我们补上去的：引擎自己画树时会先把 ← 剥掉，只剩左边一小截。 */
+      if (out.assign) {
+        block.append(h('div', { class: 'stepTreeNote' },
+          `最上面那层「写回 ${out.assign.base}」是补上去的：引擎单摊 ${out.assign.lhs} 时`
+          + `只画得出「值 ↣ ${out.assign.op || '动词'}」这一小截，`
+          + `← 这个写回动作${out.assign.monadic ? '' : '，还有右边的操作数'}都不进树。`
+          + `这里把动词接上去算成 ${out.assign.calc}，摊成一次真正的调用，`
+          + `再标出算完要放回抽屉 ${out.assign.base}——树底下那些分支就是这次真算的式子。`));
+      }
     } else if (out.kind === 'source') {
       /* 一期「试算树」：不改写、不拆行，只让引擎拿一小段样值把「这一次怎么算的」画出来。
          树是引擎打的；试不了就什么都不加，只留一句实话。
