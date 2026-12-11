@@ -2109,7 +2109,7 @@
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
-<script src="kb/step_panel.js?v=0.1.230"></script>
+<script src="kb/step_panel.js?v=0.1.231"></script>
 <script src="kb/tree_view.js?v=0.1.229"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
@@ -2912,6 +2912,7 @@ async function bootBPL(){
     mod.configure(location.href, m => console.warn('BPL', m));
     S.bplMod = mod;
     S.bpl = new mod.Session();
+    S.bplGen = (S.bplGen || 0) + 1;   // 换会话就换号：上一格记下的值不能拿来当这一会话的答案
     S.bplReady = true;
     if(window.AOC_STEP) window.AOC_STEP.configure({
       prefix:PREF, version:'0.1.101',
@@ -2929,13 +2930,17 @@ async function bootBPL(){
         .map(r => { try { const sn = snapshotCodeRow(r); const c = sn && sn.code; return String((c && (c.bpl || c.zh)) || ''); } catch (e) { return ''; } })
         .join('\n'),
       getLiveSession:() => (S.bplReady && S.bpl && !runActive ? S.bpl : null),
-      /* 这一格的代码和上次跑的一模一样，才说明会话里现在就是它跑完的状态。 */
+      /* 这一格的代码和上次跑的一模一样，才说明会话里现在就是它跑完的状态。
+         两种证据：多打印行有逐块 trace（code 对得上）；单行没 trace 的，
+         跑完时记了「被赋值的那个名字现在是多少」（rec.lastRan）。 */
       rowLive:info => {
         const rec = S.rows[info && info.row];
-        const tr = rec && rec.stepTrace;
-        if(!tr) return false;
+        if(!rec) return false;
         const full = String((rec.tas && rec.tas[info.lang] && rec.tas[info.lang].value) || '').trim();
-        return tr.code === full;
+        const tr = rec.stepTrace;
+        if(tr && tr.code === full) return true;
+        /* 「跑完那一刻的值」只在同一个会话里才算数：复位、重开会话之后作废。 */
+        return !!(rec.lastRan && rec.lastRan.code === full && rec.lastRan.gen === S.bplGen);
       },
       /* 借会话算过之后，把“跑过的结果”缓存清掉：会话里的值可能被面板动过，
          再拿旧缓存当答案就可能是错的。 */
@@ -14527,6 +14532,17 @@ async function runCardNow(rec, quiet, my, reportMode){
         }
       }
       if(payload.error) throw new Error(payload.error);
+      /* 跑成功了，顺手记下「这一行赋值的那个名字现在是多少」——只记数字 / 字符串
+         这种小的，不复制数组。逐步面板再打开时就能直接读它，不必把 `a 是 a 加 3`
+         这类自己吃自己的写法重算一遍（重算等于再加一次）。 */
+      rec.lastRan = null;
+      try{
+        const asg = bplAssignment(code);
+        if(asg && asg.name){
+          const v = (S.bpl && S.bplReady) ? S.bpl.eval(PREF + asg.name) : undefined;
+          if(typeof v === 'number' || typeof v === 'string') rec.lastRan = { code, name:asg.name, value:v, gen:S.bplGen };
+        }
+      }catch(e){ rec.lastRan = null; }
       if(payload.kind === 'lines'){
         setResult(rec, payload, '', runLang);
         S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
@@ -14611,12 +14627,13 @@ function setResult(rec, payload, count, lang = rec.lang){
 /* ── 复位 ───────────────────────────────────────────────────── */
 async function resetAll(){
   if(!confirm('清空所有变量、结果和 BPL 会话？代码框保留。')) return;
-  if(S.bplReady && S.bplMod){ S.bpl = new S.bplMod.Session(); }
+  if(S.bplReady && S.bplMod){ S.bpl = new S.bplMod.Session(); S.bplGen = (S.bplGen || 0) + 1; }
   S.stateSeq++; S.runCache.clear();
   S.vars.clear();
   renderChips();
   S.rows.forEach(rec => {
     rec.results = { bpl:null, zh:null };
+    rec.lastRan = null;          // 会话清空了，这一格「跑完时的值」也就不作数了
     renderResultForLang(rec, rec.lang);
     Object.values(rec.tas).forEach(fitCode);
     updateCodeHint(rec);

@@ -11,8 +11,10 @@ window.AOC_STEP = (() => {
      0.1.229 起没起名字的花括号函数（含尾巴带实参的 `{ … } 1 2 3`）也挂结构：
      树画不了就给骨架，一句一个盒子。
      0.1.230 起引擎的英文报错底下补一句人话（kb/err_hint.js）：串不能赋值、名字还没定义，
-     都说清楚该改成什么写法，不再一句「可能这一格没跑过」糊过去。 */
-  const VER = '0.1.230';
+     都说清楚该改成什么写法，不再一句「可能这一格没跑过」糊过去。
+     0.1.231 起借会话算完会把「自己吃自己」的赋值写回去（`a 是 a 加 3`），
+     开一次面板不再让 a 偷偷 +3；这一格刚跑过就直接读会话里的结果。 */
+  const VER = '0.1.231';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -644,6 +646,38 @@ window.AOC_STEP = (() => {
     /* lite 解析器用 ASCII 占位名，引擎则直接用原始汉字和别名。
        两边长度通常一致；只有长度一致时才能按 span 切回原始代码。 */
     const rawOf = span => rawCps.length === cps.length ? rawCps.slice(span[0], span[1]).join('') : null;
+    /* ── 借会话算，但别把会话算脏 ──────────────────────────────────
+       面板没有独立工作区，只能用页面正在用的那一个会话（见上面那段说明）。
+       可赋值句一整句跑，就是一次真的赋值。碰上「自己吃自己」的写法——
+       `a 是 a 加 3`、`v ← v , 新`——每开一次面板就再叠一次：
+       10 开一次变 13，再开变 16，用户自己的 a 也跟着变。
+       所以这种行先把旧值记下来，整块算完再写回去。别的赋值（`a 是 10`、
+       `d 是 读文件 …`）重放出来是同一个值，写回去也是同一个值，不用管。 */
+    const NAME_RE = '[A-Za-z_\\u4e00-\\u9fff][A-Za-z0-9_\\u4e00-\\u9fff]*';
+    const selfRefs = new Map();   // name -> { had, value }（value 是 JS 那边的描述）
+    const mentions = (rhs, name) => new RegExp('(^|[^A-Za-z0-9_\\u4e00-\\u9fff])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9_\\u4e00-\\u9fff]|$)').test(rhs);
+    const guardRef = line => {
+      const m = String(line || '').match(new RegExp('^\\s*(' + NAME_RE + ')\\s*(?:←|是)\\s*([\\s\\S]+)$'));
+      if (!m || selfRefs.has(m[1])) return;
+      if (!mentions(m[2], m[1])) return;
+      let old, had = false;
+      try { old = live.eval(prefix + engineCode(m[1])); had = old !== undefined; } catch (e) { had = false; }
+      selfRefs.set(m[1], { had, value: old });
+    };
+    const restoreRefs = () => {      if (!selfRefs.size) return;
+      const put = {};
+      for (const [name, s] of selfRefs) if (s.had) put[name] = s.value;
+      selfRefs.clear();
+      if (!Object.keys(put).length) return;
+      try { live.bind(put); } catch (e) { /* 还写不回去就算了，不能让面板把自己搞崩 */ }
+    };
+    /* 这一格的代码刚跑过、会话里现在就是它跑完的样子。
+       碰上「自己吃自己」的赋值（`a 是 a 加 3`），会话里已经是结果了，
+       再跑一遍等于又加一次——这时候只读那个名字，不算第二遍。 */
+    const ranCell = (() => {
+      try { return !!(cfg.rowLive && cfg.rowLive({ row: opts && opts.row, lang: opts && opts.lang, code: rawCode, start: opts && opts.start })); }
+      catch (e) { return false; }
+    })();
     const encoded = Bi() && Bi().planCode ? Bi().planCode(symCode, Array.from(names || []), Array.from(funcs || [])) : { code:symCode, names:Array.from(names || []), funcs:Array.from(funcs || []) };
     const plan = B.planProgram(encoded.code, encoded.names, encoded.funcs);
     if (plan.error) {
@@ -662,6 +696,21 @@ window.AOC_STEP = (() => {
         const text = cps.slice(ls, le).join('');
         if (!text.trim()) continue;
         const rawLine = rawCps.length === cps.length ? rawCps.slice(ls, le).join('') : text;
+        const asg1 = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
+        /* 刚跑过 + 只有这一行 + 自己吃自己：脚本已经叠过一次了，这里只读不算。 */
+        if (ranCell && lines.length === 1 && asg1 && mentions(asg1[2], asg1[1].trim())) {
+          let v;
+          try { v = walk.eval(prefix + engineCode(asg1[1].trim())); } catch (e) { v = undefined; }
+          groups.push({ span:[ls, le], text, rawText: rawLine, steps:[], value: v,
+            display: displayOf(walk, asg1[1].trim(), v), err: null, onlyFn: false, rest:0,
+            fallback:true, assign:true, assignName:asg1[1].trim(), fromRun:true });
+          continue;
+        }
+        guardRef(rawLine);
+        const asg = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
+        /* 显示文本要「赋值之前」从等号右边读：等整句跑完再读，读到的已经是新值，
+           `a 是 a 加 3`（a 本来 10）会显示成 16，看着像凭空多了 3。 */
+        const preDisplay = asg ? displayOf(walk, asg[2].trim(), undefined) : '';
         let value, err = null, onlyFn = false;
         try { value = walk.eval(prefix + engineCode(rawLine)); }
         catch (e) {
@@ -669,11 +718,11 @@ window.AOC_STEP = (() => {
           /* 这一行算出来是个函数：不是错，让它照常往下画（值由 run 显示出来）。 */
           if (isFnCross(msg)) onlyFn = true; else err = msg;
         }
-        const asg = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
         if (!err && asg) {
           try { value = walk.eval(prefix + engineCode(asg[1].trim())); } catch (e2) { /* 读不回来就算了 */ }
         }
-        const display = displayOf(walk, rawLine, value);
+        /* 要显示的文字只从等号右边拿：以前把整行再 run 一遍来取，等于又赋了一次值。 */
+        const display = asg ? preDisplay : displayOf(walk, rawLine, value);
         groups.push({ span:[ls, le], text, rawText: rawLine, steps:[], value, display, err, onlyFn,
           rest:0, fallback:true, assign: !!asg, assignName: asg ? asg[1].trim() : '' });
         if (err) break;
@@ -681,14 +730,19 @@ window.AOC_STEP = (() => {
       }
       if (!groups.length) {
         let value, err, onlyFn = false;
+        guardRef(rawCode || symCode);
+        const asg0 = String(rawCode || '').match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
+        const preDisplay = asg0 ? displayOf(walk, asg0[2].trim(), undefined) : '';
         try { value = walk.eval(prefix + engineCode(symCode)); }
         catch (e) {
           const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
           if (isFnCross(msg)) onlyFn = true; else err = msg;
         }
-        const display = displayOf(walk, symCode, value);
+        const display = asg0 ? preDisplay : displayOf(walk, symCode, value);
+        restoreRefs();
         return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, onlyFn, rest:0, fallback:true }], verified:true, total:1 };
       }
+      restoreRefs();
       return { groups, verified:true, live:true, total: lines.filter(l => cps.slice(l[0], l[1]).join('').trim()).length, truncated, ms: Math.round(performance.now() - t0) };
     }
     const nodes = plan.nodes || [];
@@ -724,6 +778,7 @@ window.AOC_STEP = (() => {
       const exprText = fmt(cps.slice(exprSpan[0], exprSpan[1]).join(''));
       const rawText = rawOf([st, en]) || text;
       const rawExprText = rawOf(exprSpan) ? fmt(rawOf(exprSpan)) : exprText;
+      guardRef(rawText);
       const mine = calls.filter(c => c.span[0] >= st && c.span[0] < en);
       const steps = [], probes = [], noff = st;
       const visibleCalls = mine.slice(0, STEP_CAP);
@@ -814,6 +869,9 @@ window.AOC_STEP = (() => {
       /* 整句要跑原始写法：lite 规划用的 ASCII 占位名（α、ω…）在引擎里是保留符号，
          写成 α ← … 会报 “cannot be assigned here”，所以这里换回用户自己写的那段。 */
       const stmtText = rawOf([st, en]) || text;
+      /* 赋值句的显示文本要在写回之前读：写回之后再读右边，读到的是新值
+         （`a 是 a 加 3` 会显示成旧值 +6）。 */
+      const preDisplay = isAssign && !(covered && lastStep.value !== undefined) ? displayOf(walk, rawExprText || exprText, undefined) : '';
       let value, err = null, onlyFn = false;
       if (covered && lastStep.value !== undefined && !isAssign) value = lastStep.value;
       else {
@@ -835,7 +893,7 @@ window.AOC_STEP = (() => {
           }
         }
       }
-      let display = displayOf(walk, rawExprText || exprText, value);
+      let display = isAssign && preDisplay ? preDisplay : displayOf(walk, rawExprText || exprText, value);
       if (!display && (err || value === undefined)) {
         /* 整句 eval 失败（数组/矩阵、或 hanzi 别名只认 run 不认 eval）时，
            换成“打印一次”把值取回来，别让这一行变成空白。 */
@@ -881,11 +939,15 @@ window.AOC_STEP = (() => {
     // 不要留一个空面板：至少把整句算出的值摆出来，保证结果卡不是空的。
     if (!groups.length && !/^\s*(?:⍝|#)/.test(symCode)) {
       let value, err;
+      guardRef(rawCode || symCode);
       try { value = draft.eval(prefix + engineCode(rawCode || symCode)); }
       catch (e) { err = String(e && e.message || e); }
-      const display = displayOf(draft, rawCode || symCode, value);
+      const asg1 = String(rawCode || '').match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
+      const display = displayOf(draft, asg1 ? asg1[2].trim() : (rawCode || symCode), value);
+      restoreRefs();
       return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
     }
+    restoreRefs();
     return { groups, verified, live:true, total: nodes.length, truncated, ms: Math.round(performance.now() - started) };
   }
 
