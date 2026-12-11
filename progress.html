@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>129</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>130</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-11">2026-12-11</time><span>没名字的花括号函数也有结构了：尾巴带实参的只认花括号那一段，树画不了就交给骨架</span></h2>
+    <p>现象：<code>{s←0 ◇ {s加←乙}遍乙 ◇ s}1 2 3</code> 这一行，逐步面板里有代码对照、结果也对（6），可「结构」整块根本不出现——没有树，也没有骨架。同一类行都这样：没起名字的花括号函数，尾巴还跟着实参。</p>
+    <p>根因：三道闸门叠在一起。<b>①</b> 认函数体的正则要求「以 <code>}</code> 收尾」，<code>}1 2 3</code> 认不出来；<b>②</b> 没名字就没法在树里显示名字，<code>of</code> 直接返回空，结构面板连挂都不挂；<b>③</b> 就算挂上，树那头明说不认多语句、不认花括号套花括号，<code>{s←0 ◇ … ◇ s}</code> 两道都踩。骨架引擎其实是能画「一句一个盒子」的顺序流程的，只是这段料根本没递到它手上。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>先剥实参，再认花括号。</b>认函数体改从「第一个 <code>{</code> 找配对的 <code>}</code>」切，尾巴上的 <code>1 2 3</code> 不再挡路；取名字时认得以 <code>{</code> 开头就返回空名——以前会把 <code>{s</code> 当名字拿去引擎里查。</li>
+      <li><b>没名字也按函数处理。</b>结构入口见 <code>{</code> 开头就当函数字面量，只把花括号那一段交给引擎；有实参就在说明里挑明「后面跟着实参 1 2 3，结构只看花括号那一段」，不让人以为整行都算进去了。</li>
+      <li><b>骨架允许体内套体。</b>骨架取体也走同一套切法，<code>{s加←乙}遍乙</code> 这种内层函数当一个零件，按 <code>◇</code> 切成三句。树侧一个字没动：多语句、嵌套照样拒绝，宁可不出树，也不硬画一张假的。</li>
+      <li><b>「取自第几句」认得修改赋值。</b><code>s加←乙</code> 这种在原处改一下也算这一句写了 <code>s</code>，所以第三句的 <code>s</code> 标「取自 ②」，不会错标到第 ① 句。</li>
+    </ul>
+    <p>实测（0.1.229，本机 <code>localhost:8792</code> 真页面 + 真 wasm）：同一行现在出「结构」块，骨架是 入口 ↓ ① <code>s ← 0</code> ↓ ② <code>{s加←乙}遍乙</code> ↓ ③ <code>s</code>（取自 ②）↓ 出口。<code>{1 ◇ 2}0</code> 出两句的顺序骨架；<code>{ 甲 加 乙 }</code> 现在也挂结构，走试算树（<code>call</code>／<code>加</code>／<code>[1 3]</code>、<code>[2 4]</code> 那几枝）；起了名字的老写法 <code>bob 是 {aa加←乙 ◇ aa}</code> 骨架形状一字未变；<code>2 加 3</code> 这种纯算式仍然不挂结构。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-11">2026-12-11</time><span>分享页的第六张卡回来了，阿里云也跟着一条 start.sh 自动更新</span></h2>
