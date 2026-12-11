@@ -135,6 +135,7 @@
       <li><b>ssh 用公钥。</b>这把钥匙一次性装到服务器 root 的 <code>authorized_keys</code>（在宝塔终端里粘一条命令就成），之后不再需要 root 密码。</li>
     </ul>
     <p>实测：<code>publish_aliyun.py --dry-run</code> 报 10 个文件 1.3 MB；真跑一次传上去，<code>http://139.196.93.152/share.html</code> 变成「汉字 BPL 的六个站」、studio 卡在里面，<code>journey.html</code> 从 404 变 200，<code>index.html</code> 与本地 md5 完全一致（含 <code>stackExperimentDoc</code>、<code>clearExpDrafts</code> 两处新功能），<code>kb/step_panel.js?v=0.1.228</code>、<code>i18n/zh.json</code>、<code>vendor/purify.min.js</code> 全部 200。再跑一次报「已是最新（30 个文件 4.4 MB）」，<code>--force</code> 逐文件比完也是「没有一个不同」。</p>
+    <p>以后就这么用：改页面 → <code>bash start.sh</code> 两边一起更新；加站点卡片 → 改 <code>deploy/build_share_page.py</code> 的 sites 段再 start（别再只手改 <code>share.html</code>）；只想更新阿里云 → <code>python3 deploy/publish_aliyun.py</code>，先看要传什么就加 <code>--dry-run</code>。</p>
   </section>
 
   <section class="entry">
