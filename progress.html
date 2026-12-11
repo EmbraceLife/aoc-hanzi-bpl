@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>132</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>133</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,21 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-11">2026-12-11</time><span>代码没改就别再算：逐步面板搬进自己的演练会话，结果和结构树都按代码指纹存着，重跑与再打开一律读现成的</span></h2>
+    <p>现象：0.1.231 那版「借会话算完写回」只能把面板写脏的值还回去，起点还是整页跑完的终态。于是 <code>a 是 10</code> 之后，<code>a 是 a 加 3</code> 第一次展开还行，多开几次就 13、16、19 一路涨；<code>a加←3</code> 显示的是 3（右边那个加数），<code>s连&quot;d&quot;</code> 显示的是 <code>&quot;d&quot;</code>，可会话里的 <code>s</code> 明明已经是 <code>&quot;abcd&quot;</code>。看一次结果就多算一次，越看越不对。</p>
+    <p>根因：两个，互相独立。<b>①</b> 引擎一个模块实例背后只有一份全局工作区，<code>new Session()</code> 会把变量全清空，所以面板只能借页面正在用的那份会话——起点天生就是「整页跑完的终态」，每开一次还真的赋值一次。<b>②</b> 显示值取的是「赋值之前读等号右边」：对 <code>a 是 a 加 3</code> 恰好蒙对 13，但修改赋值 <code>a加←3</code> 的左边是 <code>a加</code>、右边只有 <code>3</code>，读出来就是 3。再加上运行结果缓存里挂着「会话改过几次」的门闩（跑了别的格子就失效重算），数字就一路往上叠。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>面板搬进自己的演练会话。</b>另外 import 一份引擎模块（带 <code>&amp;drill=1</code> 的独立 URL），配好同一份 wasm，然后 <code>new Session()</code>；按「这一格前面几格的代码」逐条重放进去，得到干净起点再算。页面会话一次都不碰，面板算脏也不还——反正本来就该扔。老式 script 里 <code>import(&#39;./engine/…&#39;)</code> 会被按 <code>kb/</code> 解析成 404，所以一律用 <code>new URL(…, document.baseURI)</code> 换成绝对地址。</li>
+      <li><b>练演的活排队跑。</b>「一个模块实例一份工作区」意味着两个面板同时展开会互相 reset，算出来的值时好时坏（真机上一度出现第三次展开是空的）。所有用到演练会话的动作串到一个 promise 队列里，一次只跑一个。</li>
+      <li><b>显示值改成「跑完读回左边那个变量」。</b>左边的名字整串先读一次，读不出值（抛错 / <code>undefined</code> / 半个函数）就从尾巴上逐字剥算子再读：<code>a加</code> → <code>a</code> 得 13，<code>s连</code> → <code>s</code> 得 <code>&quot;abcd&quot;</code>。标签也顺着从「赋给 a加」改成「赋给 a」。读不到才退回读右边。</li>
+      <li><b>代码没变就整块复用。</b>运行结果缓存去掉「会话改过几次」的门闩，改成只有「这段程序还是同一段、还是同一个会话世代」两条件；跑完顺手把「这一刻这些变量是多少」存成快照，命中时 <code>bind</code> 回去——后面几格看到的世界和当初一模一样，乱序跑也是同一个答案。逐步面板的结果按「这一行代码 + 前面几格代码」的指纹存，结构树连同它的小三角、点击摊开一起整块存，再打开只做搬运，连一次引擎调用都没有。</li>
+      <li><b>只有改了代码才真算。</b>改一个字、插一行、改前面某格，指纹就变了，缓存自然不命中，那才重新算一遍。</li>
+    </ul>
+    <p>实测（0.1.233，本机 <code>localhost:8792</code> 真页面）：<code>a 是 10</code> 之后 <code>a 是 a 加 3</code> 连按三次都是 13、重跑耗时 11–30 毫秒（命中缓存，引擎没动手）；中间插一格 <code>b 是 7</code> 再跑还是 13；同一格面板连开三次都是 13，第二次起不再计算；<code>a加←3</code> 显示 13、结构卡片「先 13 / 加」，连跑两次不变；<code>s 是 &quot;abc&quot;</code> 后 <code>s连&quot;d&quot;</code> 显示 <code>&quot;abcd&quot;</code>；<code>{s←0 ◇ {s加←乙}遍乙 ◇ s}1 2 3</code> 照样出结构 + 三句骨架 + 6；全程没有 pageerror，页面会话里的 <code>a</code>、<code>s</code> 一点没被面板动过。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-11">2026-12-11</time><span>逐步面板不再偷偷改你的变量：`a 是 a 加 3` 开一次面板就 +3，现在只读不写</span></h2>

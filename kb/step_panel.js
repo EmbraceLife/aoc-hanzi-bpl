@@ -13,8 +13,11 @@ window.AOC_STEP = (() => {
      0.1.230 起引擎的英文报错底下补一句人话（kb/err_hint.js）：串不能赋值、名字还没定义，
      都说清楚该改成什么写法，不再一句「可能这一格没跑过」糊过去。
      0.1.231 起借会话算完会把「自己吃自己」的赋值写回去（`a 是 a 加 3`），
-     开一次面板不再让 a 偷偷 +3；这一格刚跑过就直接读会话里的结果。 */
-  const VER = '0.1.231';
+     开一次面板不再让 a 偷偷 +3；这一格刚跑过就直接读会话里的结果。
+     0.1.232 起不再借用户的会话：面板自己 import 一份引擎（?drill=1）当「演练会话」，
+     每展开一次就从这一格之前重放一遍再算——a 是 10，那 `a 是 a 加 3` 永远是 13，
+     开几次都一样；顺手把修改赋值（`a加←3`、`s连"d"`）的显示值改成「左边那个变量跑完是多少」。 */
+  const VER = '0.1.233';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -560,6 +563,71 @@ window.AOC_STEP = (() => {
     return out;
   }
 
+  /* ── 演练会话：面板自己的那一份引擎 ─────────────────────────────
+     引擎一个模块实例背后只有一份全局工作区，`new Session()` 会把变量全清空，
+     所以面板不能在自己这摊上把页面正在用的那份冲掉（冲掉了，用户跑的 v、d 就全没了，
+     后面的格子立刻报「undefined name」）。办法是另 import 一份模块
+     （带 ?drill= 让浏览器给一个独立实例），每次展开都 new Session() 从头来：
+     先把这一格前面的代码重放一遍，再算这一行。
+     于是 `a 是 10` 之后，`a 是 a 加 3` 永远是 13——开一次面板 +3、再开又 +3 的老账一笔勾销，
+     而且用户的会话一根汗毛都不动。 */
+  let drillMod = null, drillWasm = null, drillSess = null, structSess = null, structKey = null;
+  const DRILL_BUDGET_MS = 4000;
+  async function openDrill() {
+    if (!drillMod) {
+      /* 这个文件是老式 script，import() 会拿它自己的 URL 当基准（会找成 kb/engine/…），
+         所以一律按页面的地址算成绝对 URL 再 import。 */
+      const murl = new URL(cfg.drillModule || './engine/basedpl_wasm.js', document.baseURI).href;
+      const wurl = new URL(cfg.drillWasm || './engine/bpl-core.wasm', document.baseURI).href;
+      const mod = await import(murl + (murl.indexOf('?') >= 0 ? '&' : '?') + 'drill=1');
+      if (!drillWasm) drillWasm = fetch(wurl).then(r => r.arrayBuffer()).then(b => new Uint8Array(b));
+      await mod.default({ module_or_path: await drillWasm });
+      try { mod.configure(location.href, m => console.warn('BPL·演练', m)); } catch (e) {}
+      drillMod = mod;
+    }
+    try { drillSess = new drillMod.Session(); } catch (e) { drillSess = null; }
+    return drillSess;
+  }
+  /* 把这一格前面的代码按顺序重放进去。前面某格自己报错就不硬算它，
+     后面照旧往下走（跟整页运行时一个脾气）。 */
+  function replayInto(sess, items) {
+    const prefix = cfg.prefix || '';
+    const t0 = performance.now();
+    for (const it of (items || [])) {
+      const code = String((it && it.code) || '');
+      if (!code.trim()) continue;
+      if (performance.now() - t0 > DRILL_BUDGET_MS) break;
+      try { sess.run(prefix + engineCode(code), () => {}); } catch (e) { /* 前面某格报错，跳过 */ }
+    }
+    return sess;
+  }
+  /* 左边的名字跑完现在是多少。`a加←3` 这种修改赋值的左边是「a 加」，
+     直接拿整串去读会读成半个函数；先整串读一次，读不出值就把尾巴上的算子剥掉再读。 */
+  const MODOP = '加减乘除连模幂交并或与取最';
+  function readBack(sess, left, prefix) {
+    const base = String(left || '').replace(/[←是\s]+$/g, '').trim();
+    if (!base || !/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(base)) return { name: '', value: undefined };
+    const B = BPL();
+    const tryName = nm => {
+      if (!nm) return { ok: false };
+      try {
+        const v = sess.eval(prefix + engineCode(nm));
+        if (v === undefined) return { ok: false };
+        if (B && B.isFn && B.isFn(v)) return { ok: false };   // 半个函数不是值
+        return { ok: true, value: v };
+      } catch (e) { return { ok: false }; }
+    };
+    const full = tryName(base);
+    if (full.ok) return { name: base, value: full.value };
+    let nm = base;
+    while (nm.length > 1 && MODOP.indexOf(nm[nm.length - 1]) >= 0) {
+      nm = nm.slice(0, -1);
+      const got = tryName(nm);
+      if (got.ok) return { name: nm, value: got.value };
+    }
+    return { name: base, value: undefined };
+  }
+
   /* trace 模式：Run 的时候每一行都算过了，值就在手上。
      这里不再开新会话、不再重放前缀，直接把那一行的值摆出来。 */
   function planFromTrace(tr, rawCode, symCode) {
@@ -594,10 +662,19 @@ window.AOC_STEP = (() => {
     if (!force && traceHeavy) return planFromTrace(tr, rawCode, symCode);
     /* 引擎的“会话”不是各自独立的工作区：它背后只有一份全局工作区，
        `new mod.Session()` 会把前一个会话里所有变量清空（实测）。
-       所以面板绝不许再开新会话，只能用页面正在用的那一个——
-       否则点一次逐步执行，用户跑的 v、d 全没了，后面的格子就报“undefined name”。 */
-    let live = null;
-    try { live = cfg.getLiveSession ? cfg.getLiveSession() : null; } catch (e) { live = null; }
+       所以绝不拿页面正在用的那份去试算——面板另开一个「演练会话」（见 openDrill），
+       每次从头重放这一格前面的代码，算完就丢，用户的变量一丝不动。 */
+    let live = null, drilled = false;
+    try { live = await openDrill(); } catch (e) { live = null; }
+    if (live) {
+      drilled = true;
+      structSess = live;
+      try { replayInto(live, seedItems); } catch (e) { /* 重放崩了也还能用空会话算这一行 */ }
+    } else {
+      /* 演练会话起不来（老浏览器、独立实例被拦）：退回借页面会话，靠下面的护栏兜着。 */
+      structSess = null;
+      try { live = cfg.getLiveSession ? cfg.getLiveSession() : null; } catch (e) { live = null; }
+    }
     if (!live) {
       /* 会话正被一格占着（或引擎没起来）：能看 trace 就看 trace，不再自己造会话。 */
       if (tr && tr.ready) return planFromTrace(tr, rawCode, symCode);
@@ -646,17 +723,16 @@ window.AOC_STEP = (() => {
     /* lite 解析器用 ASCII 占位名，引擎则直接用原始汉字和别名。
        两边长度通常一致；只有长度一致时才能按 span 切回原始代码。 */
     const rawOf = span => rawCps.length === cps.length ? rawCps.slice(span[0], span[1]).join('') : null;
-    /* ── 借会话算，但别把会话算脏 ──────────────────────────────────
-       面板没有独立工作区，只能用页面正在用的那一个会话（见上面那段说明）。
-       可赋值句一整句跑，就是一次真的赋值。碰上「自己吃自己」的写法——
-       `a 是 a 加 3`、`v ← v , 新`——每开一次面板就再叠一次：
-       10 开一次变 13，再开变 16，用户自己的 a 也跟着变。
-       所以这种行先把旧值记下来，整块算完再写回去。别的赋值（`a 是 10`、
-       `d 是 读文件 …`）重放出来是同一个值，写回去也是同一个值，不用管。 */
+    /* ── 护栏：万一只能用页面会话，也别把它算脏 ────────────────────
+       正常情况下面板算的是自己那份演练会话，写脏了直接丢就行。
+       只有演练会话起不来、退回借页面会话时，这条护栏才顶用：
+       碰上「自己吃自己」的写法（`a 是 a 加 3`、`v ← v , 新`），
+       每开一次面板就再叠一次，所以先把旧值记下来，算完再写回去。 */
     const NAME_RE = '[A-Za-z_\\u4e00-\\u9fff][A-Za-z0-9_\\u4e00-\\u9fff]*';
     const selfRefs = new Map();   // name -> { had, value }（value 是 JS 那边的描述）
     const mentions = (rhs, name) => new RegExp('(^|[^A-Za-z0-9_\\u4e00-\\u9fff])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9_\\u4e00-\\u9fff]|$)').test(rhs);
     const guardRef = line => {
+      if (drilled) return;   // 演练会话是一次性的，写脏了也不还
       const m = String(line || '').match(new RegExp('^\\s*(' + NAME_RE + ')\\s*(?:←|是)\\s*([\\s\\S]+)$'));
       if (!m || selfRefs.has(m[1])) return;
       if (!mentions(m[2], m[1])) return;
@@ -671,13 +747,6 @@ window.AOC_STEP = (() => {
       if (!Object.keys(put).length) return;
       try { live.bind(put); } catch (e) { /* 还写不回去就算了，不能让面板把自己搞崩 */ }
     };
-    /* 这一格的代码刚跑过、会话里现在就是它跑完的样子。
-       碰上「自己吃自己」的赋值（`a 是 a 加 3`），会话里已经是结果了，
-       再跑一遍等于又加一次——这时候只读那个名字，不算第二遍。 */
-    const ranCell = (() => {
-      try { return !!(cfg.rowLive && cfg.rowLive({ row: opts && opts.row, lang: opts && opts.lang, code: rawCode, start: opts && opts.start })); }
-      catch (e) { return false; }
-    })();
     const encoded = Bi() && Bi().planCode ? Bi().planCode(symCode, Array.from(names || []), Array.from(funcs || [])) : { code:symCode, names:Array.from(names || []), funcs:Array.from(funcs || []) };
     const plan = B.planProgram(encoded.code, encoded.names, encoded.funcs);
     if (plan.error) {
@@ -696,21 +765,8 @@ window.AOC_STEP = (() => {
         const text = cps.slice(ls, le).join('');
         if (!text.trim()) continue;
         const rawLine = rawCps.length === cps.length ? rawCps.slice(ls, le).join('') : text;
-        const asg1 = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
-        /* 刚跑过 + 只有这一行 + 自己吃自己：脚本已经叠过一次了，这里只读不算。 */
-        if (ranCell && lines.length === 1 && asg1 && mentions(asg1[2], asg1[1].trim())) {
-          let v;
-          try { v = walk.eval(prefix + engineCode(asg1[1].trim())); } catch (e) { v = undefined; }
-          groups.push({ span:[ls, le], text, rawText: rawLine, steps:[], value: v,
-            display: displayOf(walk, asg1[1].trim(), v), err: null, onlyFn: false, rest:0,
-            fallback:true, assign:true, assignName:asg1[1].trim(), fromRun:true });
-          continue;
-        }
-        guardRef(rawLine);
         const asg = rawLine.match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
-        /* 显示文本要「赋值之前」从等号右边读：等整句跑完再读，读到的已经是新值，
-           `a 是 a 加 3`（a 本来 10）会显示成 16，看着像凭空多了 3。 */
-        const preDisplay = asg ? displayOf(walk, asg[2].trim(), undefined) : '';
+        guardRef(rawLine);
         let value, err = null, onlyFn = false;
         try { value = walk.eval(prefix + engineCode(rawLine)); }
         catch (e) {
@@ -718,13 +774,20 @@ window.AOC_STEP = (() => {
           /* 这一行算出来是个函数：不是错，让它照常往下画（值由 run 显示出来）。 */
           if (isFnCross(msg)) onlyFn = true; else err = msg;
         }
+        /* 赋值句要的是「左边那个变量跑完是多少」，不是等号右边那一截。
+           `a加←3`（a 本来 10）右边只有 3，读右边就显示成 3；
+           `s连"d"` 右边是 "d"，读右边就显示成 "d"。整句跑完去读左边的名字才看得见 13 和 "abcd"。 */
+        let assignName = asg ? asg[1].trim() : '';
+        let display = '';
         if (!err && asg) {
-          try { value = walk.eval(prefix + engineCode(asg[1].trim())); } catch (e2) { /* 读不回来就算了 */ }
+          const rb = readBack(walk, asg[1], prefix);
+          if (rb.name) assignName = rb.name;
+          if (rb.value !== undefined) value = rb.value;
+          if (rb.name) display = displayOf(walk, rb.name, value);
         }
-        /* 要显示的文字只从等号右边拿：以前把整行再 run 一遍来取，等于又赋了一次值。 */
-        const display = asg ? preDisplay : displayOf(walk, rawLine, value);
+        if (!display) display = displayOf(walk, rawLine, value);
         groups.push({ span:[ls, le], text, rawText: rawLine, steps:[], value, display, err, onlyFn,
-          rest:0, fallback:true, assign: !!asg, assignName: asg ? asg[1].trim() : '' });
+          rest:0, fallback:true, assign: !!asg, assignName });
         if (err) break;
         if (late()) { truncated = k + 1; break; }
       }
@@ -732,13 +795,18 @@ window.AOC_STEP = (() => {
         let value, err, onlyFn = false;
         guardRef(rawCode || symCode);
         const asg0 = String(rawCode || '').match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
-        const preDisplay = asg0 ? displayOf(walk, asg0[2].trim(), undefined) : '';
         try { value = walk.eval(prefix + engineCode(symCode)); }
         catch (e) {
           const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
           if (isFnCross(msg)) onlyFn = true; else err = msg;
         }
-        const display = asg0 ? preDisplay : displayOf(walk, symCode, value);
+        let display = '';
+        if (asg0) {
+          const rb0 = readBack(walk, asg0[1], prefix);
+          if (rb0.value !== undefined) value = rb0.value;
+          if (rb0.name) display = displayOf(walk, rb0.name, value);
+        }
+        if (!display) display = displayOf(walk, symCode, value);
         restoreRefs();
         return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, onlyFn, rest:0, fallback:true }], verified:true, total:1 };
       }
@@ -869,9 +937,7 @@ window.AOC_STEP = (() => {
       /* 整句要跑原始写法：lite 规划用的 ASCII 占位名（α、ω…）在引擎里是保留符号，
          写成 α ← … 会报 “cannot be assigned here”，所以这里换回用户自己写的那段。 */
       const stmtText = rawOf([st, en]) || text;
-      /* 赋值句的显示文本要在写回之前读：写回之后再读右边，读到的是新值
-         （`a 是 a 加 3` 会显示成旧值 +6）。 */
-      const preDisplay = isAssign && !(covered && lastStep.value !== undefined) ? displayOf(walk, rawExprText || exprText, undefined) : '';
+      const leftRaw = isAssign ? (rawOf([st, exprSpan[0]]) || '') : '';
       let value, err = null, onlyFn = false;
       if (covered && lastStep.value !== undefined && !isAssign) value = lastStep.value;
       else {
@@ -882,18 +948,21 @@ window.AOC_STEP = (() => {
           if (isFnCross(msg)) onlyFn = true; else err = msg;
         }
         if (isAssign) {
-          /* 赋值句的 eval 返回值不是等号右边那个值；变量已经写进会话了，
-             去把它读回来即可——比再算一遍右边便宜得多。 */
+          /* 赋值句的 eval 返回值是「右边算出来那一截」，不是这一格最后落下的值。
+             变量已经写进会话了，去把它读回来——`a加←3` 要读的是 a，不是右边那个 3。 */
           if (ran) {
-            const vname = (rawOf([st, exprSpan[0]]) || '').replace(/[←是\s]+$/,'').trim();
-            if (vname) { try { value = walk.eval(prefix + engineCode(vname)); } catch (e2) { /* 读不回来就算了 */ } }
+            const rb0 = readBack(walk, leftRaw, prefix);
+            if (rb0.value !== undefined) value = rb0.value;
           } else if (!onlyFn) {
             /* 整句写不进会话时（个别名字和引擎保留名撞车），至少把右边算出来给人看。 */
             try { value = walk.eval(prefix + engineCode(rawOf(exprSpan) || exprText)); err = null; } catch (e3) {}
           }
         }
       }
-      let display = isAssign && preDisplay ? preDisplay : displayOf(walk, rawExprText || exprText, value);
+      const rbA = isAssign ? readBack(walk, leftRaw, prefix) : { name: '', value: undefined };
+      let display = '';
+      if (rbA.name) display = displayOf(walk, rbA.name, value);
+      if (!display) display = displayOf(walk, rawExprText || exprText, value);
       if (!display && (err || value === undefined)) {
         /* 整句 eval 失败（数组/矩阵、或 hanzi 别名只认 run 不认 eval）时，
            换成“打印一次”把值取回来，别让这一行变成空白。 */
@@ -914,7 +983,7 @@ window.AOC_STEP = (() => {
           span: isAssign ? [exprSpan[0], exprSpan[1]] : [st, en], ran: '', covered: false });
       }
       const shown = steps.filter(s => !s.hide).length;
-      const nameText = isAssign ? rawText.slice(0, exprSpan[0] - st).replace(/[←是\s]+$/,'').trim() : '';
+      const nameText = isAssign ? (rbA.name || leftRaw.replace(/[←是\s]+$/,'').trim()) : '';
       groups.push({ span: [st, en], text, rawText, exprText, rawExprText, assign: isAssign, assignName: nameText, steps, probes, value, display, err, onlyFn,
         covered: covered && lastStep.value !== undefined,
         rest: Math.max(0, mine.length - Math.max(shown, covered && lastStep.value !== undefined ? 1 : 0)) });
@@ -943,7 +1012,13 @@ window.AOC_STEP = (() => {
       try { value = draft.eval(prefix + engineCode(rawCode || symCode)); }
       catch (e) { err = String(e && e.message || e); }
       const asg1 = String(rawCode || '').match(/^(.*?)\s*(?:←|是)\s*([\s\S]+)$/);
-      const display = displayOf(draft, asg1 ? asg1[2].trim() : (rawCode || symCode), value);
+      let display = '';
+      if (asg1) {
+        const rb1 = readBack(draft, asg1[1], prefix);
+        if (rb1.value !== undefined) value = rb1.value;
+        if (rb1.name) display = displayOf(draft, rb1.name, value);
+      }
+      if (!display) display = displayOf(draft, asg1 ? asg1[2].trim() : (rawCode || symCode), value);
       restoreRefs();
       return { groups:[{ span:[0, cps.length], text:symCode, rawText:rawCode, steps:[], value, display, err, rest:0, fallback:true }], verified:true, total:1 };
     }
@@ -1101,14 +1176,17 @@ window.AOC_STEP = (() => {
      同样的东西再展开一次，直接把算好的结果画出来（连 trace 都不用看）。 */
   const planCache = new Map();
   const PLAN_CACHE_MAX = 24;
+  /* 画好的结构树也存一份：同一行代码再来一次就整块搬过去，不重跑引擎。 */
+  const structCache = new Map();
   function hashText(s) {
     let x = 2166136261;
     for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); }
     return (x >>> 0).toString(36);
   }
   function planKey(info, raw, seed) {
-    const seq = cfg.getStateSeq ? cfg.getStateSeq() : 0;
-    return [info.row, info.start, seq, hashText(raw), hashText((seed || []).map(s2 => String(s2.code || '')).join('\u0001'))].join('|');
+    /* 只认「这一行的代码 + 前面几格代码」：代码一个字没改，展开结果就该原样复用，
+       跟会话已经跑过多少格、跑过几次无关（演练会话每次都从同一个起点重放，结果只由代码决定）。 */
+    return [info.row, info.start, hashText(raw), hashText((seed || []).map(s2 => String(s2.code || '')).join('\u0001'))].join('|');
   }
   function rememberPlan(key, plan) {
     if (planCache.size >= PLAN_CACHE_MAX) planCache.delete(planCache.keys().next().value);
@@ -1129,7 +1207,16 @@ window.AOC_STEP = (() => {
     return btn;
   }
 
-  async function render(host, info, opts) {
+  /* 演练会话是「一个模块实例一份工作区」：两个面板同时展开会互相 reset，
+     算出来的值就会时好时坏。所以所有用演练会话的活排队跑，一次只跑一个。 */
+  let drillQ = Promise.resolve();
+  const withDrill = fn => {
+    const p = drillQ.then(fn, fn);
+    drillQ = p.then(() => {}, () => {});
+    return p;
+  };
+  function render(host, info, opts) { return withDrill(() => renderInner(host, info, opts)); }
+  async function renderInner(host, info, opts) {
     const body = host.querySelector('.stepBody');
     if (!body) return;
     const raw = String(info.code || '');
@@ -1142,7 +1229,14 @@ window.AOC_STEP = (() => {
     const seed0 = cfg.getSeed ? cfg.getSeed(info.row, raw, info.lang, info.start) : [];
     const key = planKey(info, raw, seed0);
     let plan = (!force && planCache.get(key)) || null;
-    if (plan) { drawPlan(plan, host, info, raw, symCode); addStructure(host, raw, info && info.bare); return; }
+    if (plan && structCache.has(key)) {
+      /* 代码一个字没改：结果和结构都原样搬回来，一处都不重算（不重放、不探测）。 */
+      drawPlan(plan, host, info, raw, symCode);
+      addStructure(host, raw, info && info.bare, key);
+      return;
+    }
+    /* 结果有、结构还没有（缓存被清过之类）：这一行照正常流程再算一次，顺手把结构也画上。 */
+    plan = null;
     body.innerHTML = '<div class="stepNote">正在展开这一步…</div>';
     try {
       const seed = seed0;
@@ -1175,28 +1269,52 @@ window.AOC_STEP = (() => {
     }
     if (!plan) { body.replaceChildren(note('该代码的逐步展开暂不可用。结果照常显示。')); return; }
     try { host.__plan = plan; } catch (e) {}
+    /* 走「读上次跑完的记录」这条路时没有会话：结构树要拿样值真跑一遍，
+       这里补一个演练会话（前面几格重放进去），否则结构要等第二次打开才出现。 */
+    if (!structSess || structKey !== key) {
+      try {
+        const live = await openDrill();
+        if (live) { structSess = live; structKey = key; replayInto(live, seed0 || []); }
+      } catch (e) { structSess = null; structKey = null; }
+    }
+    /* 这个会话是「这一行 + 这段前文」的，认个门牌号，别拿别人的会话去探结构。 */
+    if (structSess) structKey = key;
     if (!plan.fromTrace) rememberPlan(key, plan);
     drawPlan(plan, host, info, raw, symCode);
-    addStructure(host, raw, info && info.bare);
+    addStructure(host, raw, info && info.bare, key);
   }
 
   /* ── 结构树：只挂在「名字 是 …」这种定义/赋值行、以及「这一行本身就是函数」的行上 ──
      别的行一根汗毛都不动。树由引擎画（trees 开关临时打开又关回），
-     所以这里只借“正在用的那个会话”，有别的格在跑就先不画。 */
-  function addStructure(host, raw, bare) {
+     跑在面板自己的演练会话上，不碰页面正在用的那一份。 */
+  function addStructure(host, raw, bare, key) {
     const body = host && host.querySelector('.stepBody');
     if (!body) return;
     const old = body.querySelector('.stepStruct');
     if (old) old.remove();
     const TREE = window.AOC_TREE;
     if (!TREE) return;
-    let live = null;
-    try { live = cfg.getLiveSession ? cfg.getLiveSession() : null; } catch (e) { live = null; }
+    /* 画过就存一份：同一个 key（同一行代码 + 同样的前文）再来一次，直接把这棵画好的树搬过来，
+       事件、小三角、点击摊开都还在，一点计算都不用重做。 */
+    if (key && structCache.has(key)) {
+      const cached = structCache.get(key);
+      body.append(cached);
+      return;
+    }
+    /* 结构树也用演练会话：它要拿样值真跑一遍（把 { … } 当函数调用），
+       跑在页面会话上一样有把变量算脏的风险；演练会话算完就丢，最干净。 */
+    let live = (structSess && structKey === key) ? structSess : null;
+    if (!live && drillMod) { try { live = new drillMod.Session(); } catch (e) { live = null; } }
+    if (!live) { try { live = cfg.getLiveSession ? cfg.getLiveSession() : null; } catch (e) { live = null; } }
     if (!live) return;
     let out = null;
     try { out = TREE.of(live, cfg.prefix || '', raw, { bare: !!bare }); } catch (e) { out = null; }
     if (!out) return;
     const block = h('div', { class: 'stepStruct' });
+    if (key) {
+      if (structCache.size >= 24) structCache.delete(structCache.keys().next().value);
+      structCache.set(key, block);
+    }
     block.append(h('div', { class: 'stepStructHead' }, '结构'));
     /* 树是前端画的：只把每行的「枝位 + 名字」交给 CSS，线由边框生成，
        这样行高放开给汉字，竖线也不会断。 */

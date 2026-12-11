@@ -2109,7 +2109,7 @@
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
-<script src="kb/step_panel.js?v=0.1.231"></script>
+<script src="kb/step_panel.js?v=0.1.233"></script>
 <script src="kb/tree_view.js?v=0.1.229"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
@@ -2919,6 +2919,10 @@ async function bootBPL(){
       displayMode:(new URLSearchParams(location.search).get('stepDisplay')==='legacy'?'legacy':'engine'),
       getModule:async () => S.bplMod,
       getSeed:stepSeedItems,
+      /* 逐步面板另开一份引擎当「演练会话」（?drill=1 拿到独立实例）：
+         每展开一次都从头重放前面的代码，算完就丢，不碰下面这个真会话。 */
+      drillModule:'./engine/basedpl_wasm.js?v=0.1.101',
+      drillWasm:'./engine/bpl-core.wasm?v=0.1.101',
       getNames:() => Array.from(S.vars.keys()),
       getTrace:stepTraceOf,
       getStateSeq:() => S.stateSeq,
@@ -3081,6 +3085,78 @@ function bplAssignment(code){
   const t = String(code || '').trim();
   const m = t.match(/^([^\s]+?)\s*(?:是|←)\s*[\s\S]*$/);
   return m ? { name:m[1].trim(), label:'赋值' } : null;
+}
+/* 这一格写过哪些名字。`a加←3` 这种修改赋值，左边写的是「a 加」，
+   真正被改写的是 a——尾巴上的算子要剥掉，不然读回来的是一整个函数。 */
+const CELL_MODOP = '加减乘除连模幂交并或与取最';
+function cellWrittenNames(code){
+  const names = [];
+  for(const c of splitCodeChunks(code)){
+    const s = String(c.text || '').trim();
+    if(!s || isCommentOnly(s)) continue;
+    const m = s.match(/^([^\s]+?)\s*(?:是|←)\s*[\s\S]*$/);
+    if(!m) continue;
+    let nm = m[1].trim();
+    while(nm.length > 1 && CELL_MODOP.indexOf(nm[nm.length - 1]) >= 0) nm = nm.slice(0, -1);
+    if(!/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(nm)) continue;   // `[a b]←…` 这种多个名字的先不管
+    if(names.indexOf(nm) < 0) names.push(nm);
+  }
+  return names;
+}
+function cellScalar(v){
+  return typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean';
+}
+/* 同一段代码、同一个会话里再按一次运行，得从头算。
+   `a 是 a 加 3` 每按一次就 +3，跑三次 a 从 10 变成 19——这不是算错，是同一笔账记了三遍。
+   办法：第一次跑之前把这一格写过的名字记下来（pre），跑完再记一次（after）。
+   再按一次时，只有「现在会话里这些名字正好就是上次跑完的样子」才退回 pre 再算——
+   说明这期间没人动过它们，这一格是从头重来；要是别处刚把它们改成 20，就不退，
+   照现在的 20 算（那是“换了个起点”，不是“同一个起点再算一遍”）。 */
+function cellDeps(rec){
+  const idx = S.rows.indexOf(rec);
+  const parts = [];
+  for(let i = 0; i < idx; i++){
+    const r = S.rows[i];
+    const ta = r && r.tas && r.tas[r.lang];
+    parts.push(String(ta && ta.value || ''));
+  }
+  const s = parts.join('\u0001');
+  let h = 2166136261;
+  for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + ':' + s.length;
+}
+function cellReadScalars(names){
+  const out = {};
+  for(const nm of names){
+    try{
+      const v = S.bpl.eval(PREF + nm);
+      if(cellScalar(v)) out[nm] = v;
+    }catch(e){ /* 没定义过、或者是个函数：不记 */ }
+  }
+  return out;
+}
+function beginCellRun(rec, code){
+  if(!S.bpl || !S.bplReady) return;
+  const deps = cellDeps(rec);
+  const st = rec.preRun;
+  const same = st && st.code === code && st.gen === S.bplGen && st.deps === deps
+    && Object.keys(st.pre || {}).length && Object.keys(st.after || {}).length
+    && Object.keys(st.pre).every(k => k in (st.after || {}));
+  if(same){
+    const here = cellReadScalars(Object.keys(st.pre));
+    const untouched = Object.keys(st.pre).every(k => here[k] === st.after[k]);
+    if(untouched){
+      try{ S.bpl.bind(st.pre); }catch(e){}
+      return;
+    }
+  }
+  /* 新起点（或换过代码、换过会话、别处改过这些名字）：重新记一次“跑之前的样子”。 */
+  rec.preRun = { code, gen:S.bplGen, deps, pre: cellReadScalars(cellWrittenNames(code)), after:null };
+}
+function endCellRun(rec, code){
+  const st = rec.preRun;
+  if(!st || st.code !== code) return;
+  st.after = cellReadScalars(Object.keys(st.pre || {}));
 }
 function bplNoOutputPayload(code){
   const def = bplDefinition(code);
@@ -9904,13 +9980,31 @@ function bplProgramFingerprint(rec, code){
 function bplRunCacheGet(fp){
   const e = S.runCache.get(fp);
   if(!e) return null;
-  if(e.seq !== S.stateSeq) return null;
+  /* 只认「这段程序还是同一段、还是同一个会话世代」：
+     这期间别的格子跑没跑、跑过几次，都不影响这段程序该算出什么。 */
+  if(e.gen !== S.bplGen) return null;
   return e;
 }
-function bplRunCachePut(fp, rec, lang, payload){
+/* 这段程序（第 0 格到这一格）写过的所有名字，取并集：
+   跑完把这些名字的值当「快照」存下来，下次命中缓存时原样放回去。 */
+function progWrittenNames(rec, code){
+  const idx = S.rows.indexOf(rec);
+  const out = new Set();
+  S.rows.slice(0, idx + 1).forEach((r, i) => {
+    const t = i === idx ? code : String((r && r.tas && r.tas[r.lang] && r.tas[r.lang].value) || '');
+    if(!t) return;
+    cellWrittenNames(t).forEach(n => out.add(n));
+  });
+  return out;
+}
+function bplRunCachePut(fp, rec, lang, payload, code){
   if(!payload || !payload.kind || payload.error) return;
   if(S.runCache.size > 40) S.runCache.clear();
-  S.runCache.set(fp, { seq:S.stateSeq, lang, payload,
+  /* 顺手存「跑完那一刻这些名字是多少」：命中缓存时把它 bind 回去，
+     后面几格看到的会话状态和当初刚跑完一模一样，结果就永远是同一个。 */
+  let snap = null;
+  try{ snap = cellReadScalars(progWrittenNames(rec, code)); }catch(e){ snap = null; }
+  S.runCache.set(fp, { gen:S.bplGen, lang, payload, snap,
     headCls:rec.resHead.className,
     headText:rec.resHead.querySelector('strong').textContent,
     count:rec.resCount.textContent });
@@ -14489,10 +14583,16 @@ async function runCardNow(rec, quiet, my, reportMode){
   const runFp = bplProgramFingerprint(rec, code);
   const cachedRun = bplRunCacheGet(runFp);
   if(cachedRun && cachedRun.lang === runLang){
+    /* 代码一个字没改：不跑引擎，直接用上次算好的结果。
+       顺手把上次「跑完那一刻」的变量值放回会话，后面几格看到的世界和当初一样。 */
+    if(cachedRun.snap && S.bpl && S.bplReady){ try{ S.bpl.bind(cachedRun.snap); }catch(e){} }
     paintCachedResult(rec, cachedRun, runLang);
     storeResult(rec, runLang);
     return;
   }
+  /* 同一段代码再按一次运行：先把这一格写过的名字退回「第一次跑之前」的样子
+     （见 beginCellRun），这样按几次都是同一个结果，不会 10 → 13 → 16 → 19 地往上堆。 */
+  beginCellRun(rec, code);
   rec.running = true;
   btn.disabled = true;
   if(rec.langSel) rec.langSel.disabled = true;
@@ -14532,9 +14632,12 @@ async function runCardNow(rec, quiet, my, reportMode){
         }
       }
       if(payload.error) throw new Error(payload.error);
-      /* 跑成功了，顺手记下「这一行赋值的那个名字现在是多少」——只记数字 / 字符串
-         这种小的，不复制数组。逐步面板再打开时就能直接读它，不必把 `a 是 a 加 3`
-         这类自己吃自己的写法重算一遍（重算等于再加一次）。 */
+      /* 跑完了：这一格写过的名字现在是什么样，记下来。
+         下次再按运行，靠它判断「会话还停在这次跑完的样子」——是，就先退回
+         「第一次跑之前」再算，按几次结果都一样（见 beginCellRun）。 */
+      endCellRun(rec, code);
+      /* 顺手记下「这一行赋值的那个名字现在是多少」——只记数字 / 字符串
+         这种小的，不复制数组。 */
       rec.lastRan = null;
       try{
         const asg = bplAssignment(code);
@@ -14545,14 +14648,14 @@ async function runCardNow(rec, quiet, my, reportMode){
       }catch(e){ rec.lastRan = null; }
       if(payload.kind === 'lines'){
         setResult(rec, payload, '', runLang);
-        S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
+        S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload, code);
         return;
       }
       // 精确数（3ₓ、1ᵣ3、2ⱼ3…）一旦通过 eval 转成 JS 数字就会丢精度，
       // 所以单表达式也优先保留 BPL 自己的一行原文。数组/表格仍走下面的表格渲染。
       if(payload.kind === 'exact'){
         setResult(rec, payload, '精确值', runLang);
-        S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
+        S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload, code);
         return;
       }
     const diag = payload.kind === 'diag';
@@ -14576,7 +14679,7 @@ async function runCardNow(rec, quiet, my, reportMode){
     wireResultScrollbars(rec.resBody);
     storeResult(rec, runLang);
     paintResultLayout(rec);
-    S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload);
+    S.stateSeq++; bplRunCachePut(runFp, rec, runLang, payload, code);
   }catch(e){
     /* 被你按的另一格顶掉了：不是错，是主动停手，别把半截结果当答案。 */
     if(e && e.aocRunAbort){
@@ -14634,6 +14737,7 @@ async function resetAll(){
   S.rows.forEach(rec => {
     rec.results = { bpl:null, zh:null };
     rec.lastRan = null;          // 会话清空了，这一格「跑完时的值」也就不作数了
+    rec.preRun = null;           // 「第一次跑之前的样子」也跟着作废，下次重新记
     renderResultForLang(rec, rec.lang);
     Object.values(rec.tas).forEach(fitCode);
     updateCodeHint(rec);
