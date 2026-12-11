@@ -9,8 +9,10 @@ window.AOC_STEP = (() => {
      0.1.228 起试算树的样值可以自己填：卡上两个小框（吃哪个参数才给哪个框）+「试算一次」，
      填坏了退回自动挑的那组并说明原因；每张卡按源码记住自己那组，刷新不重置。
      0.1.229 起没起名字的花括号函数（含尾巴带实参的 `{ … } 1 2 3`）也挂结构：
-     树画不了就给骨架，一句一个盒子。 */
-  const VER = '0.1.229';
+     树画不了就给骨架，一句一个盒子。
+     0.1.230 起引擎的英文报错底下补一句人话（kb/err_hint.js）：串不能赋值、名字还没定义，
+     都说清楚该改成什么写法，不再一句「可能这一格没跑过」糊过去。 */
+  const VER = '0.1.230';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1523,7 +1525,12 @@ window.AOC_STEP = (() => {
         /* 一个调用都没算出来，又没值可画：把真实原因写出来，
            而不是只留一句“还有 N 个调用没显示”。 */
         if (g.err && !visSteps.length && !g.display && g.value === undefined) {
-          list.append(stepNote(`这一步没算出来：${g.err}。这句写法引擎不认，或者这一格还没在当前会话里跑过（先按 ⌘↵ 跑一次）。`));
+          /* 引擎的英文报错单独成一句，底下再补一句人话：它认可怎么写、或者缺了哪一步。
+             kb/err_hint.js 认不出来的，才退回那句「可能没跑过」的老话。 */
+          let hint = '';
+          try { hint = window.AOC_ERRHINT ? window.AOC_ERRHINT(g.err, raw) : ''; } catch (e) { hint = ''; }
+          list.append(stepNote(`这一步没算出来：${String(g.err).split('\n')[0]}。`
+            + (hint || '这句写法引擎不认，或者这一格还没在当前会话里跑过（先按 ⌘↵ 跑一次）。')));
           return;
         }
         /* 整句的值已经画出来了就不再提“还有 N 个调用没显示”：

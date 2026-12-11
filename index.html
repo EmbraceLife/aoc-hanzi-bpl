@@ -500,6 +500,7 @@
   .lineItem pre{margin:0;white-space:pre-wrap;font:12.5px/1.65 var(--mono);color:#3b352b;background:#fbf8ef;border:1px solid #ece4d4;border-radius:8px;padding:8px 10px;overflow:auto}
   .linesWrap.aligned .lineItem pre{white-space:pre;overflow-x:auto;font-variant-numeric:tabular-nums}
   .errBox{white-space:pre-wrap;font:12px/1.6 var(--mono);color:#7f2f24;background:#fbefeb;border:1px solid #eccdc3;border-radius:8px;padding:9px 11px}
+  .errHint{margin-top:7px;padding-top:7px;border-top:1px dashed rgba(127,47,36,.25);font:12px/1.75 var(--sans);color:#5b4636;white-space:normal}
   .diagWrap{display:flex;flex-direction:column;gap:9px}
   .diagItem{border:1px solid #ece4d4;border-radius:9px;background:#fffdf8;overflow:hidden}
   .diagItem.bad{border-color:#eccdc3;background:#fdf7f4}
@@ -2107,7 +2108,8 @@
 <script src="kb/kb.js?v=0.1.223"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
-<script src="kb/step_panel.js?v=0.1.229"></script>
+<script src="kb/err_hint.js?v=0.1.230"></script>
+<script src="kb/step_panel.js?v=0.1.230"></script>
 <script src="kb/tree_view.js?v=0.1.229"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
@@ -2591,6 +2593,13 @@ document.addEventListener('change', e => {
 
 function escapeHtml(v){
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+/* 引擎的英文报错底下再补一句人话：它认可怎么写、或者缺了哪一步。
+   kb/err_hint.js 认不出来的错误就一个字都不加，照原样显示引擎的话。 */
+function errHintHTML(err, code){
+  let t = '';
+  try { t = window.AOC_ERRHINT ? window.AOC_ERRHINT(err, code) : ''; } catch(e) { t = ''; }
+  return t ? `<div class="errHint">${escapeHtml(t)}</div>` : '';
 }
 function inlineMd(v){
   return escapeHtml(v).replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -10992,7 +11001,7 @@ function alignNumericLines(lines){
 function renderPayloadCore(p, meta){
 
   if(!p) return '<div class="placeholder">没有结果。</div>';
-  if(p.error) return `<div class="errBox">${escapeHtml(p.error)}</div>`;
+  if(p.error) return `<div class="errBox">${escapeHtml(p.error)}${errHintHTML(p.error, p.code || '')}</div>`;
   if(p.kind === 'definition' || p.kind === 'fnval') return `<div class="diagWrap">${renderDefinitionItem({ start:1, end:1, code:p.code || '', payload:p }, meta)}</div>`;
   if(p.kind === 'diag'){
     const items = p.items || [];
@@ -11009,7 +11018,7 @@ function renderPayloadCore(p, meta){
       const codeBit = snippet ? `<code class="diagCode" title="${escapeHtml(snippet)}">${escapeHtml(snippet)}</code>` : '';
       if(it.error){
         h += `<div class="diagItem bad" data-line-start="${it.start}" data-line-end="${it.end}"><div class="diagHead"><span class="diagLeft"><span class="diagLabel">${where}</span>${codeBit}</span><b>出错</b></div>`
-          + `<div class="diagVal"><div class="errBox">${escapeHtml(it.error)}</div></div></div>`;
+          + `<div class="diagVal"><div class="errBox">${escapeHtml(it.error)}${errHintHTML(it.error, it.code || '')}</div></div></div>`;
         return;
       }
       if(it.payload && (it.payload.kind === 'definition' || it.payload.kind === 'noout' || it.payload.kind === 'fnval')){ h += renderDefinitionItem(it, meta); return; }
