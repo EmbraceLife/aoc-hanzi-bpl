@@ -7720,6 +7720,91 @@ async function loadSharedFromQuery(){
   }
 }
 
+/* ── BPL Learning Journey：从笔记文件夹载入 ──────────────────────
+   和 Gist 分享走同一套解析：fetch 文本 → parseExperimentDoc → 打开成 demo 草稿。
+   本地/阿里云上先取站点静态目录 user_levels/；取不到（比如 GitHub Pages 没带关卡内容）
+   再回落公开学习仓库的 raw 文件。路径白名单只认这两个文件夹。 */
+const JOURNEY_RAW_BASE = 'https://raw.githubusercontent.com/EmbraceLife/bpl-learning-journey/main/';
+const JOURNEY_REL_RE = /^user_levels\/(bpl_experiments|bpl_repo_exp)\/[^/]+\.exp\.md$/i;
+const JOURNEY_LABELS = { bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例' };
+
+function journeyRelSafe(rel){
+  const r = String(rel || '').trim();
+  if(!JOURNEY_REL_RE.test(r)) throw new Error('笔记路径不合法：' + r);
+  return r;
+}
+
+async function fetchJourneyText(rel){
+  const safe = journeyRelSafe(rel);
+  const local = await fetch(encodeURI(safe), { cache:'no-store' }).catch(() => null);
+  if(local && local.ok) return await local.text();
+  const remote = await fetch(JOURNEY_RAW_BASE + encodeURI(safe), { cache:'no-store' });
+  if(!remote.ok) throw new Error('远程读取失败 HTTP ' + remote.status);
+  return await remote.text();
+}
+
+function journeyRowsFromExp(exp){
+  return (exp.rows && exp.rows.length ? exp.rows : [exp.row]).filter(Boolean)
+    .map(r => Object.assign({}, r, { study:false }));
+}
+
+async function openJourneyDoc(doc, sourceRel){
+  doc.isPublic = true;
+  doc.sharedFrom = sourceRel ? JOURNEY_RAW_BASE + sourceRel : '';
+  S.demoDoc = doc;
+  await openUserDoc(doc, { demo:true, sandbox:true, autoRun:false });
+  const status = $('#studyStatus');
+  if(status) status.textContent = `学习笔记 · ${doc.title} · ${S.rows.length} 个代码格；可临时改代码，改动不会保存。`;
+  setPanelOpen('study', false, false);
+  return doc;
+}
+
+async function loadJourneyDoc(rel){
+  const safe = journeyRelSafe(rel);
+  const exp = parseExperimentDoc(await fetchJourneyText(safe));
+  const doc = experimentDocFromParsed(exp);
+  return await openJourneyDoc(doc, safe);
+}
+
+async function loadJourneyFolder(folder, files){
+  const safeFiles = (files || []).map(journeyRelSafe);
+  const rows = [];
+  let lastExp = null;
+  for(const rel of safeFiles){
+    const exp = parseExperimentDoc(await fetchJourneyText(rel));
+    lastExp = exp;
+    rows.push(...journeyRowsFromExp(exp));
+  }
+  if(!rows.length) throw new Error('这个文件夹里没有可读的代码格。');
+  const label = JOURNEY_LABELS[folder] || folder;
+  const title = `${label} · ${rows.length} 格`;
+  const doc = {
+    v:1, id:(lastExp && lastExp.id) || newUserDocId(), no:nextUserDocNo(),
+    title, expOnly:true, stacked:true,
+    problem:{ year:0, day:0, url:'', title, isExperiment:true,
+      statement:'', statement2:'', sample:'', sample_var:'s', sample_mode:'lines', sample_answer:'',
+      input:'', input_var:'d', input_mode:'lines', input_answer:'', code:[] },
+    rows, summary:'', animations:[], created:docNow(), updated:docNow(), hash:'', exportedHash:'',
+  };
+  doc.hash = docContentHash(doc);
+  return await openJourneyDoc(doc, 'user_levels/' + folder);
+}
+
+async function loadJourneyFromQuery(){
+  const q = new URLSearchParams(location.search);
+  const rel = (q.get('journey') || '').trim();
+  if(rel){ await loadJourneyDoc(rel); return true; }
+  const folder = (q.get('journeyFolder') || '').trim();
+  if(folder){
+    let files = [];
+    try{ files = JSON.parse(q.get('files') || '[]'); }catch(e){ files = []; }
+    if(!Array.isArray(files) || !files.length) throw new Error('整文件夹载入缺少文件清单。');
+    await loadJourneyFolder(folder, files);
+    return true;
+  }
+  return false;
+}
+
 const PUBLIC_DEMO_URL = 'content/demo/demo.aoc.md';
 const PUBLIC_DEMO_ID = 'aoc-demo-2025-day1';
 
@@ -15189,15 +15274,24 @@ async function boot(){
   }
   await loadUserDocs();
   const sharedLoaded = await loadSharedFromQuery();
-  let restoredUserDoc = false;
+  let journeyLoaded = false;
   if(!sharedLoaded){
+    try{
+      journeyLoaded = await loadJourneyFromQuery();
+    }catch(e){
+      toast('学习笔记载入失败：' + (e && (e.message || e) || '未知错误'), true);
+    }
+  }
+  const openedFromQuery = sharedLoaded || journeyLoaded;
+  let restoredUserDoc = false;
+  if(!openedFromQuery){
     try{
       restoredUserDoc = await restoreCurrentUserDoc();
     }catch(e){
       toast('恢复我的关卡失败：' + String(e.message || e), true);
     }
   }
-  if(sharedLoaded){
+  if(openedFromQuery){
     S.workspaceReady = true;
     renderDocList();
     /* 读态只看代码，一格都不跑：以前这里会把整篇 Study 自动跑一遍，

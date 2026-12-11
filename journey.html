@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>BPL Learning Journey · 我的学习笔记</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f6f3ec'/%3E%3Cpath d='M6 24 L24 8' stroke='%23b4522a' stroke-width='2.4' fill='none'/%3E%3Ccircle cx='9' cy='9' r='2.2' fill='%232e7d63'/%3E%3Ccircle cx='23' cy='23' r='2.2' fill='%232e7d63'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f6f3ec; --card:#fffdf8; --ink:#1b1a17; --muted:#78726a;
+    --line:#ddd5c7; --accent:#b4522a; --green:#2e7d63;
+    --mono:"SF Mono","Cascadia Mono","Menlo","Consolas",monospace;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink)}
+  body{font-family:var(--sans);font-size:15px;line-height:1.8;
+    background-image:radial-gradient(760px 420px at 16% -10%,rgba(180,82,42,.10),transparent 62%),
+                     radial-gradient(700px 380px at 94% 0%,rgba(46,125,99,.08),transparent 64%);
+    background-attachment:fixed}
+  a{color:var(--accent);text-decoration:none;text-underline-offset:3px}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:860px;margin:0 auto;padding:34px 22px 90px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:30px;
+    font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--muted)}
+  .top nav{display:flex;gap:8px;flex-wrap:wrap}
+  .back{padding:7px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:rgba(255,255,255,.72)}
+  .back:hover{color:var(--ink);border-color:rgba(180,82,42,.5);text-decoration:none}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--accent);margin:0 0 10px}
+  h1{font-size:clamp(28px,6vw,40px);line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;font-weight:600}
+  .lead{color:#4d4942;font-size:15.5px;margin:0 0 22px;max-width:62em}
+  .lead b{color:var(--ink)}
+  .jfolder{background:rgba(255,253,248,.82);border:1px solid var(--line);border-radius:14px;
+    margin:14px 0;overflow:hidden}
+  .jfolder>summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer;
+    padding:15px 18px;list-style:none}
+  .jfolder>summary::-webkit-details-marker{display:none}
+  .jfolder>summary::before{content:"▸";color:var(--accent);font-family:var(--mono);font-size:14px;
+    transition:transform .15s ease}
+  .jfolder[open]>summary::before{transform:rotate(90deg)}
+  .fName{font-size:17px;font-weight:600;letter-spacing:.01em}
+  .fCount{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:#fff}
+  .loadAll{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:7px 13px;
+    border:1px solid rgba(46,125,99,.45);border-radius:999px;background:#f2f8f4;color:var(--green);
+    font:12px/1.3 var(--mono);cursor:pointer;white-space:nowrap}
+  .loadAll:hover{background:#e6f1ea;text-decoration:none}
+  .fileList{margin:0;padding:4px 18px 14px 34px}
+  .fileList li{margin:9px 0;color:#4f4a43}
+  .fileList a{font-weight:600;font-size:15px;color:var(--ink)}
+  .fileList a:hover{color:var(--accent);text-decoration:none}
+  .fileMeta{display:block;font-family:var(--mono);font-size:10.5px;color:#8c8271;line-height:1.6}
+  .empty{padding:10px 0 14px;color:var(--muted);font-size:13px}
+  .foot{margin-top:30px;font-size:12px;color:var(--muted);line-height:1.8}
+  .foot code{font-family:var(--mono);font-size:.92em;background:#f2ece0;border:1px solid #e7dece;
+    border-radius:4px;padding:1px 4px;color:#3d3831}
+  @media (max-width:560px){
+    .wrap{padding-top:24px}
+    .jfolder>summary{padding:13px 15px}
+    .loadAll{margin-left:0}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>BPL LEARNING JOURNEY · 汉字 BPL</div>
+    <nav>
+      <a class="back" href="share.html">返回分享库</a>
+      <a class="back" href="index.html">打开解题页</a>
+    </nav>
+  </div>
+
+  <p class="kicker">MY LEARNING NOTES</p>
+  <h1>BPL 学习笔记全览</h1>
+  <p class="lead">这里按文件夹收着我练汉字 BPL 的笔记。<b>点一篇笔记</b>，解题页只载入那一格代码；
+    点文件夹头上的<b>「整文件夹载入」</b>，确认后会把这一夹全部代码格一起接进解题页。
+    内容和公开仓库 <code>bpl-learning-journey</code> 保持同步，每次跑完 <code>bash start.sh</code> 自动更新。</p>
+
+  <div id="folders"><details class="jfolder" open><summary><span class="fName">练习实验 · Experiments</span><span class="fCount">16 篇</span><button type="button" class="loadAll" data-folder="bpl_experiments" data-files="[&quot;user_levels/bpl_experiments/fork-叉-讲透.exp.md&quot;,&quot;user_levels/bpl_experiments/prefs-精确值.exp.md&quot;,&quot;user_levels/bpl_experiments/上-下-吃透.exp.md&quot;,&quot;user_levels/bpl_experiments/创建你的汉字-BPL.exp.md&quot;,&quot;user_levels/bpl_experiments/包-讲透.exp.md&quot;,&quot;user_levels/bpl_experiments/单-组-数.exp.md&quot;,&quot;user_levels/bpl_experiments/吃透-表.exp.md&quot;,&quot;user_levels/bpl_experiments/同-等-遍-讲透.exp.md&quot;,&quot;user_levels/bpl_experiments/大-小-加减乘-活用.exp.md&quot;,&quot;user_levels/bpl_experiments/套娃与括号-承.exp.md&quot;,&quot;user_levels/bpl_experiments/展-属-吃透.exp.md&quot;,&quot;user_levels/bpl_experiments/承-吃透全.exp.md&quot;,&quot;user_levels/bpl_experiments/数-形-对比.exp.md&quot;,&quot;user_levels/bpl_experiments/段-讲透.exp.md&quot;,&quot;user_levels/bpl_experiments/进-达-次.exp.md&quot;,&quot;user_levels/bpl_experiments/遍-复-吃透.exp.md&quot;]">整文件夹载入（16 格）</button></summary><ul class="fileList"><li><a href="index.html?journey=user_levels/bpl_experiments/fork-叉-讲透.exp.md">fork·叉·讲透</a><span class="fileMeta">fork-叉-讲透.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/prefs-精确值.exp.md">prefs·精确值</a><span class="fileMeta">prefs-精确值.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/上-下-吃透.exp.md">上·下·吃透</a><span class="fileMeta">上-下-吃透.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/创建你的汉字-BPL.exp.md">创建你的汉字 BPL</a><span class="fileMeta">创建你的汉字-BPL.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/包-讲透.exp.md">包·讲透</a><span class="fileMeta">包-讲透.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/单-组-数.exp.md">单·组·数·讲透</a><span class="fileMeta">单-组-数.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/吃透-表.exp.md">吃透 表</a><span class="fileMeta">吃透-表.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/同-等-遍-讲透.exp.md">同·等·遍·讲透</a><span class="fileMeta">同-等-遍-讲透.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/大-小-加减乘-活用.exp.md">大·小·加减乘·活用</a><span class="fileMeta">大-小-加减乘-活用.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/套娃与括号-承.exp.md">套娃与括号·承</a><span class="fileMeta">套娃与括号-承.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/展-属-吃透.exp.md">展·属·吃透</a><span class="fileMeta">展-属-吃透.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/承-吃透全.exp.md">承·吃透全</a><span class="fileMeta">承-吃透全.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/数-形-对比.exp.md">数·形·对比</a><span class="fileMeta">数-形-对比.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/段-讲透.exp.md">段·讲透</a><span class="fileMeta">段-讲透.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/进-达-次.exp.md">进 达 次</a><span class="fileMeta">进-达-次.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_experiments/遍-复-吃透.exp.md">遍·复·吃透</a><span class="fileMeta">遍-复-吃透.exp.md</span></li></ul></details><details class="jfolder" open><summary><span class="fName">仓库范例 · Repo Examples</span><span class="fCount">11 篇</span><button type="button" class="loadAll" data-folder="bpl_repo_exp" data-files="[&quot;user_levels/bpl_repo_exp/001函数树形结构-发展历程.exp.md&quot;,&quot;user_levels/bpl_repo_exp/002-power-bpl-汉字bpl.exp.md&quot;,&quot;user_levels/bpl_repo_exp/003-power-12-个反复运算函数的四版本对照.exp.md&quot;,&quot;user_levels/bpl_repo_exp/AGM01-算术-几何平均.exp.md&quot;,&quot;user_levels/bpl_repo_exp/ArcTan01-单行助手-粘合层.exp.md&quot;,&quot;user_levels/bpl_repo_exp/ArcTan02-几何平均-下标a-承.exp.md&quot;,&quot;user_levels/bpl_repo_exp/ArcTan03-AGM-把数磨准.exp.md&quot;,&quot;user_levels/bpl_repo_exp/ArcTan04-AGM-吃透.exp.md&quot;,&quot;user_levels/bpl_repo_exp/GM01-下标-承-幂-除.exp.md&quot;,&quot;user_levels/bpl_repo_exp/函数树形结构-发展历程.exp.md&quot;,&quot;user_levels/bpl_repo_exp/拼装-9-格-12-11-06-16.exp.md&quot;]">整文件夹载入（11 格）</button></summary><ul class="fileList"><li><a href="index.html?journey=user_levels/bpl_repo_exp/001函数树形结构-发展历程.exp.md">函数树形结构·发展历程</a><span class="fileMeta">001函数树形结构-发展历程.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/002-power-bpl-汉字bpl.exp.md">002·power·bpl·汉字bpl</a><span class="fileMeta">002-power-bpl-汉字bpl.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/003-power-12-个反复运算函数的四版本对照.exp.md">吃透 power·12 个反复运算函数的四版本对照</a><span class="fileMeta">003-power-12-个反复运算函数的四版本对照.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/AGM01-算术-几何平均.exp.md">吃透 AGM·算术-几何平均</a><span class="fileMeta">AGM01-算术-几何平均.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/ArcTan01-单行助手-粘合层.exp.md">ArcTan·单行助手-粘合层</a><span class="fileMeta">ArcTan01-单行助手-粘合层.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/ArcTan02-几何平均-下标a-承.exp.md">ArcTan·几何平均·下标a·承</a><span class="fileMeta">ArcTan02-几何平均-下标a-承.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/ArcTan03-AGM-把数磨准.exp.md">ArcTan·AGM 把数磨准</a><span class="fileMeta">ArcTan03-AGM-把数磨准.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/ArcTan04-AGM-吃透.exp.md">快速实验 · 12-10 20:48</a><span class="fileMeta">ArcTan04-AGM-吃透.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/GM01-下标-承-幂-除.exp.md">GM01·下标ₐ·承·幂·除</a><span class="fileMeta">GM01-下标-承-幂-除.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/函数树形结构-发展历程.exp.md">函数树形结构·发展历程</a><span class="fileMeta">函数树形结构-发展历程.exp.md</span></li><li><a href="index.html?journey=user_levels/bpl_repo_exp/拼装-9-格-12-11-06-16.exp.md">拼装 · 9 格 · 12-11 06:16</a><span class="fileMeta">拼装-9-格-12-11-06-16.exp.md</span></li></ul></details></div>
+
+  <p class="foot">生成自 <code>user_levels/bpl_experiments</code> 与 <code>user_levels/bpl_repo_exp</code> · 2026-12-11 11:09<br>
+    新增或改完笔记后，重跑 <code>python3 deploy/build_journey_page.py</code> 刷新这一页。</p>
+</div>
+
+<script>
+const JOURNEY_DATA = {"schema":"aoc.journey.v1","generatedAt":"2026-12-11T11:09:32+08:00","folders":[{"name":"bpl_experiments","label":"练习实验 · Experiments","files":[{"file":"fork-叉-讲透.exp.md","title":"fork·叉·讲透","rel":"user_levels/bpl_experiments/fork-叉-讲透.exp.md"},{"file":"prefs-精确值.exp.md","title":"prefs·精确值","rel":"user_levels/bpl_experiments/prefs-精确值.exp.md"},{"file":"上-下-吃透.exp.md","title":"上·下·吃透","rel":"user_levels/bpl_experiments/上-下-吃透.exp.md"},{"file":"创建你的汉字-BPL.exp.md","title":"创建你的汉字 BPL","rel":"user_levels/bpl_experiments/创建你的汉字-BPL.exp.md"},{"file":"包-讲透.exp.md","title":"包·讲透","rel":"user_levels/bpl_experiments/包-讲透.exp.md"},{"file":"单-组-数.exp.md","title":"单·组·数·讲透","rel":"user_levels/bpl_experiments/单-组-数.exp.md"},{"file":"吃透-表.exp.md","title":"吃透 表","rel":"user_levels/bpl_experiments/吃透-表.exp.md"},{"file":"同-等-遍-讲透.exp.md","title":"同·等·遍·讲透","rel":"user_levels/bpl_experiments/同-等-遍-讲透.exp.md"},{"file":"大-小-加减乘-活用.exp.md","title":"大·小·加减乘·活用","rel":"user_levels/bpl_experiments/大-小-加减乘-活用.exp.md"},{"file":"套娃与括号-承.exp.md","title":"套娃与括号·承","rel":"user_levels/bpl_experiments/套娃与括号-承.exp.md"},{"file":"展-属-吃透.exp.md","title":"展·属·吃透","rel":"user_levels/bpl_experiments/展-属-吃透.exp.md"},{"file":"承-吃透全.exp.md","title":"承·吃透全","rel":"user_levels/bpl_experiments/承-吃透全.exp.md"},{"file":"数-形-对比.exp.md","title":"数·形·对比","rel":"user_levels/bpl_experiments/数-形-对比.exp.md"},{"file":"段-讲透.exp.md","title":"段·讲透","rel":"user_levels/bpl_experiments/段-讲透.exp.md"},{"file":"进-达-次.exp.md","title":"进 达 次","rel":"user_levels/bpl_experiments/进-达-次.exp.md"},{"file":"遍-复-吃透.exp.md","title":"遍·复·吃透","rel":"user_levels/bpl_experiments/遍-复-吃透.exp.md"}]},{"name":"bpl_repo_exp","label":"仓库范例 · Repo Examples","files":[{"file":"001函数树形结构-发展历程.exp.md","title":"函数树形结构·发展历程","rel":"user_levels/bpl_repo_exp/001函数树形结构-发展历程.exp.md"},{"file":"002-power-bpl-汉字bpl.exp.md","title":"002·power·bpl·汉字bpl","rel":"user_levels/bpl_repo_exp/002-power-bpl-汉字bpl.exp.md"},{"file":"003-power-12-个反复运算函数的四版本对照.exp.md","title":"吃透 power·12 个反复运算函数的四版本对照","rel":"user_levels/bpl_repo_exp/003-power-12-个反复运算函数的四版本对照.exp.md"},{"file":"AGM01-算术-几何平均.exp.md","title":"吃透 AGM·算术-几何平均","rel":"user_levels/bpl_repo_exp/AGM01-算术-几何平均.exp.md"},{"file":"ArcTan01-单行助手-粘合层.exp.md","title":"ArcTan·单行助手-粘合层","rel":"user_levels/bpl_repo_exp/ArcTan01-单行助手-粘合层.exp.md"},{"file":"ArcTan02-几何平均-下标a-承.exp.md","title":"ArcTan·几何平均·下标a·承","rel":"user_levels/bpl_repo_exp/ArcTan02-几何平均-下标a-承.exp.md"},{"file":"ArcTan03-AGM-把数磨准.exp.md","title":"ArcTan·AGM 把数磨准","rel":"user_levels/bpl_repo_exp/ArcTan03-AGM-把数磨准.exp.md"},{"file":"ArcTan04-AGM-吃透.exp.md","title":"快速实验 · 12-10 20:48","rel":"user_levels/bpl_repo_exp/ArcTan04-AGM-吃透.exp.md"},{"file":"GM01-下标-承-幂-除.exp.md","title":"GM01·下标ₐ·承·幂·除","rel":"user_levels/bpl_repo_exp/GM01-下标-承-幂-除.exp.md"},{"file":"函数树形结构-发展历程.exp.md","title":"函数树形结构·发展历程","rel":"user_levels/bpl_repo_exp/函数树形结构-发展历程.exp.md"},{"file":"拼装-9-格-12-11-06-16.exp.md","title":"拼装 · 9 格 · 12-11 06:16","rel":"user_levels/bpl_repo_exp/拼装-9-格-12-11-06-16.exp.md"}]}]};
+
+/* 整文件夹载入：先弹一次确认，再把文件清单拼进解题页地址。
+   单篇链接是直接写在 <a href> 上的；这里只管文件夹头那颗按钮。 */
+document.querySelectorAll('.loadAll').forEach(btn => {
+  btn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const folder = btn.dataset.folder;
+    let files = [];
+    try{ files = JSON.parse(btn.dataset.files || '[]'); }catch(e){ files = []; }
+    if(!Array.isArray(files) || !files.length){
+      alert('这个文件夹还没有可读的笔记。');
+      return;
+    }
+    const label = (btn.closest('.jfolder') && btn.closest('.jfolder').querySelector('.fName') || {}).textContent || folder;
+    const ok = confirm(`把「${label}」里的 ${files.length} 篇笔记全部载入解题页？
+
+会有 ${files.length} 个代码格；当前页面上的内容会被替换。`);
+    if(!ok) return;
+    const q = new URLSearchParams();
+    q.set('journeyFolder', folder);
+    q.set('files', JSON.stringify(files));
+    location.href = 'index.html?' + q.toString();
+  });
+});
+</script>
+</body>
+</html>
