@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>128</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>129</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-11">2026-12-11</time><span>分享页的第六张卡回来了，阿里云也跟着一条 start.sh 自动更新</span></h2>
+    <p>现象：分享库页面上只有五张站卡片，BPL Studio 那张不在——可它 12-08 明明加过。另一头，GitHub Pages 每次 <code>bash start.sh</code> 都自动更新，阿里云那台却一直是手工往宝塔里传文件，两处版本越差越远：12-09 传上去的那份，连 Journey 入口都没有。</p>
+    <p>根因：<code>share.html</code> 是生成出来的，顶部那几张站卡片写死在生成器模板里（<code>deploy/build_share_page.py</code>），不归分享库 JSON 管。12-08 手工往 <code>share.html</code> 加了一张 <code>&lt;article&gt;</code>（提交 <code>21a0f37</code>），12-11 重生成时整段被旧模板覆盖，卡片就没了——像在打印稿上手写了一行，下次拿原模板再打一遍，那行就没了。阿里云那边则是压根没有发布脚本，只能靠宝塔文件管理上传。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>卡片挪进模板。</b>生成器的 sites 段补 06 · BPL Studio（<code>studio.hanzibpl.com</code> / <code>139.196.93.152:8794</code>），站数改六个，Journey 顺延成 07。以后 start.sh 再跑多少遍，六张都在。</li>
+      <li><b>阿里云接进同一条发布流程。</b>新增 <code>deploy/publish_aliyun.py</code>：白名单和 Pages 一致，先问服务器要每个文件的 md5，一样的跳过、不一样的才用一条 tar 管道送过去，收尾 chown 成 <code>www:www</code>。nginx 读的是静态文件，传完立刻生效，不用重启任何服务。</li>
+      <li><b>没改动就不连服务器。</b>本地记一份 <code>.aliyun-sync.json</code>，全都没变就一句「已是最新」退出；连不上只打印提示，不挡本地启动。<code>engine/</code>、README、<code>deploy/</code>、<code>content/</code> 按约定不自动推。</li>
+      <li><b>ssh 用公钥。</b>这把钥匙一次性装到服务器 root 的 <code>authorized_keys</code>（在宝塔终端里粘一条命令就成），之后不再需要 root 密码。</li>
+    </ul>
+    <p>实测：<code>publish_aliyun.py --dry-run</code> 报 10 个文件 1.3 MB；真跑一次传上去，<code>http://139.196.93.152/share.html</code> 变成「汉字 BPL 的六个站」、studio 卡在里面，<code>journey.html</code> 从 404 变 200，<code>index.html</code> 与本地 md5 完全一致（含 <code>stackExperimentDoc</code>、<code>clearExpDrafts</code> 两处新功能），<code>kb/step_panel.js?v=0.1.228</code>、<code>i18n/zh.json</code>、<code>vendor/purify.min.js</code> 全部 200。再跑一次报「已是最新（30 个文件 4.4 MB）」，<code>--force</code> 逐文件比完也是「没有一个不同」。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-10">2026-12-10</time><span>Experiment 下拉里再选一篇，不再清空页面：接在后面，选几篇就并排几格</span></h2>
