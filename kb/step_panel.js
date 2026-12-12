@@ -23,11 +23,13 @@ window.AOC_STEP = (() => {
      末句的值作为整个函数的结果；其余既有写法照旧走老规划，行为不动。
      0.1.239 起花括号函数自己带的实参优先：`{乙乘2}3`、`2{甲加乙}3` 的试算树
      直接拿这一行的实参画（先核一遍值，对得上才用），没有再挑样值。
+     0.1.241 起多句花括号体也「带数据」：逐句真跑的值摆成一棵树，遍 的那句展开到
+     每一遍（喂了什么、交回什么、被写的名字怎么走），不再只描一段骨架。
      0.1.240 起修两处：① 逐句单跑替实参时只替最外层，嵌套花括号里的甲/乙 是它自己的参数，
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.240';
+  const VER = '0.1.241';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -916,6 +918,14 @@ window.AOC_STEP = (() => {
           if (!toks.every(t => /^-?\d+(?:\.\d+)?$/.test(t))) return null;
           return { fnPart, toks };
         };
+        /* 交回来的那一串里第 idx 个。引擎的数列可能是 {shape,data}，
+           也可能只有一项时直接给一个标量。 */
+        const nthOf = (v, idx) => {
+          if (v === undefined || v === null) return undefined;
+          if (typeof v.length === 'number') return v[idx];
+          if (v.shape && v.data) { const sh = v.shape; return sh.length === 1 ? v.data[idx] : undefined; }
+          return undefined;
+        };
         const groups = dfnSent.map((sd, i) => {
           const sentSym = sd.text;
           const rawSent = rawOf(sd.span) || sentSym;
@@ -956,15 +966,31 @@ window.AOC_STEP = (() => {
                 const put = {};
                 for (const nm of bodyNames) if (before[nm] !== undefined) put[nm] = before[nm];
                 if (Object.keys(put).length) draft.bind(put);
-                draft.eval(prefix + engineCode(sc.fnPart + '遍(' + sc.toks.slice(0, k).join(' ') + ')'));
+                let ret;
+                try {
+                  const rv = draft.eval(prefix + engineCode(sc.fnPart + '遍(' + sc.toks.slice(0, k).join(' ') + ')'));
+                  /* 这一遍自己交回来的那个数：只有一遍时引擎直接给标量，多遍给一串。 */
+                  ret = (k === 1 && !(rv && (typeof rv.length === 'number' || rv.shape))) ? rv : nthOf(rv, k - 1);
+                } catch (e2) { ret = undefined; }
                 const cur = {};
                 for (const nm of bodyNames) cur[nm] = readName(nm);
-                rows.push(cur);
+                rows.push({ cur, ret });
               }
+              /* 遍 挨个喂的是哪一个参数：体内只写 甲 就喂甲，否则喂乙。 */
+              const param = (/甲|α/.test(sc.fnPart) && !/乙|ω/.test(sc.fnPart)) ? '甲' : '乙';
               for (const nm of bodyNames) {
-                const vals = rows.map(r => resultText(r[nm]));
+                const vals = rows.map(r => resultText(r.cur[nm]));
                 if (vals.length > 1 && new Set(vals).size > 1 && vals[vals.length - 1] === resultText(after[nm])) {
-                  scan = { name: nm, vals };
+                  scan = {
+                    name: nm, vals, param,
+                    steps: rows.map((r, idx) => ({
+                      k: idx + 1,
+                      arg: sc.toks[idx],
+                      ret: r.ret === undefined ? '' : resultText(r.ret),
+                      from: resultText(idx ? rows[idx - 1].cur[nm] : before[nm]),
+                      to: resultText(r.cur[nm]),
+                    })),
+                  };
                   break;
                 }
               }
@@ -995,7 +1021,18 @@ window.AOC_STEP = (() => {
           };
         });
         restoreRefs();
-        return { groups, verified: null, live: true, total: groups.length, truncated: 0 };
+        /* 给「结构」那一块留一份能带数据画的分句表：每句的源码 + 这一句真算出来的值，
+           遍 的那句再带上每一遍的输入、交回值和被写的名字怎么走。 */
+        const dfn = {
+          left: leftArg || '', right: rightArg || '',
+          final: finalVal === undefined ? '' : resultText(finalVal),
+          sentences: groups.map(g2 => ({
+            hz: g2.rawText, sym: g2.text,
+            val: g2.display || (g2.value === undefined ? '' : resultText(g2.value)),
+            scan: g2.scan || null,
+          })),
+        };
+        return { groups, verified: null, live: true, total: groups.length, truncated: 0, dfn };
       }
     }
     const plan = B.planProgram(encoded.code, encoded.names, encoded.funcs);
@@ -1568,6 +1605,54 @@ window.AOC_STEP = (() => {
       structCache.set(key, block);
     }
     block.append(h('div', { class: 'stepStructHead' }, '结构'));
+    /* ── 多句花括号体：把「这一行真跑的那一遍」摆成树 ──────────────────
+       引擎对这种体不给树（体里挤着好几句，一张树装不下），但我们刚才逐句单跑
+       时已经拿到了真值。这里就把这份真账画出来：一句一行，遍 的那句再展开成
+       每一遍（喂了什么、交回什么、被写的名字怎么走），右边一列是这一句的值。
+       和前面「带实参的树」是同一个意思：不是照着源码描骨架，是拿数据真算一遍。 */
+    const dt = (host && host.__plan && host.__plan.dfn) || null;
+    if (dt && dt.sentences && dt.sentences.length) {
+      const rows = [];
+      const push = (ticks, label, val, eq) => rows.push({ ticks, label, val: val || '', eq: !!eq });
+      const argTxt = (dt.left && dt.right)
+        ? `左边 ${dt.left}、右边 ${dt.right}`
+        : (dt.right ? `${dt.right}` : (dt.left ? `${dt.left}` : ''));
+      push([], '这一行', dt.final, true);
+      dt.sentences.forEach((sg, i) => {
+        const last = i === dt.sentences.length - 1;
+        push(last ? ['end'] : ['el'], `第 ${i + 1} 句　${sg.hz}`, sg.scan ? '交回 ' + sg.val : sg.val, true);
+        if (sg.scan && sg.scan.steps && sg.scan.steps.length) {
+          const base = last ? [''] : ['v'];
+          sg.scan.steps.forEach((sd, k) => {
+            const lastK = k === sg.scan.steps.length - 1;
+            const ticks = base.concat([lastK ? 'end' : 'el']);
+            const val = (sd.from !== sd.to ? `${sg.scan.name} ${sd.from} → ${sd.to}` : '')
+              + (sd.ret ? `　交回 ${sd.ret}` : '');
+            push(ticks, `第 ${sd.k} 遍　${sg.scan.param || '乙'} = ${sd.arg}`, val.trim(), false);
+          });
+        }
+      });
+      /* 一张窄卡里两列并排，值会被挤掉；这一棵树是「真算的账」，汉字一列就够看，
+         符号写法在左边逐步执行里本来已经并排摆着了。 */
+      const box = h('div', { class: 'stepTree' });
+      for (const r of rows) {
+        const line = h('div', { class: 'tvRow', style: 'display:flex;align-items:baseline' });
+        for (const t of r.ticks) line.append(h('span', { class: 'tvTick' + (t ? ' ' + t : '') }));
+        line.append(h('span', { class: 'tvLabel', style: 'flex:0 1 auto;min-width:0;white-space:normal' }, r.label));
+        if (r.val) {
+          line.append(h('span', { style: 'flex:1 1 auto;min-width:6px' }, ''));
+          line.append(h('span', { style: 'flex:0 0 auto;opacity:.72;font-size:12px;padding-left:8px;white-space:nowrap' },
+            (r.eq ? '= ' : '') + r.val));
+        }
+        box.append(line);
+      }
+      block.append(h('div', { class: 'stepTreeNote' }, '这一行真跑的那一遍' + (argTxt ? `：实参 ${argTxt}` : '') + '；右边是这一句（或这一遍）算出来的。'));
+      block.append(box);
+      block.append(h('div', { class: 'stepTreeNote' },
+        '每一句的值、遍 的每一遍喂了什么、交回什么、谁跟着变了，都是这一行自己真跑出来的，不是照源码描的形状；末句的值就是整个函数的结果。'));
+      body.append(block);
+      return;
+    }
     /* 树是前端画的：只把每行的「枝位 + 名字」交给 CSS，线由边框生成，
        这样行高放开给汉字，竖线也不会断。 */
     const treeBox = (text, hole, depth) => {
@@ -2019,10 +2104,15 @@ window.AOC_STEP = (() => {
       const wholeHz = sameLen ? [0, Array.from(gHz).length] : null;
       const cv = h('canvas', { 'aria-hidden': 'true' }), meta = h('div', { class: 'stepMeta' });
       paints.push({ kind: 'group', gi, cv, meta });
+      /* 遍 的这一句：交回来的是一串「每一遍各交回一个」，说清楚，别让人当成输入那段数。 */
+      const scanN = (g.scan && g.scan.steps && g.scan.steps.length) ? g.scan.steps.length : 0;
+      const glText = scanN
+        ? (`遍 走了 ${scanN} 遍，这一串是每一遍交回来的数` + (isLast ? ' · 下一张图' : ''))
+        : (isLast ? '这一句算出来的值 · 下一张图' : '这一句算出来的值');
       const grpRow = h('li', { class: 'stepRow grpRow' }, cv, h('div', { class: 'stepRight' },
         h('div', { class: 'stepSrc', html: codeCells(gHz != null ? gHz : gSym, wholeHz) }),
         gHz != null ? h('div', { class: 'stepSym', html: codeCells(gSym, wholeSym) }) : null,
-        h('div', { class: 'stepGl' }, isLast ? '这一句算出来的值 · 下一张图' : '这一句算出来的值'), meta));
+        h('div', { class: 'stepGl' }, glText), meta));
       grpRow.querySelectorAll('.stepSrc, .stepSym').forEach(el => { el.dataset.len = String(Array.from(el.textContent).length); });
 
       const shown = g.covered ? visSteps.slice(0, -1) : visSteps;
@@ -2040,9 +2130,23 @@ window.AOC_STEP = (() => {
       probesBefore(g, g.steps.length).forEach(p => oneProbeRow(sub, g, gi, p, gHz != null ? gHz : gSym, gSym, st));
       if (g.rest) sub.append(stepNote(`这一句太长，逐步只画了前 ${shown.length} 步；整句的值见下面这张图。`));
       list.append(h('li', { class: 'stepGroup' }, h('div', { class: 'stepGroupNo' }, `第 ${gi + 1} 句`), sub, grpRow));
-      /* 这一句是 遍：把“一遍一遍过去之后是什么样”直接写出来。
-         上一句的值只是每遍交回来的那一个数，看不出攒起来的过程。 */
-      if (g.scan && g.scan.vals && g.scan.vals.length > 1) {
+      /* 这一句是 遍：一遍一遍真算过，就把每一遍的输入、交回的数、
+         还有被写的那几个名字怎么走，一行一行摆出来。
+         只有量不出逐遍（实参不是一串明确的数）时，才退回一句总结。 */
+      if (g.scan && g.scan.steps && g.scan.steps.length) {
+        const box = h('div', { class: 'stepScan' });
+        g.scan.steps.forEach(sd => {
+          const line = h('div', { class: 'stepScanRow', style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:2px 0 2px 14px;font-size:12.5px;color:#4a4438' });
+          line.append(h('span', { style: 'flex:0 0 auto;opacity:.72' }, `第 ${sd.k} 遍`));
+          line.append(h('span', { style: 'flex:0 0 auto' }, `${g.scan.param || '乙'} = ${sd.arg}`));
+          if (sd.from !== sd.to) line.append(h('span', { style: 'flex:0 0 auto' }, `→ ${g.scan.name}：${sd.from} 到 ${sd.to}`));
+          if (sd.ret) line.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, `这一遍交回 ${sd.ret}`));
+          box.append(line);
+        });
+        box.append(h('div', { class: 'stepScanRow', style: 'padding:4px 0 2px 14px;font-size:12.5px;opacity:.85' },
+          `${g.scan.name} 一共走了 ${g.scan.vals.join(' → ')}；整句交回来的是 ${g.scan.steps.map(sd => sd.ret).filter(Boolean).join(' ')}。`));
+        list.append(box);
+      } else if (g.scan && g.scan.vals && g.scan.vals.length > 1) {
         list.append(stepNote(`遍 是一遍一遍喂的：${g.scan.name} 每一遍过后是 ${g.scan.vals.join(' → ')}（一共 ${g.scan.vals.length} 遍）。`));
       }
     });

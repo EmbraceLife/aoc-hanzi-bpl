@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>137</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>138</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>边算边看：多句花括号体逐句真跑、遍 的每一遍真算，结构也拿这一行的实参把账算完</span></h2>
+    <p>现象：上一版的第 2 句只交出一串 <code>1 2 3</code>，没人知道这是「乙」、还是这一句算出来的值；结构那一块还只是照源码描了个形状（<i>这一段引擎不肯画成树</i>）。用户的原话：<i>这感觉就像是乙本身</i>、<i>有没有把 s 的值带进来？有没有做 loop？</i>，并且强调要 <b>general 的 pattern</b>，不能为这一题量身定制。</p>
+    <p>根因：<b>①</b> 逐句单跑只留了「这一句整句交回什么」，没留「每一遍喂了什么、s 从几变到几、这一遍自己交回什么」这三笔账，于是 <code>遍</code> 那一句只剩一个总结果。<b>②</b> 结构卡对多句体走的是「引擎自己 disstect 不出来 → 只摆源码骨架」这条路，而「带实参算一遍」的能力当时只长在那一行是个单句花括号调用时。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>逐遍重放顺手记账。</b><code>scanShape</code> 认出的那个「花括号函数 + <code>遍</code> + 一串数」里，每截一遍就把这一遍 <code>{k, arg, from, to, ret}</code> 记进 <code>steps</code>，再推出被喂的是哪一个名字（体内只写 甲/α 就是甲，否则乙）。<code>nthOf</code> 负责从引擎交回的 <code>{shape,data}</code>（或 JS 数组）里取第几项，只有一遍时引擎直接给标量，那就用标量本身。</li>
+      <li><b>逐步执行多摆一盒账。</b>第 2 句那一格底下多出一盒：一行一遍——<i>第 1 遍 乙 = 1 → s：0 到 1 这一遍交回 1</i>（s 交回 1 … 第 3 遍 s 3 到 6 交回 3），末尾一句 <i>s 一共走了 1 → 3 → 6；整句交回来的是 1 2 3</i>。量不出逐遍时仍退回原来那一句总结，不乱写。</li>
+      <li><b>结构改成「这一行真跑一遍的账」。</b><code>planSteps</code> 多交一份 <code>dfn</code>（每句的汉字写法、符号写法、这一句的值、遍 的逐遍明细），结构卡优先用它：根是这一行（= 6），往下是第 1 句 = 0、第 2 句 = 交回 1 2 3（下面挂三遍子行，右边写 <i>s 0 → 1 交回 1</i>）、第 3 句 = 6。值都是这一行真跑出来的，不是照源码描的形状。窄卡里两列并排会把值挤掉，这一棵只留汉字一列——符号写法在左边逐步执行里本来就并排摆着了。</li>
+      <li>这棵「带数据树」挂在多句体分支里，<b>单句</b>的花括号调用照旧走 0.1.239 的实参树 / 样值树，两条路互不影响。</li>
+    </ul>
+    <p>实测（0.1.241，本机真页面 + 真浏览器）：<code>{s是0 句 {s加是乙}遍乙 句 s}1 2 3</code> → 第 1 句 0；第 2 句逐遍 1 / 3 / 6（每遍交回 1 / 2 / 3）、总结 <i>s 一共走了 1 → 3 → 6</i>；第 3 句 6；结构树 <i>这一行 = 6</i> ＋ 三句行 ＋ 三遍子行 ＋ 末句 <code>= 6</code>。回归：<code>{乙乘2}3</code> → 实参 3、树 <code>乘 3 2</code>、值 6；<code>2{甲加乙}3</code> → 实参 甲=2 乙=3、树 <code>加 2 3</code>、值 5；<code>{甲加乙}</code> 仍是样值 2 4 / 1 3 → 值 3 7；22 例逐句特例与 6 例真会话回归全通过，无 pageerror。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>花括号体里「遍」啃整条数列：替换实参只该替最外层，嵌套花括号的甲/乙 是它自己的参数</span></h2>
