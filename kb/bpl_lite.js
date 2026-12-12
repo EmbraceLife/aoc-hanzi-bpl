@@ -1462,9 +1462,9 @@ function tokenize(cps, i0, close) {
     if (close && c === close) return { toks, end: i + 1 };
     if (c === ')' || c === ']' || c === '}') err('SYNTAX', `unexpected ${c}`);
     const s = i;
-    if (c === '\n' || c === '⋄' || c === '◇') { push({ type: 'sep', nl: c === '\n', s, e: i + 1 }); i++; continue; }
+    if (c === '\n' || c === '⋄' || c === '◇' || c === '句') { push({ type: 'sep', nl: c === '\n', s, e: i + 1 }); i++; continue; }
     if (c === ';') { push({ type: 'semi', s, e: i + 1 }); i++; continue; }
-    if (c === '?') { push({ type: 'pred', s, e: i + 1 }); i++; continue; }
+    if (c === '?' || c === '若') { push({ type: 'pred', s, e: i + 1 }); i++; continue; }
     if (c === '←' || c === '是') { push({ type: 'assign', s, e: i + 1 }); i++; continue; }
     if (c === ':' && cps[i + 1] === ':') err('UNSUPPORTED', UNSUP_GLYPHS['::'] + " aren't covered by this explainer yet");
     if (/[0-9]/.test(c) || (c === '¯' && /[0-9.∞]/.test(cps[i + 1] || '')) || (c === '.' && /[0-9]/.test(cps[i + 1] || '') && (!toks.length || sp || ['fn', 'sep', 'assign'].includes(toks[toks.length - 1].type)))) {

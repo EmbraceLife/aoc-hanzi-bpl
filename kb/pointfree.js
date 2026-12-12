@@ -312,7 +312,7 @@ window.AOC_PF = (() => {
     if (/[{}]/.test(body)) { lastReason = '函数体里还套了花括号，我暂时不往里钻。'; return null; }
     if (/[甲α]/.test(body)) { lastReason = '这条算式要左右两个参数；拼装只有一根进水管，翻不出来。'; return null; }
     if (/[⎕•递循若]/.test(body)) { lastReason = '这条算式里有读屏／递归／条件／循环，翻不出来。'; return null; }
-    if (/[◇\n]/.test(body)) { lastReason = '这条算式不止一句（有 ◇ 或换行），翻不出来。'; return null; }
+    if (/[◇句\n]/.test(body)) { lastReason = '这条算式不止一句（有 ◇ 或换行），翻不出来。'; return null; }
     const ast = parse(sess, body);
     if (!ast) { lastReason = '这条算式的写法我还没认出来（可能是括号没配对，或几项挨着没空格）。'; return null; }
     const root = nameOf(code);

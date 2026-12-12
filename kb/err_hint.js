@@ -9,8 +9,8 @@ window.AOC_ERRHINT = (() => {
 
   /* 报错的那一行代码：取含 `←` 的第一句；没有 `←` 就取第一句。 */
   const lineOf = code => {
-    const parts = String(code || '').split(/◇|\n/).map(s => s.trim()).filter(Boolean);
-    return parts.find(p => p.indexOf('←') >= 0) || parts[0] || '';
+    const parts = String(code || '').split(/◇|句|\n/).map(s => s.trim()).filter(Boolean);
+    return parts.find(p => /←|是/.test(p)) || parts[0] || '';
   };
 
   /* `x[1]←4`：名字后面直接跟方括号。引擎把它读成「x 和一串下标并排」。 */
@@ -25,7 +25,7 @@ window.AOC_ERRHINT = (() => {
   };
 
   function strandHint(code) {
-    const left = (String(lineOf(code).split('←')[0] || '')).trim();
+    const left = (String(lineOf(code).split(/←|是/)[0] || '')).trim();
     const m = bracketLeft(left);
     if (m) {
       return '引擎把 ← 左边当成「一串并排的东西」，串不是能改的格子。想把 ' + m[1] + ' 里的某一格换成新值，'

@@ -16,8 +16,12 @@ window.AOC_STEP = (() => {
      开一次面板不再让 a 偷偷 +3；这一格刚跑过就直接读会话里的结果。
      0.1.232 起不再借用户的会话：面板自己 import 一份引擎（?drill=1）当「演练会话」，
      每展开一次就从这一格之前重放一遍再算——a 是 10，那 `a 是 a 加 3` 永远是 13，
-     开几次都一样；顺手把修改赋值（`a加←3`、`s连"d"`）的显示值改成「左边那个变量跑完是多少」。 */
-  const VER = '0.1.236';
+     开几次都一样；顺手把修改赋值（`a加←3`、`s连"d"`）的显示值改成「左边那个变量跑完是多少」。
+     0.1.237 起结构/骨架解析也认汉字别名：分句符 句、赋值 是、条件 若 与 ◇/←/? 同等看待，
+     全汉字写法的代码块不再丢骨架图。
+     0.1.238 起多句花括号体（体内用 句/◇ 隔开两句以上）按左到右逐句出步骤，
+     末句的值作为整个函数的结果；其余既有写法照旧走老规划，行为不动。 */
+  const VER = '0.1.238';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -490,7 +494,7 @@ window.AOC_STEP = (() => {
       else if (/[0-9¯∞⍬ₓᵣ]/.test(c) || (c === '.' && /[0-9]/.test(cps[i + 1] || ''))) cls = 'c-num';
       else if (FNS.includes(c)) cls = 'c-fn';
       else if (OPS.includes(c) || '²⁻¹ᵀˢ'.includes(c)) cls = 'c-op';
-      else if ('[](){}◇;←?'.includes(c)) cls = 'c-p';
+      else if ('[](){}◇;←?句是'.includes(c)) cls = 'c-p';
       out += `<i class="cc${cls ? ' ' + cls : ''}">${c === ' ' ? '&#160;' : esc(c)}</i>`;
       if (hl && i + 1 === hl[1]) out += '</mark>';
     }
@@ -637,6 +641,33 @@ window.AOC_STEP = (() => {
     return { name: base, value: undefined };
   }
 
+  /* 把花括号体按顶层分句符（◇ / 句 / 换行）切成一句一句；
+     花括号、圆括号、引号里面的分句符不算。返回 { text, span }。 */
+  function splitDfnBody(cps, openIdx, closeIdx) {
+    const out = [];
+    let cur = [], depth = 0, quote = null, segStart = openIdx + 1;
+    const push = (end) => {
+      const t = cur.join('');
+      if (!t.trim()) return;
+      const lead = t.match(/^\s*/)[0].length;
+      const trail = t.match(/\s*$/)[0].length;
+      out.push({ text: t.trim(), span: [segStart + lead, end - trail] });
+      cur = [];
+    };
+    for (let i = openIdx + 1; i < closeIdx; i++) {
+      const ch = cps[i];
+      if (quote) { cur.push(ch); if (ch === quote) quote = null; continue; }
+      if (ch === '"' || ch === "'") { quote = ch; cur.push(ch); continue; }
+      if (ch === '{' || ch === '(' || ch === '[') depth++;
+      else if (ch === '}' || ch === ')' || ch === ']') depth--;
+      if (depth === 0 && (ch === '◇' || ch === '句' || ch === '\n')) {
+        push(i); segStart = i + 1;
+      } else cur.push(ch);
+    }
+    push(closeIdx);
+    return out;
+  }
+
   /* trace 模式：Run 的时候每一行都算过了，值就在手上。
      这里不再开新会话、不再重放前缀，直接把那一行的值摆出来。 */
   function planFromTrace(tr, rawCode, symCode) {
@@ -757,6 +788,80 @@ window.AOC_STEP = (() => {
       try { live.bind(put); } catch (e) { /* 还写不回去就算了，不能让面板把自己搞崩 */ }
     };
     const encoded = Bi() && Bi().planCode ? Bi().planCode(symCode, Array.from(names || []), Array.from(funcs || [])) : { code:symCode, names:Array.from(names || []), funcs:Array.from(funcs || []) };
+    /* ── 特例：花括号函数体内用「句」隔开的多句体 ──────────────────
+       普通表达式调用是右到左算；花括号体里的句子却是左到右一句一句跑，
+       最后一句的值才是整个函数的结果（引擎语义本就如此，这里只是把步骤
+       顺序也摆成左到右）。只认这种「花括号 + 两句以上」的新写法；
+       单句花括号、普通算式、赋值行一律照旧走下面的老规划，行为不动。 */
+    const dfnOpen = cps.indexOf('{'), dfnClose = cps.lastIndexOf('}');
+    if (dfnOpen >= 0 && dfnClose > dfnOpen) {
+      const pre = cps.slice(0, dfnOpen).join('').trim();
+      const body = cps.slice(dfnOpen + 1, dfnClose).join('');
+      const after = cps.slice(dfnClose + 1).join('').trim();
+      const nameDef = /^[A-Za-z_一-龥][A-Za-z0-9_一-龥]*\s*(?:是|←)\s*$/.test(pre);
+      const dfnSent = splitDfnBody(cps, dfnOpen, dfnClose);
+      const refsParam = /乙|ω|甲|α/.test(body);
+      /* 没带实参、体里又用到甲/乙的命名定义行：这一行只是把函数存进名字，
+         没有样例参数就没法逐句求值，退回老规划，不在特例外里硬算。 */
+      if (dfnSent.length >= 2 && (after || !refsParam)) {
+        const rightArg = after;
+        const leftArg = nameDef ? '' : pre;
+        /* 体里的甲/乙是占位名：逐句单跑时把它们换成调用处给的实参。 */
+        const subst = t => {
+          const one = (syms, val) => s => val
+            ? s.replace(new RegExp('(^|[^A-Za-z0-9_])([' + syms + '])(?![A-Za-z0-9_])', 'g'),
+              (m, a, w) => a + '(' + val + ')')
+            : s;
+          return one('甲α', leftArg)(one('乙ω', rightArg)(t));
+        };
+        /* 整段先跑一遍：拿到整个函数的结果（末句的值），同时把外面被改掉
+           的赋值记好；演练会话是一次性的，写脏直接丢。 */
+        let finalVal, finalErr = null;
+        guardRef(symCode);
+        try { finalVal = draft.eval(prefix + engineCode(symCode)); }
+        catch (e) {
+          const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
+          if (isFnCross(msg)) finalVal = undefined; else finalErr = msg;
+        }
+        const groups = dfnSent.map((sd, i) => {
+          const sentSym = sd.text;
+          const rawSent = rawOf(sd.span) || sentSym;
+          const bare = sentSym.replace(/^(?:出是|⎕←|□←)\s*/, '').trim();
+          const am = bare.match(/^(.*?)\s*(?:是|←)\s*([\s\S]+)$/);
+          let value, err = null, display = '', assign = false, assignName = '';
+          try { value = draft.eval(prefix + engineCode(subst(bare))); }
+          catch (e) {
+            err = String((e && (e.display || e.message)) || e).split('\n')[0];
+            value = undefined;
+          }
+          if (am) {
+            const rb = readBack(draft, am[1], prefix);
+            if (rb.value !== undefined) value = rb.value;
+            assign = true; assignName = rb.name || am[1];
+            if (rb.name) display = displayOf(draft, rb.name, value);
+          }
+          if (!display) display = displayOf(draft, bare, value);
+          if (!display) display = displayViaRun(draft, bare);
+          const isLast = i === dfnSent.length - 1;
+          if (isLast && finalVal !== undefined) { value = finalVal; err = null; }
+          if (isLast && finalErr) err = finalErr;
+          if (isLast && !display) display = displayOf(draft, symCode, finalVal);
+          /* 中间句子单跑不出来（守卫、谓词本来就只活在花括号体里）不亮红：
+             真正成败以整段跑的结果为准，错只挂在最后一句上。 */
+          const shownErr = isLast ? err : null;
+          const step = { node: { fn: { k: 'dfn' }, left: !!leftArg }, value, display, ran: bare, span: sd.span };
+          return {
+            span: sd.span, text: sentSym, rawText: rawSent,
+            exprText: sentSym, rawExprText: rawSent,
+            assign, assignName,
+            steps: [step], probes: [], value, display, err: shownErr,
+            onlyFn: false, covered: false, rest: 0,
+          };
+        });
+        restoreRefs();
+        return { groups, verified: null, live: true, total: groups.length, truncated: 0 };
+      }
+    }
     const plan = B.planProgram(encoded.code, encoded.names, encoded.funcs);
     if (plan.error) {
       /* lite 解析器只覆盖常见写法。整格退回时不要一次把整段算完（Day 2 的真实输入
@@ -1257,7 +1362,7 @@ window.AOC_STEP = (() => {
         const code = String(it.code || '');
       // 名字用非贪婪匹配：像「每步距离是出是每步走向…」这种一行里有两个“是”，
       // 贪婪会把名字吃成「每步距离是出」，下一步解析就找不到「每步距离」。
-      for(const m of code.matchAll(/(^|\n|◇)\s*([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*?)\s*(←|是)/g)) names.add(m[2]);
+      for(const m of code.matchAll(/(^|\n|◇|句)\s*([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*?)\s*(←|是)/g)) names.add(m[2]);
       // 函数定义「名字 是 {…}」要单独记下来：调用「名字 参数」时，
       // 解析器必须先知道它是函数，否则会把整句当成一个数组并列。
       if(/^[^\s]+\s*(?:是|←)\s*\{[\s\S]*\}\s*$/.test(code.trim())){
@@ -1906,5 +2011,5 @@ window.AOC_STEP = (() => {
     }
   }, true);
 
-  return { VER, configure, render, wire, loadHost, layout, draw, resultText, itemsOf };
+  return { VER, configure, render, wire, loadHost, layout, draw, resultText, itemsOf, planSteps };
 })();

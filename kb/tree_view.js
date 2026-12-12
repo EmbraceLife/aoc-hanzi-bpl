@@ -411,7 +411,7 @@ window.AOC_TREE = (() => {
       const ch = s[i];
       if (ch === '{') { depth++; cur += ch; continue; }
       if (ch === '}') { depth = Math.max(0, depth - 1); cur += ch; continue; }
-      if (!depth && (ch === '◇' || ch === '\n')) { parts.push(cur); cur = ''; continue; }
+      if (!depth && (ch === '◇' || ch === '句' || ch === '\n')) { parts.push(cur); cur = ''; continue; }
       cur += ch;
     }
     parts.push(cur);
@@ -449,7 +449,7 @@ window.AOC_TREE = (() => {
     if (!/^\{[\s\S]*\}$/.test(src)) return null;
     const inner = src.slice(1, -1).trim();
     if (!inner || inner.indexOf('{') >= 0) return null;
-    if (/[⎕•◇\n循⍢?若]/.test(inner)) return null;
+    if (/[⎕•◇句\n循⍢?若]/.test(inner)) return null;
     const usesLeft = /[甲α]/.test(inner), usesRight = /[乙ω]/.test(inner);
     if (!usesLeft && !usesRight) return null;
     const tries = (usesLeft ? pick(inner, true) : pick(inner, false)).slice(0, 4);
@@ -525,7 +525,7 @@ window.AOC_TREE = (() => {
       const ch = s[i];
       if (ch === '{') { depth++; continue; }
       if (ch === '}') { depth = Math.max(0, depth - 1); continue; }
-      if (!depth && ch === '←') { at = i; break; }
+      if (!depth && (ch === '←' || ch === '是')) { at = i; break; }
     }
     if (at < 0) return null;
     const lhs = s.slice(0, at).trim();
@@ -643,7 +643,7 @@ window.AOC_TREE = (() => {
         let i = t.indexOf(nm);
         while (i >= 0) {
           const before = i === 0 || !/[A-Za-z0-9_\u4e00-\u9fa5]/.test(t[i - 1]);
-          if (before && /^[^\s←{}◇?]+←/.test(t.slice(i + nm.length))) return true;
+          if (before && /^[^\s←是{}◇句?]+(←|是)/.test(t.slice(i + nm.length))) return true;
           i = t.indexOf(nm, i + 1);
         }
         return false;
@@ -713,7 +713,7 @@ window.AOC_TREE = (() => {
     const name = dfnName(code);
     const rk = recKind(body, name);              // 递归：认出来，转圈那一处挖个洞
     if (/[循⍢]/.test(outer)) return null;        // 循 = 换个操作数再来一遍，是算子在转
-    if (/[◇\n]/.test(outer)) return null;       // 最外层多语句：一张树画不下
+    if (/[◇句\n]/.test(outer)) return null;       // 最外层多语句：一张树画不下
     /* 一层套一层就够看了：花括号里再套花括号，说明结构不止两层，不硬猜。 */
     let depth = 0, maxDepth = 0;
     for (const ch of body) {
@@ -797,7 +797,7 @@ window.AOC_TREE = (() => {
           const raw = yes ? cut.a : cut.b;
           part = fill(raw, l, r);
           const po = outerOnly(raw);
-          if (/[⎕•循⍢?若]/.test(po) || /[◇\n]/.test(po)) continue;
+          if (/[⎕•循⍢?若]/.test(po) || /[◇句\n]/.test(po)) continue;
           cond = { test: cut.test.trim(), verdict: yes ? '真' : '假', branch: yes ? '真' : '假' };
           flow = { test: cut.test.trim(), yes: punch(cut.a, name, '↻').text,
                    no: punch(cut.b, name, '↻').text, rounds: 0, act: '' };
