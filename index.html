@@ -1790,7 +1790,7 @@
             <button type="button" id="animFullscreen">全屏</button>
           </div>
           <div class="myAnimFrameWrap" id="myAnimFrameWrap">
-            <iframe class="myAnimFrame" id="myAnimFrame" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" allowfullscreen title="用户动画预览"></iframe>
+            <iframe class="myAnimFrame" id="myAnimFrame" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" title="用户动画预览"></iframe>
           </div>
         </div>
         <div class="myAnimHint">动画在 sandbox iframe 里运行，不碰父页面、不联网；导出关卡时会把动画文件一起写进同一文件夹。</div>
@@ -2109,8 +2109,8 @@
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
-<script src="kb/step_panel.js?v=0.1.235"></script>
-<script src="kb/tree_view.js?v=0.1.235"></script>
+<script src="kb/step_panel.js?v=0.1.236"></script>
+<script src="kb/tree_view.js?v=0.1.236"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
@@ -3416,6 +3416,20 @@ const SHARE_GIST_API = 'https://api.github.com/gists';
 /* 打开分享链接时最慢的一段是 GitHub API（国内要好几秒）。读态里先把这一枪打出去，
    让它在其余初始化（脚本、数据目录）同时跑，而不是等所有东西都就绪了才排队。 */
 let SHARE_GIST_PREFETCH = null;
+/* GitHub 匿名读接口每小时只给同一个网络地址 60 次；共享出口（代理、机房 NAT）
+   一下就能被用光，分享链接于是报 403 rate limit。读 gist 补三道保险：
+   ① 存过 Token 就带上 Token（限额抬到每小时 5000 次）；② 本机存过副本就用副本；
+   ③ 记过作者名的走 gist.githubusercontent.com 的 raw 地址（走 CDN，不计 API 次数）。 */
+const SHARE_GIST_META_PREFIX = 'aoc:v1:gistMeta:';
+const SHARE_GIST_CACHE_TTL = 10 * 60 * 1000;
+function githubReadHeaders(){
+  const h = { 'Accept':'application/vnd.github+json' };
+  try{
+    const t = shareTokenStored('github');
+    if(t) h['Authorization'] = 'Bearer ' + t;
+  }catch(e){}
+  return h;
+}
 function prefetchSharedGist(){
   try{
     const id = shareIdFromQuery();
@@ -3425,7 +3439,7 @@ function prefetchSharedGist(){
     const endpoint = SHARE_GIST_API + '/' + encodeURIComponent(id) + (rev ? '/' + encodeURIComponent(rev) : '');
     SHARE_GIST_PREFETCH = {
       endpoint,
-      promise: fetch(endpoint, { headers:{ 'Accept':'application/vnd.github+json' }, cache:'no-store' })
+      promise: fetch(endpoint, { headers: githubReadHeaders(), cache:'no-store' })
         .catch(e => { console.warn('分享预取失败：', e); return null; }),
     };
   }catch(e){ SHARE_GIST_PREFETCH = null; }
@@ -4492,10 +4506,11 @@ function writeCurrentDocKey(id){
    Chrome/Edge 的 File System Access API 支持把目录句柄存进 IndexedDB。
    Safari/Firefox 不支持时，退回“批量导出 + 导入”，不假装能自动同步。 */
 const AOC_IDB_NAME = 'aoc-v1';
-const AOC_IDB_VERSION = 3;
+const AOC_IDB_VERSION = 4;
 const AOC_IDB_STORE = 'handles';
 const AOC_IDB_DOC_STORE = 'docs';
 const AOC_IDB_ANIM_STORE = 'anims';
+const AOC_IDB_GIST_STORE = 'gists';
 const AOC_FOLDER_HANDLE_KEY = 'folder';
 const AOC_SUMMARY_INDEX_KEY = 'folderSummaryIndex';
 
@@ -4508,6 +4523,7 @@ function aocIdbOpen(){
       if(!db.objectStoreNames.contains(AOC_IDB_STORE)) db.createObjectStore(AOC_IDB_STORE);
       if(!db.objectStoreNames.contains(AOC_IDB_DOC_STORE)) db.createObjectStore(AOC_IDB_DOC_STORE, { keyPath:'id' });
       if(!db.objectStoreNames.contains(AOC_IDB_ANIM_STORE)) db.createObjectStore(AOC_IDB_ANIM_STORE, { keyPath:'id' });
+      if(!db.objectStoreNames.contains(AOC_IDB_GIST_STORE)) db.createObjectStore(AOC_IDB_GIST_STORE, { keyPath:'key' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error('IndexedDB 打开失败。'));
@@ -7018,6 +7034,104 @@ async function gistFileText(file){
   if(file.content) return String(file.content);
   throw new Error('Gist 文件既没有 content，也没有 raw_url。');
 }
+/* ── 分享 Gist 的本地副本 + 免 API 的 raw 兜底（防 GitHub 限流）───────────
+   说明：这里只做“读不到了怎么办”，写 Gist（分享出去）那条路完全不变。 */
+function gistCacheKey(id, sha){ return String(id) + '@' + (sha ? String(sha) : 'latest'); }
+async function gistCacheGet(id, sha){
+  try{
+    const db = await aocIdbOpen();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(AOC_IDB_GIST_STORE, 'readonly');
+      const req = tx.objectStore(AOC_IDB_GIST_STORE).get(gistCacheKey(id, sha));
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('IndexedDB 读取失败。'));
+      tx.oncomplete = () => db.close();
+    });
+  }catch(e){ return null; }
+}
+async function gistCachePut(id, sha, gist){
+  if(!gist || !gist.files) return false;
+  try{
+    const db = await aocIdbOpen();
+    const files = {};
+    for(const [name, f] of Object.entries(gist.files)){
+      if(!f) continue;
+      files[name] = { content: f.content, truncated: !!f.truncated, raw_url: f.raw_url };
+    }
+    const rec = {
+      key: gistCacheKey(id, sha), id: String(id), sha: String(sha || ''), at: Date.now(),
+      gist: { id: gist.id || String(id), html_url: gist.html_url || '', files },
+    };
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(AOC_IDB_GIST_STORE, 'readwrite');
+      tx.objectStore(AOC_IDB_GIST_STORE).put(rec);
+      tx.oncomplete = () => { db.close(); resolve(true); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB 写入失败。')); };
+    });
+  }catch(e){ return false; }
+}
+function gistMetaSave(id, gist){
+  try{
+    const owner = gist && gist.owner && gist.owner.login || '';
+    const names = gist && gist.files ? Object.keys(gist.files).filter(n => gist.files[n]) : [];
+    if(!id || !owner || !names.length) return;
+    localStorage.setItem(SHARE_GIST_META_PREFIX + id, JSON.stringify({ owner, files: names, at: Date.now() }));
+  }catch(e){}
+}
+function gistMetaLoad(id){
+  try{
+    const raw = localStorage.getItem(SHARE_GIST_META_PREFIX + id);
+    if(!raw) return null;
+    const o = JSON.parse(raw);
+    return o && o.owner && Array.isArray(o.files) && o.files.length ? o : null;
+  }catch(e){ return null; }
+}
+/* 作者名 + 文件名记过一次之后，就能绕过 API 直接读原文：raw 地址走 CDN，不占那 60 次。 */
+async function gistFromRaw(id, sha){
+  const meta = gistMetaLoad(id);
+  if(!meta) return null;
+  const base = 'https://gist.githubusercontent.com/' + encodeURIComponent(meta.owner) + '/' + encodeURIComponent(id)
+    + '/raw' + (sha ? '/' + encodeURIComponent(sha) : '');
+  const files = {};
+  for(const name of meta.files) files[name] = { raw_url: base + '/' + encodeURIComponent(name) };
+  try{
+    const res = await fetch(files[meta.files[0]].raw_url, { cache:'no-store' });
+    if(!res.ok) return null;
+  }catch(e){ return null; }
+  return { id: String(id), html_url:'https://gist.github.com/' + meta.owner + '/' + id, owner:{ login: meta.owner }, files };
+}
+async function readGistJson(id, sha){
+  const endpoint = SHARE_GIST_API + '/' + encodeURIComponent(id) + (sha ? '/' + encodeURIComponent(sha) : '');
+  // 刚读过 10 分钟内的“最新版”，直接开副本，不再浪费一次 API 次数。
+  if(!sha){
+    const fresh = await gistCacheGet(id, '');
+    if(fresh && fresh.at && Date.now() - fresh.at < SHARE_GIST_CACHE_TTL && fresh.gist && fresh.gist.files){
+      return { gist: fresh.gist, from:'cache-fresh' };
+    }
+  }
+  let res = null, body = null, netErr = null;
+  if(SHARE_GIST_PREFETCH && SHARE_GIST_PREFETCH.endpoint === endpoint){
+    res = await SHARE_GIST_PREFETCH.promise;
+    SHARE_GIST_PREFETCH = null;
+  }else{
+    try{ res = await fetch(endpoint, { headers: githubReadHeaders(), cache:'no-store' }); }
+    catch(e){ netErr = e; }
+  }
+  if(res){
+    try{ body = await res.json(); }catch(e){}
+    if(res.ok && body && body.files){
+      gistCachePut(id, sha, body);
+      gistMetaSave(id, body);
+      return { gist: body, from:'network' };
+    }
+  }
+  const cached = await gistCacheGet(id, sha);
+  if(cached && cached.gist && cached.gist.files) return { gist: cached.gist, from:'cache', at: cached.at };
+  const raw = await gistFromRaw(id, sha);
+  if(raw) return { gist: raw, from:'raw' };
+  const msg = (body && body.message) || (res ? ('HTTP ' + res.status) : ((netErr && (netErr.message || String(netErr))) || '网络没有返回'));
+  throw new Error('Gist 读取失败：' + msg);
+}
 function shareOldFileName(name){
   return /\.aoc\.md$/i.test(name) || /\.summary\.md$/i.test(name) || /\.aoc-anim\.html$/i.test(name) || /\.exp\.md$/i.test(name);
 }
@@ -7703,25 +7817,16 @@ async function loadSharedGist(id, rev, provider){
   const p = provider || 'github';
   if(p === 'gitee') return loadSharedGitee(id, rev);
   const sha = String(rev || '').trim();
-  const endpoint = SHARE_GIST_API + '/' + encodeURIComponent(id) + (sha ? '/' + encodeURIComponent(sha) : '');
-  let res;
-  if(SHARE_GIST_PREFETCH && SHARE_GIST_PREFETCH.endpoint === endpoint){
-    /* 启动时已经发出去了，这里直接等它的结果，不再发第二枪。 */
-    res = await SHARE_GIST_PREFETCH.promise;
-    SHARE_GIST_PREFETCH = null;
-    if(!res) throw new Error('Gist 读取失败：网络没有返回');
-  }else{
-    res = await fetch(endpoint, {
-      headers: { 'Accept': 'application/vnd.github+json' },
-      cache: 'no-store',
-    });
+  const got = await readGistJson(id, sha);
+  const gist = got.gist;
+  if(got.from === 'cache'){
+    const when = got.at ? new Date(got.at).toLocaleString() : '';
+    console.info('GitHub 读接口这次没给（多半是限流），用的是本机存下的副本：', id, when);
+    toast('GitHub 这次不让读（同一网络的次数用完了），先用本机存下的副本打开；想恢复直连，可以在分享面板贴一个只读 Token。');
+  }else if(got.from === 'raw'){
+    console.info('GitHub 读接口被限流，改从 gist 原文地址读：', id);
   }
-  let gist = null;
-  try{ gist = await res.json(); }catch(e){}
-  if(!res.ok){
-    const msg = gist && gist.message ? gist.message : ('HTTP ' + res.status);
-    throw new Error(`Gist 读取失败：${msg}`);
-  }
+  const gistHtmlUrl = (gist && gist.html_url) || ('https://gist.github.com/' + id);
   const files = gist && gist.files && typeof gist.files === 'object' ? gist.files : {};
   const names = Object.keys(files).filter(n => files[n]);
   const expName = names.find(n => /\.exp\.md$/i.test(n));
@@ -7730,11 +7835,11 @@ async function loadSharedGist(id, rev, provider){
     const doc = experimentDocFromParsed(exp);
     doc.isPublic = true;
     doc.sharedProvider = 'github';
-    doc.sharedFrom = gist.html_url || ('https://gist.github.com/' + id);
+    doc.sharedFrom = gistHtmlUrl;
     doc.sharedGistId = id;
     doc.sharedRev = sha;
     // 打开已有 Gist Experiment 分享时也记进分享库；旧的分享链接重开一次即可入库。
-    shareRememberEntry('exp-share:' + id, { id, html_url:gist.html_url || ('https://gist.github.com/' + id) }, [expName], { title:doc.title, provider:'github', kind:'experiment' });
+    shareRememberEntry('exp-share:' + id, { id, html_url:gistHtmlUrl }, [expName], { title:doc.title, provider:'github', kind:'experiment' });
     S.demoDoc = doc;
     SHARE_GIST_ID = id;
     await openUserDoc(doc, { demo:true, sandbox:true, autoRun:false });
@@ -7780,7 +7885,7 @@ async function loadSharedGist(id, rev, provider){
   if(animations.length) doc.animations = animations;
   doc.isPublic = true;
   doc.sharedProvider = 'github';
-  doc.sharedFrom = gist.html_url || ('https://gist.github.com/' + id);
+  doc.sharedFrom = gistHtmlUrl;
   doc.sharedGistId = id;
   doc.sharedRev = sha;
   S.demoDoc = doc;
@@ -7898,20 +8003,34 @@ async function loadJourneyFromQuery(){
 const PUBLIC_DEMO_URL = 'content/demo/demo.aoc.md';
 const PUBLIC_DEMO_ID = 'aoc-demo-2025-day1';
 
+/* 只有本地那套 serve_static.py 才有 /aoc/mode；GitHub Pages、阿里云都是纯静态，
+   打这一枪必然 404，还会在控制台留一条红字。所以先判断“这台机器上有没有可能有人应答”。 */
+function modeProbeWanted(){
+  if(location.protocol === 'file:') return false;
+  const h = String(location.hostname || '').toLowerCase();
+  if(h === 'localhost' || h === '127.0.0.1' || h === '0.0.0.0' || h === '[::1]') return true;
+  const port = String(location.port || '');
+  return !!port && port !== '80' && port !== '443';
+}
 async function loadStorageMode(){
   let mode = '';
   let explicit = false;
-  try{
-    const res = await fetch('/aoc/mode', { cache:'no-store' });
-    if(!res.ok) throw new Error('HTTP ' + res.status);
-    const d = await res.json();
-    mode = String(d && d.mode || '').trim().toLowerCase();
-    if(mode !== 'local' && mode !== 'cloud') throw new Error('模式值不合法');
-    explicit = true;
-  }catch(e){
-    // 没有模式接口时按云端只读运行：宁可关掉服务器写入，也不靠域名猜。
+  if(modeProbeWanted()){
+    try{
+      const res = await fetch('/aoc/mode', { cache:'no-store' });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
+      mode = String(d && d.mode || '').trim().toLowerCase();
+      if(mode !== 'local' && mode !== 'cloud') throw new Error('模式值不合法');
+      explicit = true;
+    }catch(e){
+      // 没有模式接口时按云端只读运行：宁可关掉服务器写入，也不靠域名猜。
+      mode = 'cloud';
+      console.warn('没有读到 /aoc/mode，按云端只读运行：', e);
+    }
+  }else{
+    // 纯静态站（GitHub Pages / 阿里云）本来就没有那个接口，静默按云端只读。
     mode = 'cloud';
-    console.warn('没有读到 /aoc/mode，按云端只读运行：', e);
   }
   S.storageMode = mode;
   S.storageModeExplicit = explicit;

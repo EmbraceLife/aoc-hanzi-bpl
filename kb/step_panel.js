@@ -17,7 +17,7 @@ window.AOC_STEP = (() => {
      0.1.232 起不再借用户的会话：面板自己 import 一份引擎（?drill=1）当「演练会话」，
      每展开一次就从这一格之前重放一遍再算——a 是 10，那 `a 是 a 加 3` 永远是 13，
      开几次都一样；顺手把修改赋值（`a加←3`、`s连"d"`）的显示值改成「左边那个变量跑完是多少」。 */
-  const VER = '0.1.235';
+  const VER = '0.1.236';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;

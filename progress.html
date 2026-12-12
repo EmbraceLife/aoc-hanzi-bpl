@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>134</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>135</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,21 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-11">2026-12-11</time><span>分享链接打不开：GitHub 读接口被限流，改成本地副本 / 原文地址 / 自带 Token 三道保险</span></h2>
+    <p>现象：从别人发来的分享链接打开关卡，控制台一片红：<code>api.github.com/gists/…</code> 返回 <b>403</b>，提示 <i>API rate limit exceeded for …</i>，页面弹出「分享链接载入失败」；同一屏还有一条 <code>/aoc/mode</code> 的 <b>404</b>，以及一条 <code>Allow attribute will take precedence over 'allowfullscreen'</code> 的警告。</p>
+    <p>根因：<b>①</b> 读 Gist 走的是 GitHub 的 REST 接口，匿名调用每小时只给同一个网络地址 60 次；共享出口（代理、机房 NAT、手机热点）很容易被别人用光，于是 403。<b>②</b> 这条读请求从来没带过 Token——页面的 Token 只用来「写」Gist（发布分享），所以明明本机存着 Token，读的时候还是按匿名算次数。<b>③</b> 失败之后没有任何本地副本可以顶班，只能整页失败。<b>④</b> <code>/aoc/mode</code> 只有本地那套 <code>serve_static.py</code> 才有；GitHub Pages、阿里云都是纯静态，打这一枪必然 404，属于自找的红字。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>读请求带上本机存的那枚 Token。</b>有 Token 时限额从每小时 60 次抬到 5000 次，只用它访问 <code>api.github.com</code>；没有 Token 的行为和以前完全一样。</li>
+      <li><b>成功读一次就把这一份存进 IndexedDB（新表 <code>gists</code>，库版本 3 → 4）。</b>10 分钟内重开直接用副本，连 API 都不打；10 分钟后再问一次网络，问不到就用旧副本顶上，并提示「先用本机存下的副本打开」。</li>
+      <li><b>记住作者名和文件名，被限流时改走原文地址。</b><code>gist.githubusercontent.com/&lt;作者&gt;/&lt;id&gt;/raw/&lt;文件&gt;</code> 走 CDN，不计入 API 次数；这条路只在成功读过一次、记得住作者名之后才用得上。</li>
+      <li><b>三道都不成时才报错</b>，报错文案仍是 GitHub 原话，方便判断是限流还是别的问题。</li>
+      <li><b>纯静态站不再去问 <code>/aoc/mode</code>。</b>只有本机地址或非 80/443 端口才探一下；Pages、阿里云直接按云端只读，控制台那条 404 消失。顺手删掉动画 iframe 上多余的 <code>allowfullscreen</code>（已经有 <code>allow="fullscreen"</code>），那条警告也没了。</li>
+    </ul>
+    <p>实测（0.1.236，本机 <code>localhost:8792</code> 真页面 + 真浏览器）：不带 Token 打开一个真 Gist，能原样复现 403；塞一枚假 Token 再打开，报错变成 <b>Bad credentials</b>——说明 Authorization 确实发出去了；先塞一份旧副本再打开，页面不再报限流，而是拿副本继续解析；只塞「作者名 + 文件名」、清掉副本，页面改从 <code>gist.githubusercontent.com</code> 读到原文；整页启动、<code>kb 0.1.236</code> 徽章正常，无 pageerror。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-11">2026-12-11</time><span>修改赋值终于画全了：结构树补上「写回」那一层，`x乘←4`、`x隔f←4`、`x转←` 都能摊成真正的调用树</span></h2>
