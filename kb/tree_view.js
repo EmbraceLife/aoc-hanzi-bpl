@@ -198,17 +198,51 @@ window.AOC_TREE = (() => {
     return -1;
   }
 
+  /* 顶层第一个花括号在哪儿：只有最外层才认，引号里的不算。
+     一行里花括号函数可能站在中间（`2{甲加乙}3`），也可能是整行的开头。 */
+  function topBrace(s) {
+    let depth = 0, quote = null;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (quote) { if (ch === quote) quote = null; continue; }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (ch === '{') { if (!depth) return i; depth++; continue; }
+      if (ch === '}') depth = Math.max(0, depth - 1);
+    }
+    return -1;
+  }
+
+  /* 一行里的花括号函数，连同它左右两边各喂了什么：
+     `{ … } 3`（只有右边）、`2 { … } 3`（两边都喂）、`{ … }`（一个都没喂）都认。
+     不认的：左边是「名字 是」的定义行、前后还夹着别的花括号、左右带赋值或分句。
+     花瓣号函数的实参就是它前后那两段，别的地方多一个字都不算。 */
+  function braceLiteral(code) {
+    const src = String(code || '').trim();
+    if (!src) return null;
+    const open = topBrace(src);
+    if (open < 0) return null;
+    const end = braceEnd(src, open);
+    if (end < 0) return null;
+    const left = src.slice(0, open).trim();
+    const right = src.slice(end + 1).trim();
+    if (/[{}]/.test(left) || /[{}]/.test(right)) return null;
+    if (/(?:是|←)\s*$/.test(left)) return null;      // `名字 是 { … }` 是定义，不是调用
+    if (/[◇←\n⎕•]/.test(left) || /[◇←\n⎕•]/.test(right)) return null;
+    if (Array.from(left).length > 60 || Array.from(right).length > 60) return null;
+    const body = src.slice(open + 1, end);
+    if (!body.trim()) return null;
+    return { open, end, left, right, body, src };
+  }
+
   /* 「名字 是 { 体 }」里的体。两种写法也认：
        · 光秃秃的一段 `{ … }`：没起名字的函数字面量（`{s←0 ◇ … ◇ s}`）；
        · 尾巴跟着实参的 `{ … } 1 2 3`：先剥掉尾巴上的实参，只看那对花括号。
      以前的正则要求「以 } 收尾」，这两种一律认不出来，结构面板就什么都不挂。
      没花括号的一律不认。 */
   function dfnBody(code) {
+    const lit = braceLiteral(code);
+    if (lit) return lit.body;
     const src = String(code || '').trim();
-    if (src[0] === '{') {
-      const end = braceEnd(src, 0);
-      return end > 0 ? src.slice(1, end) : '';
-    }
     const m = src.match(/(?:是|←)\s*\{/);
     if (!m) return '';
     const start = m.index + m[0].length - 1;
@@ -226,6 +260,29 @@ window.AOC_TREE = (() => {
       s += depth ? ' ' : ch;
     }
     return s;
+  }
+
+  /* 这一行自己喂给花括号函数的实参：左边那段、右边那段，有就用它。
+     为什么先看它：实参是这一行真正喂进去的东西，拿它试算，画出来的就是
+     这一行真算的那一遍；另挑一串 1 2 3 4 去试，画的其实是别人家的算式。
+     缺哪一边就不认哪一边：花括号里用到甲、可左边又没写，那就是个没喂饱的调用，
+     拿半组数去摊会摊出一个这一行根本没算过的样子。
+     最要紧的一步是核对：整行算出来是什么，把实参填进体里也得算出同一个东西。
+     对不上（实参是个函数、形状不合、引擎读不了）就一个都不认，退回样值。
+     递归的不认：实参给大了它会转很多圈（那一路仍旧喂表里的小整数）。 */
+  function argSample(sess, code, body, usesLeft, usesRight, rk) {
+    if (rk) return null;
+    const lit = braceLiteral(code);
+    if (!lit) return null;
+    if (!usesLeft && !usesRight) return null;
+    if (usesLeft && !lit.left) return null;
+    if (usesRight && !lit.right) return null;
+    const v1 = run(sess, lit.src);
+    const v2 = run(sess, fill(body, lit.left || null, lit.right || null));
+    if (v1.err || v2.err) return null;
+    const t1 = String(v1.text || '').trim(), t2 = String(v2.text || '').trim();
+    if (!t1 || t1 !== t2) return null;
+    return { l: lit.left || null, r: lit.right || null, real: true };
   }
 
   /* 把体里最外层的占位名换成样值。同一个名字出现几次都换同一个数：
@@ -729,12 +786,16 @@ window.AOC_TREE = (() => {
     /* 自动挑的那一组样值，先算出来放着。它有两个用处：
        没人手动改的时候就直接拿它试；有人手动改的时候，它是「退路」——
        自己填的数摊不开，界面就把输入框改回这一组，并说一句为什么。 */
-    const autoPick = usesLeft ? (pick(outer, true)[0] || null)
-                    : (usesRight ? (pick(outer, false)[0] || null) : null);
-    const autoL = (usesLeft && autoPick) ? autoPick.l : null;
-    const autoR = usesLeft
+    /* 这一行自己给的实参优先：给了就默认用它，没给才按体里的算子挑样值。
+       两件事互斥，界面那头也照这个说法分两句讲。 */
+    const real = argSample(sess, code, body, usesLeft, usesRight, rk);
+    const autoPick = real ? null
+                    : (usesLeft ? (pick(outer, true)[0] || null)
+                    : (usesRight ? (pick(outer, false)[0] || null) : null));
+    const autoL = real ? real.l : ((usesLeft && autoPick) ? autoPick.l : null);
+    const autoR = real ? real.r : (usesLeft
       ? ((usesRight && autoPick) ? autoPick.r : null)
-      : (usesRight && autoPick ? autoPick.text : null);
+      : (usesRight && autoPick ? autoPick.text : null));
     /* 手动样值：界面给的。只认这一组试一次，不再偷偷换别的——
        换了别的，输入框里写着的数就和树上画的对不上了。
        填得不完整、太长、数太大，就直接把原因说回去，不出半张画。 */
@@ -762,7 +823,8 @@ window.AOC_TREE = (() => {
       if (!m || m.bad) {
         return { fail: 'sample', why: (m && m.bad) || '引擎没给树',
                  usesLeft, usesRight, autoL, autoR, l: null, r: null,
-                 manual: true, hz: '', apl: '' };
+                 manual: true, hz: '', apl: '',
+                 realArg: real ? (usesLeft ? real.l : real.r) : '', real: '', realFail: false };
       }
       manual = m;
       tries = [[m.l, m.r]];
@@ -771,12 +833,19 @@ window.AOC_TREE = (() => {
       tries = usesLeft ? [['3', '2'], ['4', '3'], ['2', '3']]
             : usesRight ? [[null, '3'], [null, '2'], [null, '1'], [null, '1 2 3']]
             : [[null, null]];
-    } else if (usesLeft) tries = pick(body, true).slice(0, 6).map(s => [s.l, s.r]);
-    else if (usesRight) tries = pick(body, false).slice(0, 6).map(s => [null, s.text]);
-    else tries = [[null, null]];
+    } else {
+      if (usesLeft) tries = pick(body, true).slice(0, 6).map(s => [s.l, s.r]);
+      else if (usesRight) tries = pick(body, false).slice(0, 6).map(s => [null, s.text]);
+      else tries = [[null, null]];
+      /* 有实参就先拿实参试一次；万一摊不开（实参是个函数、是个奇怪的东西），
+         后面还留着样值那一组，至少能看个形状，界面会说明「实参喂不进去」。 */
+      if (real) tries = [[real.l, real.r]].concat(tries);
+    }
     let sample = '', hz = '', apl = '', tried = '', tailSrc = '', cond = null, rec = null, noValue = false;
     /* 最后真用上的那一对样值：界面要拿它填回输入框。 */
     let usedL = null, usedR = null;
+    /* 真用上的到底是不是这一行自己的实参：界面要照这个说法讲。 */
+    let usedReal = false;
     /* 骨架图要的那点料：门是什么、两支各是什么样、有几处要回头。
        文字都换成画图的样子——转圈那一处写成 ↻，不留原来的名字。 */
     let flow = null;
@@ -808,6 +877,7 @@ window.AOC_TREE = (() => {
         const a = dissect(sess, prefix, 'apl', part);
         if (a.err || !TREE_MARK.test(a.text)) continue;
         usedL = l; usedR = r;
+        usedReal = !!(real && l === real.l && r === real.r);
         /* 界面上说清楚喂了什么：喂了两边就两边都写，只喂右边就只写右边。 */
         sample = usesLeft ? ('甲 = ' + l + (usesRight ? '、乙 = ' + r : '')) : (usesRight ? r : '');
         /* 取最终值要跑「整段体」，可是带「若」的那一段出了花括号就不是一句合法的
@@ -847,7 +917,15 @@ window.AOC_TREE = (() => {
       if (manual) {
         return { fail: 'sample', why: '引擎没给树',
                  usesLeft, usesRight, autoL, autoR, l: manual.l, r: manual.r,
-                 manual: true, hz: '', apl: '' };
+                 manual: true, hz: '', apl: '',
+                 realArg: real ? (usesLeft ? real.l : real.r) : '', real: '', realFail: false };
+      }
+      /* 这一行自己给的实参喂进去摊不开：说清楚，别让人以为这是「没有树」。
+         界面拿到这一份就在结构那一段补一句实话。 */
+      if (real) {
+        return { hz: '', apl: '', usesLeft, usesRight,
+                 l: null, r: null, autoL, autoR,
+                 realArg: usesLeft ? real.l : real.r, real: '', realFail: true };
       }
       return null;
     }
@@ -902,8 +980,15 @@ window.AOC_TREE = (() => {
       hz: hz ? h.text : '', apl: a.text,
       cut: h.cut || a.cut, lines: Math.max(h.lines, a.lines),
       /* 界面要的那几样：这一组样值是什么、自动挑的是哪一组、
-         这个函数到底吃不吃甲、吃不吃乙（决定摆一个框还是两个框）。 */
-      l: usedL, r: usedR, autoL, autoR, usesLeft, usesRight, manual: !!manual,
+         这个函数到底吃不吃甲、吃不吃乙（决定摆一个框还是两个框）。
+         real：这一行自己喂的实参真用上了没有；realL/realR 是喂进去的那两段；
+         realFail：喂了却摊不开（界面上要说明改用样值了）。 */
+      l: usedL, r: usedR, autoL, autoR,
+      usesLeft, usesRight, manual: !!manual,
+      realArg: real ? [real.l, real.r].filter(Boolean).join('、') : '',
+      realL: real ? real.l : null, realR: real ? real.r : null,
+      real: !!usedReal,
+      realFail: !!(real && !usedReal && !manual),
     };
   }
 
@@ -921,12 +1006,14 @@ window.AOC_TREE = (() => {
   function of(sess, prefix, code, opts) {
     if (!sess) return null;
     const src = String(code || '').trim();
-    /* 一行以 `{` 开头：没起名字的函数字面量。尾巴跟着实参的
-       `{ … } 1 2 3`，只把花括号那一段交给引擎——引擎要的是「函数值」，
-       给它整行（后面还挂着实参）就等于在算一道题，字面量就看不见了。 */
+    /* 一行里有花括号函数：可能是整行开头（`{ … } 3`），也可能站在中间
+       （`2{甲加乙}3`，左右两边各喂一段）。只把花括号那一段当「函数值」看，
+       它左右喂了什么另外记下来，界面要说这几句。 */
+    const lit = braceLiteral(src);
     const end = src[0] === '{' ? braceEnd(src, 0) : -1;
-    const literal = end > 0 ? src.slice(0, end + 1) : '';
-    const args = literal ? src.slice(literal.length).trim() : '';
+    const literal = lit ? src.slice(lit.open, lit.end + 1) : (end > 0 ? src.slice(0, end + 1) : '');
+    const args = literal ? src.slice(lit ? lit.end + 1 : literal.length).trim() : '';
+    const call = (lit && (lit.left || lit.right)) ? { left: lit.left, right: lit.right } : null;
     const bare = !!(opts && opts.bare) || !!literal;
     /* 赋值行（顶层一个 ←）引擎只摊左边那一小截：`x乘` 摊成「先 3 乘」，
        右边的 4 和「算完放回抽屉」整个丢了。这里把右边接回左边变成真正的算式
@@ -936,6 +1023,12 @@ window.AOC_TREE = (() => {
     /* `x转←` 右边是空的，单看名字那一截认不出来（名字得是 `x转`）：
        认不出名字但有赋值左半边，就拿左半边顶名字，反正画树用的是 base。 */
     const name = nameOf(src) || (asg ? asg.lhs.trim() : '');
+    /* 花括号函数带着实参（`{ … } 3`、`2{ … } 3`）：这一行算出来是个「值」，
+       不是函数本身，引擎摊不出第二棵树。直接照「结构只看花括号那一段」交代，
+       别去 dissect 整行——整行一 dissect 只是把结果印出来，白算一趟。 */
+    if (literal && call) {
+      return { name, kind: 'source', hz: '', apl: '', cut: false, lines: 0, args, call };
+    }
     if (!name && !bare) return null;
     /* 有名字就显示名字；没名字就把整行括起来显示——括号保证「承 加」这种
        两个词的组合不会被当成并列的两项。 */

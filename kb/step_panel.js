@@ -20,8 +20,10 @@ window.AOC_STEP = (() => {
      0.1.237 起结构/骨架解析也认汉字别名：分句符 句、赋值 是、条件 若 与 ◇/←/? 同等看待，
      全汉字写法的代码块不再丢骨架图。
      0.1.238 起多句花括号体（体内用 句/◇ 隔开两句以上）按左到右逐句出步骤，
-     末句的值作为整个函数的结果；其余既有写法照旧走老规划，行为不动。 */
-  const VER = '0.1.238';
+     末句的值作为整个函数的结果；其余既有写法照旧走老规划，行为不动。
+     0.1.239 起花括号函数自己带的实参优先：`{乙乘2}3`、`2{甲加乙}3` 的试算树
+     直接拿这一行的实参画（先核一遍值，对得上才用），没有再挑样值。 */
+  const VER = '0.1.239';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1547,6 +1549,9 @@ window.AOC_STEP = (() => {
         fellBack = true;
       }
       const probes = !!(pr && (pr.hz || pr.apl));
+      /* 这一行自己带的实参（`{乙乘2}3` 的 3）：有就默认拿它算，没有才挑样值。 */
+      const realArg = (pr && pr.realArg) ? pr.realArg : '';
+      const realOn = !!(pr && pr.real);
       /* 骨架的料光看源码就算得出来：树装不下去的那几种（门里套门），骨架照样摆。 */
       let flSrc = null;
       if (probes && pr.flow) {
@@ -1554,16 +1559,33 @@ window.AOC_STEP = (() => {
       } else if (!probes && TREE.flowOf) {
         try { const f = TREE.flowOf(raw); if (f) flSrc = { flow: f, sample: null }; } catch (e) { flSrc = null; }
       }
-      /* 这一行没起名字、尾巴还跟着实参（`{ … } 1 2 3`）：先说一句，
-         免得人以为结构是拿整行算出来的。结构只看花括号那一段。 */
-      const argsNote = out.args
-        ? '这一行是没起名字的花括号函数，后面直接跟着实参 ' + out.args + '；结构只看花括号里那一段。'
+      /* 这一行没起名字、花括号前后还喂着东西（`{ … } 3`、`2{ … } 3`）：先说一句，
+         免得人以为结构是拿整行算出来的。结构只看花括号那一段。
+         喂了又真拿它算了，就再说明白：树画的就是这一行这一遍。 */
+      const argPair = (pr && pr.realL != null && pr.realR != null)
+        ? [pr.realL, pr.realR]
+        : null;
+      const which = (pr && pr.usesLeft) ? '甲' : '乙';
+      const argsNote = out.call
+        ? (out.call.left && out.call.right
+          ? '这一行是没起名字的花括号函数，左边喂了 ' + out.call.left + '、右边喂了 ' + out.call.right + '；结构只看花括号里那一段。'
+          : '这一行是没起名字的花括号函数，后面直接跟着实参 ' + (out.call.right || out.call.left) + '；结构只看花括号里那一段。')
+        : (out.args
+          ? '这一行是没起名字的花括号函数，后面直接跟着实参 ' + out.args + '；结构只看花括号里那一段。'
+          : '');
+      const realNote = (realArg && probes) ? (realOn
+        ? '下面这张树就是拿这一行自己喂的数真算的：'
+          + (argPair
+            ? '花括号里的 甲 换成了 ' + argPair[0] + '、乙 换成了 ' + argPair[1]
+            : '花括号里写 ' + which + ' 的地方换成了 ' + realArg)
+          + '，跟这一行算出来的结果是同一个。想换个数的样子看看，改框里的数再按「试算一次」。'
+        : '这个实参 ' + realArg + ' 喂进去摊不开（它可能不是个数，而是个函数、或者别的整块东西），下面改用一段样值看形状。')
         : '';
       block.append(h('div', { class: 'stepTreeNote' }, argsNote + (probes
-        ? '这个函数是 { … } 直接写出来的，引擎不会把它拆成零件；下面拿一小段样值试算一次，让它把「这次怎么算的」画出来。'
+        ? realNote || '这个函数是 { … } 直接写出来的，引擎不会把它拆成零件；下面拿一小段样值试算一次，让它把「这次怎么算的」画出来。'
         : (flSrc
           ? '这一段引擎不肯画成树（门里套门、要回头、或者一段体里挤着好几句，一张树装不下）；但门、回头、先后顺序本来就该由骨架来说，下面这张就是。'
-          : '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。'))));
+          : (realNote || '这个函数是 { … } 直接写出来的，引擎的结构视图就是这段源码本身，没有另一棵树。')))));
 
       /* 骨架图：门、顺序、回头这些树画不出来的事，交给它摆。
          单独装在一个盒子里，是因为样值一改，骨架上的「拿 … 试算一次」也得跟着换。
@@ -1604,7 +1626,10 @@ window.AOC_STEP = (() => {
         const curL = prx && prx.l != null ? prx.l : (prx && prx.autoL != null ? prx.autoL : '');
         const curR = prx && prx.r != null ? prx.r : (prx && prx.autoR != null ? prx.autoR : '');
         const row = h('div', { class: 'spRow' });
-        row.append(h('span', { class: 'spLab' }, '试算'));
+        /* 这一行自己给了实参，框里就是那一段实参（标签写「实参」），
+           和「拿一小段样值试算」分清：一个是用代码自己给的数据，一个是我们挑的。 */
+        const realNow = !!(prx && prx.real);
+        row.append(h('span', { class: 'spLab' }, realNow ? '实参' : '试算'));
         let inL = null, inR = null;
         if (usesL) {
           inL = h('input', { class: 'spIn', type: 'text', spellcheck: 'false', value: curL,
@@ -1649,13 +1674,21 @@ window.AOC_STEP = (() => {
           }
           bodyEl.append(h('div', { class: 'stepTreeNote' },
             (prx.value ? `这次算出来是 ${prx.value}。` : '')
-            + '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。'));
+            + (prx.real
+              ? '树就是这一行自己算的那一遍：'
+                + (prx.realL != null && prx.realR != null
+                  ? '花括号里的 甲 换成了 ' + prx.realL + '、乙 换成了 ' + prx.realR + '。'
+                  : '花括号里写 ' + (prx.usesLeft ? '甲' : '乙') + ' 的地方换成了实参 '
+                    + (prx.realL != null ? prx.realL : prx.realR) + '。')
+              : '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。')));
         }
 
         if (!usesL && !usesR) return;
         const goBtn = h('button', { class: 'spGo', type: 'button', title: '拿这两个框里的数试算一次' }, '试算一次');
         const autoBtn = h('button', { class: 'spAuto', type: 'button',
-          title: '回到按体里的算子自动挑的那组样值，并忘掉你填的这组' }, '自动');
+          title: realArg
+            ? '回到这一行自己给的实参，并忘掉你填的这组'
+            : '回到按体里的算子自动挑的那组样值，并忘掉你填的这组' }, '自动');
         row.append(goBtn, autoBtn);
 
         const ask = manual => {

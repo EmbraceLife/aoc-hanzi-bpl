@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>135</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>136</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,21 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>花括号函数自己喂了实参，结构就照这个实参画，不再另挑样值</span></h2>
+    <p>现象：<code>{乙乘2}3</code> 这种「花括号函数后面已经跟着实参」的行，结构卡里画的是 <code>乘([1 2 3 4], 2)</code> ＝ 2 4 6 8——拿的是样值表里那一串数，行里自己写的 3 反倒没进树。<code>2{甲加乙}3</code>（左右两边都喂了）更糟：结构卡整块都没有，只有一个结果 5，看不到怎么算的。</p>
+    <p>根因：<b>①</b> 探针只认「整行以 <code>{</code> 开头」的花括号函数，前后喂了什么一律不看，样值永远按体里的算子从表里挑。<b>②</b> 花括号站在行中间时（<code>2{甲加乙}3</code>），取体的函数认不出这是函数行，<code>of()</code> 也当它是个普通数值，于是连结构那一块都不挂。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>先找那一对花括号，记下左右两段。</b>新增 <code>braceLiteral</code>：只在最外层找（引号里的、体里套着的不算），左边那段就是 甲、右边那段就是 乙；左边是「名字 是」的定义行、左右带赋值或分句的，一律不认。</li>
+      <li><b>这一行自己喂了，就先拿它试。</b>新增 <code>argSample</code>：缺哪一边就不认哪一边（花括号里用到 甲、左边却没写，就是没喂饱的调用，不拿半组数去摊）。</li>
+      <li><b>用之前先核一遍值。</b>整行算出来是什么，把实参填进体里也必须算出同一个东西；对不上（实参是个函数、形状不合、引擎读不了）就一个都不认，退回样值——宁可给样值，也不画一个这一行没算过的样子。</li>
+      <li><b>认识站在中间的花括号调用。</b><code>of()</code> 对这种行直接按「结构只看花括号那一段」交代，附上 <code>call{left,right}</code>，不去 dissect 整行（整行一 dissect 只是把结果印出来，白算一趟）。</li>
+      <li><b>文案分三种说法。</b>只喂右边：<i>后面直接跟着实参 3</i>；两边都喂：<i>左边喂了 2、右边喂了 3</i>；一个都没喂：仍走样值那套老话术。输入框的标签也跟着分「实参 / 试算」，树底下写清「这次用的是这一行自己算的那一遍」。</li>
+    </ul>
+    <p>实测（0.1.239，本机 <code>localhost:8792</code> 真页面 + 真浏览器）：<code>{乙乘2}</code> 仍是样值 1 2 3 4 → <code>乘([1 2 3 4], 2)</code> ＝ 2 4 6 8（原来的正确行为一点没动）；<code>{乙乘2}3</code> 实参 乙 = 3 → <code>乘(3, 2)</code> ＝ 6；<code>2{甲加乙}3</code> 实参 甲 = 2、乙 = 3 → <code>加(2, 3)</code> ＝ 5；<code>{甲加乙}</code> 样值 2 4 / 1 3 → 3 7；<code>{乙乘2}3+1</code> 整行 8，树是 <code>乘(加(3, 1), 2)</code>（引擎右结合，实参整段喂进去）；<code>{乙乘2}[1 2 3]</code> → 2 4 6；<code>x乘←4</code>、<code>x转←</code>、<code>a 是 a 加 3</code> 的「写回」层照旧；同一格连开三次面板不叠加、无 pageerror。同一批还带上 0.1.237/0.1.238 的汉字分句符（句/是/若）与多句花括号体逐句（此前已改好，这次一起发布）。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-11">2026-12-11</time><span>分享链接打不开：GitHub 读接口被限流，改成本地副本 / 原文地址 / 自带 Token 三道保险</span></h2>
