@@ -33,7 +33,7 @@ window.AOC_STEP = (() => {
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.246';
+  const VER = '0.1.247';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1082,7 +1082,7 @@ window.AOC_STEP = (() => {
              真被走到的那一支，末句交回的值就是整个函数的值（finalVal 已经算过）；
              再顺着「自呼」把一层一层喂了什么、交回几量出来。 */
           const hasSelf = t => /[∇]/.test(String(t || ''));
-          const recTrace = src0 => {
+          const recTrace = (src0, hz0) => {
             const argTxt = String(after || '').trim();
             if (leftArg || !argTxt) return null;
             /* 只看「这一句」自己的符号写法：整条体里还有别的门、别的支，切出来的尾巴可能是半截别的句子。 */
@@ -1104,7 +1104,17 @@ window.AOC_STEP = (() => {
               const t = substOne(substOne(tailSrc, '甲α', String(k)), '乙ω', String(k));
               try { return draft.eval(prefix + engineCode(t)); } catch (e) { return undefined; }
             };
-            const levels = [];
+            /* ∇ 左边那一截（去掉紧贴着的那个运算符）在这一层上是几：这一轮拿它去乘、去加「里面那遍」的数。 */
+            const leadSrc = src.slice(0, at).replace(/[×+\u00f7*\/≡<>~-]+$/, '').trim();
+            const leadAt = k => {
+              if (!leadSrc) return null;
+              const t = substOne(substOne(leadSrc, '甲α', String(k)), '乙ω', String(k));
+              try {
+                const r = draft.eval(prefix + engineCode(t));
+                return typeof r === 'number' ? r : null;
+              } catch (e) { return null; }
+            };
+            const levels = [], nums = [];
             let k = Number(cur);
             for (let i = 0; i < 8; i++) {
               const v = peek(() => valAt(k));
@@ -1112,12 +1122,33 @@ window.AOC_STEP = (() => {
               const vt = (v === undefined) ? ''
                 : (typeof v === 'number' ? resultText(v)
                   : (peek(() => displayOf(draft, headSrc + ' ' + String(k), v)) || resultText(v)));
-              levels.push({ k: String(k), v: vt });
+              nums.push(typeof v === 'number' ? v : null);
+              levels.push({ k: String(k), v: vt, lead: peek(() => leadAt(k)) });
               const nn = Number(nk);
               if (!Number.isFinite(nn) || nn === k || nn < 0) break;
               k = nn;
             }
             if (levels.length < 2) return null;
+            /* 这一轮到底在算几乘几：算子取这一句汉字写法里紧挨着「递」前面那个字（乘 / 加 / 减）。
+               算出来的式子必须真等于这一轮的值，对不上就不写，绝不摆一个假的算式。 */
+            const hzText = String(hz0 || '');
+            const di = hzText.lastIndexOf('递');
+            const opCh = di > 0 ? hzText.slice(0, di).slice(-1) : '';
+            const opHz = '乘加减除'.includes(opCh) ? opCh : '';
+            const calc = (a, b) => (opHz === '乘' ? a * b : opHz === '加' ? a + b : opHz === '减' ? a - b : opHz === '除' ? (b ? a / b : null) : null);
+            const n = levels.length;
+            levels.forEach((lv, i) => {
+              lv.res = nums[i];
+              lv.inner = i + 1 < n ? nums[i + 1] : null;
+              lv.eq = '';
+              if (i + 1 < n && typeof lv.lead === 'number' && typeof lv.inner === 'number' && opHz && typeof lv.res === 'number') {
+                const r = calc(lv.lead, lv.inner);
+                if (r !== null && Math.abs(r - lv.res) < 1e-9) {
+                  lv.mul = `${resultText(lv.lead)} ${opHz} ${resultText(lv.inner)}`;
+                  lv.eq = `${lv.mul} = ${resultText(lv.res)}`;
+                }
+              }
+            });
             /* 自呼喂下去的那个名字：符号里是 ω（喂在右边的那一个），汉字写法跟它同一位置。 */
             let pName = '乙';
             const symB = Array.from(String(body)), hzB = Array.from(String(bodyHz || ''));
@@ -1159,12 +1190,12 @@ window.AOC_STEP = (() => {
             }
             const sents = pl.sents || [];
             const rows = [];
-            let value, text = '', mut = null, err = null, self = false, selfSym = '';
+            let value, text = '', mut = null, err = null, self = false, selfSym = '', selfHz = '';
             for (const sn of sents) {
               const r = runOne(sn, commit);
               if (r.err) err = r.err;
               /* ∇ 单跑报「不认识 ∇」，这一句就是自呼：整道函数算得出的那个数才是它的值。 */
-              if (hasSelf(sn.sym) && r.value === undefined) { self = true; selfSym = String(sn.sym); }
+              if (hasSelf(sn.sym) && r.value === undefined) { self = true; selfSym = String(sn.sym); selfHz = String(sn.hz); }
               rows.push({
                 label: sn.hz,
                 val: r.mut ? `${r.mut.name} = ${r.mut.to}` : (r.display || (r.value === undefined ? '' : resultText(r.value))),
@@ -1180,7 +1211,7 @@ window.AOC_STEP = (() => {
               if (commit && finalVal !== undefined) {
                 value = finalVal;
                 text = peek(() => displayOf(draft, symCode, finalVal)) || resultText(finalVal);
-                rec = recTrace(selfSym);
+                rec = recTrace(selfSym, selfHz);
               } else {
                 text = '';
               }
@@ -2079,14 +2110,18 @@ window.AOC_STEP = (() => {
               const lastJ = j === sub.length - 1;
               push(base.concat(['v', lastJ ? 'end' : 'el']), sd.label, sd.val, sd.eq !== false);
             });
-            /* 自呼（∇）的那一支：一层一层往下，喂了多少、交回几。 */
+            /* 自呼（∇）的那一支：一轮一轮往下，这一轮拿谁乘谁、乘出几，链上直接写算式。 */
             const rec = it.rec && it.rec.levels ? it.rec.levels : [];
+            const pNm2 = (it.rec && it.rec.pName) || '乙';
             rec.forEach((lv, j) => {
               const lastJ = j === rec.length - 1;
-              /* 一层比一层深一格：自呼就是「往里再套一层」。 */
+              /* 一轮比一轮深一格：自呼就是「往里再套一层」。 */
+              const label = lastJ
+                ? `递 ${j + 1}　${pNm2} = ${lv.k}`
+                : `递 ${j + 1}　${pNm2} = ${lv.k}：${lv.mul || '这一轮'}`;
               push(base.concat(Array(Math.min(j, 5)).fill('v'), [lastJ ? 'end' : 'el']),
-                `递 ${j + 1}　${(it.rec && it.rec.pName) || '乙'} = ${lv.k}`,
-                lv.v === '' ? '' : (lastJ ? `${lv.v}（到底了）` : `交回 ${lv.v}`), false);
+                label,
+                lv.v === '' ? '' : (lastJ ? `${lv.v}（不用再往里走）` : lv.v), false);
             });
           });
         }
@@ -2471,25 +2506,27 @@ window.AOC_STEP = (() => {
           if (sd.val) sub.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, `${sd.eq === false ? '' : '= '}${sd.val}`));
           box.append(sub);
         });
-        /* 这一支是「自呼」（∇）：一层一层往下问过，每层喂了多少、交回几，摆成一张阶梯。 */
+        /* 这一支是「自呼」（∇）：一轮一轮往下走，每轮拿谁乘谁、乘出几，一行一轮摆清楚。 */
         if (it.rec && it.rec.levels && it.rec.levels.length) {
-          const head = h('div', { class: 'stepScanRow', style: 'padding:4px 0 2px 40px;font-size:12.5px;color:#4a4438;opacity:.9' },
-            h('span', { style: 'opacity:.72' }, `递：${it.rec.sym} 一层一层自呼`));
-          box.append(head);
-          const pNm = (it.rec && it.rec.pName) || '乙';
-          it.rec.levels.forEach((lv, i) => {
-            const sub = h('div', { class: 'stepScanRow', style: `display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:1px 0 1px ${52 + Math.min(i, 5) * 10}px;font-size:12.5px;color:#4a4438;opacity:.92` });
-            sub.append(h('span', { style: 'flex:0 0 auto;opacity:.6' }, `第 ${i + 1} 层`));
-            sub.append(h('span', { style: 'flex:0 0 auto' }, `${pNm} = ${lv.k}`));
-            const lastOne = i === it.rec.levels.length - 1;
-            if (lv.v !== '') sub.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, `交回 ${lv.v}${lastOne ? '（到底了，不再自呼）' : ''}`));
-            box.append(sub);
+          const rc = it.rec, pNm = rc.pName || '乙';
+          box.append(h('div', { class: 'stepScanRow', style: 'padding:4px 0 2px 40px;font-size:12.5px;color:#4a4438;opacity:.9' },
+            h('span', { style: 'opacity:.72' }, `递：${rc.sym} 一轮一轮往下走`)));
+          box.append(h('div', { class: 'stepScanRow', style: 'padding:0 0 4px 52px;font-size:12px;color:#5b5449;opacity:.85;line-height:1.6' },
+            `每轮都拿这一轮的 ${pNm}，配上「再往里走一遍算完的数」算一次；往里喂的数一轮比一轮小，到 ${pNm} = 0 就不再往里走。`));
+          rc.levels.forEach((lv, i) => {
+            const lastOne = i === rc.levels.length - 1;
+            const row = h('div', { class: 'stepScanRow', style: `display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:1px 0 1px ${52 + Math.min(i, 5) * 10}px;font-size:12.5px;color:#4a4438;opacity:.92` });
+            row.append(h('span', { style: 'flex:0 0 auto;opacity:.62' }, lastOne ? '到底那轮' : `第 ${i + 1} 轮`));
+            const feed = !lastOne && i + 1 < rc.levels.length ? rc.levels[i + 1].k : '';
+            row.append(h('span', { style: 'flex:0 0 auto' }, `${pNm} = ${lv.k}${feed ? `，往里喂 ${feed}` : ''}`));
+            const right = lastOne
+              ? (lv.v ? `${lv.v}（不再往里走）` : '')
+              : (lv.eq || (lv.v ? `这一轮得 ${lv.v}` : ''));
+            if (right) row.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.78' }, right));
+            box.append(row);
           });
-          const vals = it.rec.levels.map(lv => lv.v).filter(v => v !== '');
-          if (vals.length > 1) {
-            box.append(h('div', { class: 'stepScanRow', style: 'padding:3px 0 2px 52px;font-size:12.5px;opacity:.85' },
-              `一层一层交回来的数是 ${vals.join(' ← ')}：最里面那一层是底，一层一层往外交回来就是这个数。`));
-          }
+          box.append(h('div', { class: 'stepScanRow', style: 'padding:3px 0 2px 52px;font-size:12px;color:#5b5449;opacity:.8;line-height:1.6' },
+            `算式里后头那个数，就是「再往里走一遍」算完带出来的：上一行的结果，正是下一行算式里的第二个数，一层套一层。`));
         }
       });
       return box;

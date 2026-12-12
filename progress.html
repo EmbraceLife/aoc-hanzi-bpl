@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>143</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>144</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -123,6 +123,20 @@
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>自呼那一支讲明白：一轮一轮写清「乙 是几、往里喂几、几乘几得几」</span></h2>
+    <p>现象：0.1.246 把 <code>∇</code> 展开成了六层台阶，可台阶上只写得出 <i>第 1 层 乙 = 5 交回 120</i>——「交回」是什么、这一轮到底在算什么、<code>乙乘递退乙</code> 里那个 <code>退乙</code> 是几，全看不见。用户的原话：<i>每一轮计算完了之后到底又发生了什么事情？我感觉它像是一个 loop……这个「交回」到底什么意思，完全看不明白。</i></p>
+    <p>根因：台阶只摆了两件东西——喂进去的数、交回来的数，中间那一手<b>乘法</b>没摆出来；而且「交回」是个只有写代码的人才懂的词。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>一轮一行，把这一轮做的事写全。</b>每行写成 <i>第 1 轮　乙 = 5，往里喂 4　　5 乘 24 = 120</i>：<code>乙</code> 是这一轮手上的数、往里喂的是 <code>退乙</code> 的值、算式是这一轮拿谁和谁乘、得几。乘号两头都不是猜的——<b>左边那个数</b>把 <code>∇</code> 左边那一截（<code>ω×</code> 去掉 ×）在这一层上真算一遍，<b>右边那个数</b>是下一层真跑出来的结果，<b>得数</b>跟这一层真跑的值对上才写，对不上就退回只报得数。</li>
+      <li><b>算子取汉字那一句里的字。</b>符号写法里是 <code>×</code>／<code>+</code>，汉字写法里就是紧挨着「递」前面那个字（<code>乘</code>／<code>加</code>／<code>减</code>）；加成三角数的 <code>{乙等0若0;乙加递退乙}5</code> 就写 <i>5 加 10 = 15</i>，不会硬套一个乘。</li>
+      <li><b>底那一轮单独标。</b>最后一行写成 <i>到底那轮　乙 = 0　　1（不再往里走）</i>——它不再往里喊，直接给个数。</li>
+      <li><b>一句话说清「第二个数」是哪来的。</b>台阶底下补一句：<i>算式里后头那个数，就是「再往里走一遍」算完带出来的：上一行的结果，正是下一行算式里的第二个数，一层套一层。</i> 这样就顺带纠正一个常见误读——不是 <code>5 乘 4</code>，而是 5 乘「把 4 再走一遍以后算完的 24」。</li>
+      <li><b>结构树跟着写算式。</b>每个「递 j」那一行的标签改成 <i>乙 = 5：5 乘 24</i>，值那一列只留积（120 / 24 / 6 / 2 / 1），不再把结果写两遍。</li>
+    </ul>
+    <p>实测（0.1.247，本机 <code>localhost:8792</code> 真页面 + 真浏览器）：<code>{乙等0若1;乙乘递退乙}5</code> → 五轮 <b>5 乘 24 = 120 / 4 乘 6 = 24 / 3 乘 2 = 6 / 2 乘 1 = 2 / 1 乘 1 = 1</b>、到底那轮 <code>乙 = 0</code> 给 1；<code>…}4</code> → 4 乘 6 = 24 起头、四轮；<code>{乙等0若0;乙加递退乙}5</code> → <b>5 加 10 = 15 / 4 加 6 = 10 / 3 加 3 = 6 / 2 加 1 = 3 / 1 加 0 = 1</b>；自呼落在门里那一支 <code>{乙大0若乙乘递退乙;1}5</code> 同样五轮写清。老例全部照旧：<code>{乙小0若a是减乙 句 a乘2;乙}负3</code> → 6、<code>}4</code> → 4、<code>{乙小0若减乙;乙}负3</code> → 3、<code>{a是乙 句 a大9若…}5</code> → <code>"small"</code>、<code>{s是0 句 …遍乙 句 s}1 2 3</code> → 0 / 1 2 3 / 6、<code>{甲减乙}3</code> → ¯3；22 例逐句特例与 6 例真会话回归全通过，无 pageerror。</p>
+  </section>
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>自呼 `∇` 那一句也展开了：`{乙等0若1;乙乘递退乙}5` 一层一层往下问，喂多少、交回几，摆成阶梯</span></h2>
     <p>现象：<code>{乙等0若1;乙乘递退乙}5</code> 这一行整行的值是对的（120），门 1 也问了（<code>乙等0 = 假</code>），可兜底那一支 <code>乙乘递退乙</code> 的值是空的、结构里也是一行光秃秃的字——「自己又喊自己一遍」这件事完全没被摆出来。用户的原话：<i>唯一就是「递退」这个步骤没有把它结构化展示出来，有没有什么办法把这句也展开、可视化做得更好一些？</i></p>
