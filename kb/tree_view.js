@@ -275,14 +275,20 @@ window.AOC_TREE = (() => {
     const lit = braceLiteral(code);
     if (!lit) return null;
     if (!usesLeft && !usesRight) return null;
-    if (usesLeft && !lit.left) return null;
-    if (usesRight && !lit.right) return null;
+    if (!lit.left && !lit.right) return null;
     const v1 = run(sess, lit.src);
-    const v2 = run(sess, fill(body, lit.left || null, lit.right || null));
-    if (v1.err || v2.err) return null;
-    const t1 = String(v1.text || '').trim(), t2 = String(v2.text || '').trim();
-    if (!t1 || t1 !== t2) return null;
-    return { l: lit.left || null, r: lit.right || null, real: true };
+    if (v1.err) return null;
+    const t1 = String(v1.text || '').trim();
+    if (!t1) return null;
+    /* 两边都喂了：填进去必须算出同一个数，才承认这棵树画的就是这一行。
+       只喂了一边：另一边本身就是「空」——`{α-ω}3` 得 -3 就是引擎自己这么算的，
+       算不算得动由引擎说了算（`{α}3` 它会报「α 缺席」，那就不算）。 */
+    if (lit.left && lit.right) {
+      const v2 = run(sess, fill(body, lit.left, lit.right));
+      if (v2.err) return null;
+      if (String(v2.text || '').trim() !== t1) return null;
+    }
+    return { l: lit.left || null, r: lit.right || null, val: t1, real: true };
   }
 
   /* 把体里最外层的占位名换成样值。同一个名字出现几次都换同一个数：
@@ -300,6 +306,24 @@ window.AOC_TREE = (() => {
       out += ch;
     }
     return out;
+  }
+
+  /* 缺一边的实参 = 空。引擎的规矩是：这一边没有东西喂进来，算子就按单目来
+     （`{α-ω}3` 得 -3，`{甲加乙}3` 得 3）。要在树上画这件事，就把缺的那一边
+     名字本身拿掉，让后缀算子只剩右边一个操作数；拿掉以后算得对不对，
+     由调用它的地方跟这一行的结果对一遍，对不上就不用这条路。 */
+  function fillEmpty(body, left, right, dropL, dropR) {
+    let out = '', depth = 0;
+    for (const ch of String(body || '')) {
+      if (ch === '{') { depth++; out += ch; continue; }
+      if (ch === '}') { depth = Math.max(0, depth - 1); out += ch; continue; }
+      if (depth === 0) {
+        if (dropL && (ch === '甲' || ch === 'α')) continue;
+        if (dropR && (ch === '乙' || ch === 'ω')) continue;
+      }
+      out += ch;
+    }
+    return fill(out, left, right);
   }
 
   /* 递归那一处先折成这一片：一个「进来什么、出去还是什么」的小函数。
@@ -803,8 +827,11 @@ window.AOC_TREE = (() => {
       if (!o || (o.l == null && o.r == null)) return null;
       const ml = usesLeft ? String(o.l == null ? '' : o.l).trim() : null;
       const mr = usesRight ? String(o.r == null ? '' : o.r).trim() : null;
-      if (usesLeft && !ml) return { bad: '左边（甲）还没填数' };
-      if (usesRight && !mr) return { bad: '右边（乙）还没填数' };
+      /* 留空是合法的：引擎本来就认「这一边没喂，就当空」（`{α-ω}3` 得 -3）。
+         只有两边都空、一个数都不给，才真的没东西可算。 */
+      if ((usesLeft || usesRight) && !ml && !mr) {
+        return { bad: '两边都空着：至少给一边，另一边留空就当空' };
+      }
       const why = tooBig(ml || '') || tooBig(mr || '');
       if (why === 'long') return { bad: '样值太长：一行最多 80 个字，给一小段就够看' };
       if (why === 'big') {
@@ -812,7 +839,8 @@ window.AOC_TREE = (() => {
           ? '这是要回头重来的函数：数给大了它会转很多圈，先给 99 以内的数'
           : '这个数太大了，试算会跑很久，先给 99 以内的数' };
       }
-      return { l: ml, r: mr };
+      /* 空着就是「没有」，不是空字符串——两者在树上是两件事。 */
+      return { l: ml ? ml : null, r: mr ? mr : null };
     };
     let manual = null;
     /* 挑样值：按体里的算子挑。吃左边的喂一对，只吃右边的喂一串，
@@ -841,6 +869,25 @@ window.AOC_TREE = (() => {
          后面还留着样值那一组，至少能看个形状，界面会说明「实参喂不进去」。 */
       if (real) tries = [[real.l, real.r]].concat(tries);
     }
+    /* 这一行只喂了一边（`{甲减乙}3`）：缺的那边就是空。树上要照这个算法画，
+       就把缺的那一边名字拿掉，让算子按单目来（`甲减乙` → `减3`）。
+       这条路算出来的数得跟这一行一模一样才算走对了；对不上（有的算子单目不成话），
+       退回「整次调用」那张树：`{甲减乙}` 套着 3。 */
+    const partialL = !!(usesLeft && real && real.l == null);
+    const partialR = !!(usesRight && real && real.r == null);
+    let absentMode = '';
+    if (partialL || partialR) {
+      const mono = fillEmpty(body, real.l, real.r, partialL, partialR);
+      const mv = run(sess, mono);
+      const mvs = mv.err ? '' : String(mv.text || '').trim();
+      absentMode = (real.val && mvs === real.val) ? 'monadic' : 'call';
+    }
+    const mkSrc = (part, l, r) => {
+      if (absentMode === 'call') {
+        return (l != null ? '(' + l + ') ' : '') + '{ ' + body + ' }' + (r != null ? ' (' + r + ')' : '');
+      }
+      return fillEmpty(part, l, r, usesLeft && l == null, usesRight && r == null);
+    };
     let sample = '', hz = '', apl = '', tried = '', tailSrc = '', cond = null, rec = null, noValue = false;
     /* 最后真用上的那一对样值：界面要拿它填回输入框。 */
     let usedL = null, usedR = null;
@@ -853,18 +900,18 @@ window.AOC_TREE = (() => {
       for (const [l, r] of tries) {
         /* 样值一律括起来：括号保证它当成一个整体，
            不会被前后的函数粘成一个长得奇怪的“串”。 */
-        const src = fill(body, l, r);
+        const src = mkSrc(body, l, r);
         /* 先判条件（这时不许开树，不然条件本身也画成一张树，读不出真假）；
            判不出单个真假就换下一组样值。 */
         let part = src;
         if (cut) {
           run(sess, prefix + '•prefs ["trees":$f]');
-          const tv = run(sess, fill(cut.test, l, r));
+          const tv = run(sess, mkSrc(cut.test, l, r));
           const vz = tv.err ? '' : String(tv.text || '').trim();
           const yes = /^(真|1)$/.test(vz) ? true : /^(假|0)$/.test(vz) ? false : null;
           if (yes === null) continue;
           const raw = yes ? cut.a : cut.b;
-          part = fill(raw, l, r);
+          part = mkSrc(raw, l, r);
           const po = outerOnly(raw);
           if (/[⎕•循⍢?若]/.test(po) || /[◇句\n]/.test(po)) continue;
           cond = { test: cut.test.trim(), verdict: yes ? '真' : '假', branch: yes ? '真' : '假' };
@@ -879,7 +926,9 @@ window.AOC_TREE = (() => {
         usedL = l; usedR = r;
         usedReal = !!(real && l === real.l && r === real.r);
         /* 界面上说清楚喂了什么：喂了两边就两边都写，只喂右边就只写右边。 */
-        sample = usesLeft ? ('甲 = ' + l + (usesRight ? '、乙 = ' + r : '')) : (usesRight ? r : '');
+        sample = usesLeft
+          ? ('甲 = ' + (l == null ? '空' : l) + (usesRight ? '、乙 = ' + (r == null ? '空' : r) : ''))
+          : (usesRight ? (r == null ? '空' : r) : '');
         /* 取最终值要跑「整段体」，可是带「若」的那一段出了花括号就不是一句合法的
            表达式了。走的那一支算出来的就是整段的结果，所以直接拿它取。
            递归更不行：占位把那一片换掉了，算出来的不是它自己的答案，

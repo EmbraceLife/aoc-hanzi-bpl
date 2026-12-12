@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>140</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>141</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>一边空着也能算：`{甲减乙}3` 左边没喂，就照引擎的规矩当空</span></h2>
+    <p>现象：<code>{甲减乙}3</code> 这一行只给了右参数，左边没给。结果是对的（<b>¯3</b>，整行跑出来就是这个数），可结构那一段还在试算 <code>甲 = 2 4、乙 = 1 3</code> 这组凭空挑的样值；把甲清空、乙写 3 再按「试算一次」，界面直接报 <i>这组数摊不开：左边（甲）还没填数</i>，退回样值。</p>
+    <p>根因：试算这一路把「甲 必须有数」写成了死规矩（<code>argSample</code> 里「吃左边就一定要左边有实参」、<code>manualOf</code> 里「甲 空着就报错」）。可是引擎本来就把缺的那一边当<b>空</b>算：<code>{α-ω}3</code> 得 -3、<code>{甲加乙}3</code> 得 3——算子只剩一个操作数，就按单目来。空着不是「还没填」，是语法上合法的一种喂法。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>只喂一边也算这一行给的数据。</b><code>argSample</code> 不再要求两边齐；缺的那一边记成 <code>null</code>（真的没有），只要求整行能跑出值。两边都给了还是老规矩：填进去必须算出同一个数。</li>
+      <li><b>树上把「空」画出来。</b>新增 <code>fillEmpty</code>：缺的那一边，把名字本身拿掉，让算子按单目来（<code>甲减乙</code> → <code>减3</code>）。这条路得验一下——算出来的数必须跟这一行一模一样才算走对；对不上（有的算子单目不成话），退回「整次调用」那张树：<code>{甲减乙}</code> 套着 3。</li>
+      <li><b>手填的格子也允许空。</b>输入框里留空就记成「没有」，不再是错误；只有两边都空才提醒 <i>至少给一边</i>。占位提示写成「留空当空」，一眼知道空着是合法的。</li>
+      <li><b>说明跟着改。</b>不再说「花括号里写 甲 的地方换成了实参」，而是 <i>左边空着（甲 当空）、乙 换成了 3——空着的那一边就照引擎的规矩当空，算子按单目算</i>。</li>
+    </ul>
+    <p>实测（0.1.244，本机 <code>localhost:8792</code> 真页面）：<code>{甲减乙}3</code> → 实参 <b>甲 空、乙 = 3</b>、树 <code>减 ├ 3</code>、这次算出来是 <b>¯3</b>、结果卡 -3；把甲清空、乙写 3 按「试算一次」→ 同样 <code>减 ├ 3</code>、¯3，不再退回样值；<code>{甲加乙}3</code> → <code>加 ├ 3</code> 得 3；<code>{乙乘2}3</code> 仍是 <code>乘 3 2</code> 得 6；<code>2{甲加乙}3</code> 仍是 <code>加 2 3</code> 得 5；<code>{甲加乙}</code> 一个参数都没给，照旧用样值 2 4 / 1 3 → <code>加 [2 4] [1 3]</code>；门链两例、遍逐遍一例、修改赋值两例、22 例逐句特例与 6 例真会话回归全通过，无 pageerror。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>门链也带数据：一道门一道门地问，走哪一支、那一支是几，都给出来</span></h2>

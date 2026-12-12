@@ -33,7 +33,7 @@ window.AOC_STEP = (() => {
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.243';
+  const VER = '0.1.244';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1945,10 +1945,17 @@ window.AOC_STEP = (() => {
       /* 这一行没起名字、花括号前后还喂着东西（`{ … } 3`、`2{ … } 3`）：先说一句，
          免得人以为结构是拿整行算出来的。结构只看花括号那一段。
          喂了又真拿它算了，就再说明白：树画的就是这一行这一遍。 */
-      const argPair = (pr && pr.realL != null && pr.realR != null)
-        ? [pr.realL, pr.realR]
-        : null;
-      const which = (pr && pr.usesLeft) ? '甲' : '乙';
+      /* 这一行到底喂了什么：喂了两边就两边都写；只喂一边就说另一边空着，
+         空着不是「还没填」，引擎本来就把它当空算（`{甲减乙}3` 得 -3）。 */
+      const anyAbsentOf = p2 => !!(p2 && ((p2.usesLeft && p2.realL == null) || (p2.usesRight && p2.realR == null)));
+      const anyAbsent = anyAbsentOf(pr);
+      const feedTxt = p2 => {
+        if (!p2) return '';
+        const parts = [];
+        if (p2.usesLeft) parts.push(p2.realL != null ? '甲 换成了 ' + p2.realL : '左边空着（甲 当空）');
+        if (p2.usesRight) parts.push(p2.realR != null ? '乙 换成了 ' + p2.realR : '右边空着（乙 当空）');
+        return parts.join('、');
+      };
       const argsNote = out.call
         ? (out.call.left && out.call.right
           ? '这一行是没起名字的花括号函数，左边喂了 ' + out.call.left + '、右边喂了 ' + out.call.right + '；结构只看花括号里那一段。'
@@ -1957,10 +1964,8 @@ window.AOC_STEP = (() => {
           ? '这一行是没起名字的花括号函数，后面直接跟着实参 ' + out.args + '；结构只看花括号里那一段。'
           : '');
       const realNote = (realArg && probes) ? (realOn
-        ? '下面这张树就是拿这一行自己喂的数真算的：'
-          + (argPair
-            ? '花括号里的 甲 换成了 ' + argPair[0] + '、乙 换成了 ' + argPair[1]
-            : '花括号里写 ' + which + ' 的地方换成了 ' + realArg)
+        ? '下面这张树就是拿这一行自己喂的数真算的：花括号里 ' + feedTxt(pr)
+          + (anyAbsent ? '——空着的那一边就照引擎的规矩当空，算子按单目算' : '')
           + '，跟这一行算出来的结果是同一个。想换个数的样子看看，改框里的数再按「试算一次」。'
         : '这个实参 ' + realArg + ' 喂进去摊不开（它可能不是个数，而是个函数、或者别的整块东西），下面改用一段样值看形状。')
         : '';
@@ -2016,12 +2021,12 @@ window.AOC_STEP = (() => {
         let inL = null, inR = null;
         if (usesL) {
           inL = h('input', { class: 'spIn', type: 'text', spellcheck: 'false', value: curL,
-            placeholder: '甲的数', 'aria-label': '甲（左边）的样值' });
+            placeholder: '留空当空', 'aria-label': '甲（左边）的样值' });
           row.append(h('span', { class: 'spTag' }, '甲 ='), inL);
         }
         if (usesR) {
           inR = h('input', { class: 'spIn', type: 'text', spellcheck: 'false', value: curR,
-            placeholder: '乙的数', 'aria-label': '乙（右边）的样值' });
+            placeholder: '留空当空', 'aria-label': '乙（右边）的样值' });
           row.append(h('span', { class: 'spTag' }, '乙 ='), inR);
         }
         if (!usesL && !usesR) row.append(h('span', { class: 'spTag' }, '它不吃参数，原样摊开一次'));
@@ -2058,11 +2063,8 @@ window.AOC_STEP = (() => {
           bodyEl.append(h('div', { class: 'stepTreeNote' },
             (prx.value ? `这次算出来是 ${prx.value}。` : '')
             + (prx.real
-              ? '树就是这一行自己算的那一遍：'
-                + (prx.realL != null && prx.realR != null
-                  ? '花括号里的 甲 换成了 ' + prx.realL + '、乙 换成了 ' + prx.realR + '。'
-                  : '花括号里写 ' + (prx.usesLeft ? '甲' : '乙') + ' 的地方换成了实参 '
-                    + (prx.realL != null ? prx.realL : prx.realR) + '。')
+              ? (prx.manual ? '树是照你填的这组数算的：花括号里 ' : '树就是这一行自己算的那一遍：花括号里 ') + feedTxt(prx)
+                + (anyAbsentOf(prx) ? '——空着的那一边当空，算子按单目算。' : '。')
               : '树是引擎照这组样值画的：换一批数、换个形状，树就跟着变。')));
         }
 
