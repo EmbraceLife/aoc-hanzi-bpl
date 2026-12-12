@@ -33,7 +33,7 @@ window.AOC_STEP = (() => {
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.242';
+  const VER = '0.1.243';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -680,6 +680,56 @@ window.AOC_STEP = (() => {
     return out;
   }
 
+  /* 顶层按分号（`;` / `；`）切成几截：括号、花括号、引号里的不算。
+     `a大9若"big";a大0若"small";"none"` 就是三截——两道门加一条兜底。 */
+  function splitTopSeps(text, seps) {
+    const out = [];
+    let cur = '', depth = 0, q = null;
+    for (const ch of String(text || '')) {
+      if (q) { cur += ch; if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+      if (depth === 0 && seps.includes(ch)) { out.push(cur); cur = ''; continue; }
+      cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+  /* 一截里最外层最后一个「若 / ?」：它前面是门，后面是走这一支时的值。 */
+  function lastGateAt(text) {
+    let depth = 0, q = null, at = -1;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") { q = ch; continue; }
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+      else if (depth === 0 && (ch === '若' || ch === '?')) at = i;
+    }
+    return at;
+  }
+  /* 体里是一条「门」链就把它拆开：每道门 = 条件 + 走这一支的值，最后一条是兜底。
+     只要有哪一截没带门就返回 null——那就不是门链，别硬拆。 */
+  function gateChain(text) {
+    const t0 = String(text || '').trim();
+    if (!/[若?]/.test(t0)) return null;
+    const parts = splitTopSeps(t0, ';；');
+    if (parts.length < 2) return null;
+    const items = [];
+    for (let i = 0; i < parts.length; i++) {
+      const t = parts[i].trim();
+      if (!t) return null;
+      if (i === parts.length - 1) { items.push({ cond: '', val: t, last: true }); continue; }
+      const at = lastGateAt(t);
+      if (at <= 0) return null;
+      const cond = t.slice(0, at).trim();
+      if (!cond) return null;
+      items.push({ cond, val: t.slice(at + 1).trim(), last: false });
+    }
+    return items;
+  }
+
   /* trace 模式：Run 的时候每一行都算过了，值就在手上。
      这里不再开新会话、不再重放前缀，直接把那一行的值摆出来。 */
   function planFromTrace(tr, rawCode, symCode) {
@@ -813,9 +863,14 @@ window.AOC_STEP = (() => {
       const nameDef = /^[A-Za-z_一-龥][A-Za-z0-9_一-龥]*\s*(?:是|←)\s*$/.test(pre);
       const dfnSent = splitDfnBody(cps, dfnOpen, dfnClose);
       const refsParam = /乙|ω|甲|α/.test(body);
+      /* 体里只有一句、却是一整条「门」链（`条件 若 这一支 ; … ; 兜底`）时，
+         也照带数据那套算：门开没开是能量出来的，走了哪一支、那一支是几也能量。
+         以前这种只在骨架里摆个样子，实参明明给了却没用上。 */
+      const gateSym = gateChain(body);
+      const gateHz = gateChain(rawOf([dfnOpen + 1, dfnClose]) || '');
       /* 没带实参、体里又用到甲/乙的命名定义行：这一行只是把函数存进名字，
          没有样例参数就没法逐句求值，退回老规划，不在特例外里硬算。 */
-      if (dfnSent.length >= 2 && (after || !refsParam)) {
+      if ((dfnSent.length >= 2 || gateSym) && (after || !refsParam)) {
         const rightArg = after;
         const leftArg = nameDef ? '' : pre;
         /* 体里的甲/乙是占位名：逐句单跑时把它们换成调用处给的实参。
@@ -892,6 +947,42 @@ window.AOC_STEP = (() => {
         /* 看值（读回名字、拿显示文本）都是“白看”：拍下状态，看完摆回去。
            读一次 `aa加是乙` 也是真跑，不摆回去就等于又加了一遍。 */
         const peek = fn => { const snapd = snapNow(); try { return fn(); } finally { putBack(snapd); } };
+        /* 一段「门链」（`条件 若 这一支 ; … ; 兜底`）真算一遍：一道门一道门地问，
+          开门的那一支再算出它是几。条件、支都拿这一行自己的实参代进去。
+          全是 peek，问完把状态摆回原样，接着往下跑不受影响。 */
+        const gateOf = (symText, hzText) => {
+          const gs = gateChain(symText);
+          if (!gs) return null;
+          const gh = gateChain(hzText);
+          const hzItems = (gh && gh.length === gs.length) ? gh : gs;
+          const runGate = t => draft.eval(prefix + engineCode(subst(t)));
+          /* 值的写法跟结果卡一样（`"big"` 这种），别把一串字符写成「3 个：[…]」。 */
+          const showVal = (t, v) => {
+            if (v === undefined) return '';
+            const d = peek(() => displayOf(draft, subst(t), v));
+            return d || resultText(v);
+          };
+          const items = [];
+          let result, takenIdx = -1;
+          gs.forEach((it, k) => {
+            const hzIt = hzItems[k] || it;
+            if (it.last) {
+              const v = peek(() => runGate(it.val));
+              items.push({ kind: 'fallback', cond: '', condTxt: '', val: hzIt.val,
+                valVal: showVal(it.val, v), taken: takenIdx < 0 });
+              if (takenIdx < 0) result = v;
+              return;
+            }
+            const cv = peek(() => runGate(it.cond));
+            const truthy = (cv === true || cv === 1);
+            const bv = peek(() => runGate(it.val));
+            items.push({ kind: 'gate', cond: hzIt.cond, condTxt: truthy ? '真' : '假',
+              val: hzIt.val, valVal: showVal(it.val, bv),
+              taken: truthy && takenIdx < 0 });
+            if (truthy && takenIdx < 0) { takenIdx = k; result = bv; }
+          });
+          return { items, result: result === undefined ? '' : resultText(result) };
+        };
         let sentBefore = Object.assign({}, preLine);
         /* 引擎交回来的数列是 { shape: [n], data: {0:…,1:…} } 这个形状，
            不是 JS 数组；长度在 shape 里。 */
@@ -992,6 +1083,10 @@ window.AOC_STEP = (() => {
           }
           if (!display) display = peek(() => displayOf(draft, bare, value));
           if (!display) display = peek(() => displayViaRun(draft, bare));
+          /* 这一句本身是一条门链（`a大9若"big";a大0若"small";"none"`）：
+             门开没开、走的哪一支、那一支是几，都量出来，不只给个末值。 */
+          let gate = null;
+          if (!am && /[若?]/.test(bare)) gate = gateOf(bare, rawSent);
           sentBefore = curSent;
           /* 这一句交回一串数时，引擎本来是把它印成 `1 2 3`；
              拿回来的数组如果落到“包着 [1, 2, 3]”，容易被读成一个矩阵。 */
@@ -1059,7 +1154,7 @@ window.AOC_STEP = (() => {
           return {
             span: sd.span, text: sentSym, rawText: rawSent,
             exprText: sentSym, rawExprText: rawSent,
-            assign, assignName, scan, mut, flat: flatUsed,
+            assign, assignName, scan, mut, gate, flat: flatUsed,
             steps: [step], probes: [], value, display, err: shownErr,
             onlyFn: false, covered: false, rest: 0,
           };
@@ -1067,14 +1162,20 @@ window.AOC_STEP = (() => {
         restoreRefs();
         /* 给「结构」那一块留一份能带数据画的分句表：每句的源码 + 这一句真算出来的值，
            遍 的那句再带上每一遍的输入、交回值和被写的名字怎么走。 */
+        const lastDisp = groups.length ? (groups[groups.length - 1].display || '') : '';
         const dfn = {
           left: leftArg || '', right: rightArg || '',
-          final: finalVal === undefined ? '' : resultText(finalVal),
+          /* 末句的值就是整个函数的结果。数字直接写；不是数字（比如一串字符）时，
+             优先用这一句真正的显示文本，别把 "small" 写成「5 个：[…]」。 */
+          final: finalVal === undefined ? ''
+               : (typeof finalVal === 'number' ? resultText(finalVal)
+               : (lastDisp || resultText(finalVal))),
           sentences: groups.map(g2 => ({
             hz: g2.rawText, sym: g2.text,
             val: g2.mut ? `${g2.mut.name}：${g2.mut.from} → ${g2.mut.to}`
                         : (g2.display || (g2.value === undefined ? '' : resultText(g2.value))),
             mut: g2.mut || null,
+            gate: g2.gate || null,
             scan: g2.scan || null,
           })),
         };
@@ -1677,6 +1778,23 @@ window.AOC_STEP = (() => {
             push(ticks, `第 ${sd.k} 遍　${sg.scan.param || '乙'} = ${sd.arg}`, val.trim(), false);
           });
         }
+        /* 体是一条门链：门开没开、走的是哪一支、那一支是几，一道一道摆出来。 */
+        if (sg.gate && sg.gate.items && sg.gate.items.length) {
+          const base = last ? [''] : ['v'];
+          let no = 0;
+          sg.gate.items.forEach((it, k) => {
+            const lastIt = k === sg.gate.items.length - 1;
+            const ticks = base.concat([lastIt ? 'end' : 'el']);
+            if (it.kind === 'gate') {
+              no += 1;
+              push(ticks, `门 ${no}　${it.cond}`,
+                `${it.condTxt}　→ ${it.val} = ${it.valVal}${it.taken ? '（走这支）' : ''}`, false);
+            } else {
+              push(ticks, `兜底　${it.val}`,
+                `${it.valVal}${it.taken ? '（走这支）' : '（没走）'}`, false);
+            }
+          });
+        }
       });
       /* 一张窄卡里两列并排，值会被挤掉；这一棵树是「真算的账」，汉字一列就够看，
          符号写法在左边逐步执行里本来已经并排摆着了。 */
@@ -2029,6 +2147,28 @@ window.AOC_STEP = (() => {
     const list = h('ol', { class: 'stepList' });
     const paints = [];
     const stepNote = text => h('li', { class: 'stepNote' }, text);
+    /* 体是一条门链：一道门一道门地问过去，开的那一支再报它是几。
+       门、支都是这一行自己的实参算出来的，不是照源码摆个样子。 */
+    const gateBox = gate => {
+      const box = h('div', { class: 'stepScan' });
+      let no = 0;
+      gate.items.forEach(it => {
+        const line = h('div', { class: 'stepScanRow', style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:2px 0 2px 14px;font-size:12.5px;color:#4a4438' });
+        if (it.kind === 'gate') {
+          no += 1;
+          line.append(h('span', { style: 'flex:0 0 auto;opacity:.72' }, `门 ${no}`));
+          line.append(h('span', { style: 'flex:0 0 auto' }, `${it.cond} = ${it.condTxt}`));
+          line.append(h('span', { style: 'flex:0 0 auto;opacity:.8' }, `→ 这一支 ${it.val} = ${it.valVal}`));
+          if (it.taken) line.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;color:#b4522a' }, '走的是这一支'));
+        } else {
+          line.append(h('span', { style: 'flex:0 0 auto;opacity:.72' }, '都不成立就走'));
+          line.append(h('span', { style: 'flex:0 0 auto' }, `${it.val} = ${it.valVal}`));
+          line.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, it.taken ? '这次走的是这一支' : '这次没走这条'));
+        }
+        box.append(line);
+      });
+      return box;
+    };
     let firstRow = true;
 
     const oneStepRow = (parent, g, gi, s, hzStr, symStr, noff, box) => {
@@ -2141,6 +2281,7 @@ window.AOC_STEP = (() => {
         if (g.rest && g.display === '' && g.value === undefined) {
           list.append(stepNote(`这一句太长了，只画了前 ${visSteps.length} 步；整句的结果看右边。`));
         }
+        if (g.gate && g.gate.items && g.gate.items.length) list.append(gateBox(g.gate));
         return;
       }
 
@@ -2198,6 +2339,7 @@ window.AOC_STEP = (() => {
       } else if (g.scan && g.scan.vals && g.scan.vals.length > 1) {
         list.append(stepNote(`遍 是一遍一遍喂的：${g.scan.name} 每一遍过后是 ${g.scan.vals.join(' → ')}（一共 ${g.scan.vals.length} 遍）。`));
       }
+      if (g.gate && g.gate.items && g.gate.items.length) list.append(gateBox(g.gate));
     });
 
     if (truncated) list.append(stepNote(`这段数据太大，逐步只展开到第 ${truncated} 句（共 ${total} 句）；再往下算页面会卡住。剩下的句子照常跑完，结果看右边。`));

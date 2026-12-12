@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>139</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>140</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>门链也带数据：一道门一道门地问，走哪一支、那一支是几，都给出来</span></h2>
+    <p>现象：<code>{乙小0若减乙;乙}负3</code> 这种「一条花括号函数，体里只有一句、但那一句是一整条门链」的行，逐步执行只摆了一句「自定义函数 · 单目 3」，结构也只描了个骨架（<i>入口 → 门：乙小0 → 真 减乙 / 假 乙 → 出口</i>），既没分步，也没有算出来的值。同一页上 <code>{a是乙 句 a大9若"big";a大0若"small";"none"}5</code> 却有分步、有带数据的树。用户的原话：<i>既然第二个图片里面可以正常地去做计算，为什么第一个图片却不可以呢？</i></p>
+    <p>根因：门链的分步与算账是绑在「多句体」（<code>句</code> 切成两句以上）那条路上的；体里只有一条门链时句数只有 1，这条路根本没进去，于是退回「只摆源码骨架」。另一处是结构根的值：末句算出来的是字符串，<code>resultText</code> 把 <code>"small"</code> 按字符向量印成 <code>5 个：[…]</code>。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>把门链拆开。</b>新增三个顶层小工具：<code>splitTopSeps</code>（按顶层 <code>;</code> / <code>；</code> 切片）、<code>lastGateAt</code>（找最外层最后一个 <code>若</code> / <code>?</code>）、<code>gateChain</code>（每一片拆成「条件 + 这一支」，最后一片是兜底）。条件与支都用<b>这一行自己的实参</b>代进去算。</li>
+      <li><b>门一道一道地问。</b>新增 <code>gateOf()</code>：逐道 eval 条件（真/假）、再把那一支算出几；开门的那一支标「走的是这一支」，兜底标「都没成立才走这条」。全是 <code>peek</code>，问完把状态摆回原样，后面的句子照常跑。判据从「多句体」放宽成「多句体<b>或</b>体本身就是一条门链」。</li>
+      <li><b>这一句自己也可能是门链。</b>门是挂在<b>句</b>上的，不是挂在整行上的：<code>a大9若"big";a大0若"small";"none"</code> 这一句单拎出来就是一条门链，于是它也一道门一道门地问出来（以前这格只给个末值 <code>"small"</code>）。</li>
+      <li><b>结构树挂门行。</b>句行下面挂「门 1 条件 → 真/假 → 这一支 = 几（走这支）」与「兜底 = 几（没走）」，值跟逐步面板一致；字符串按结果卡的写法印 <code>"small"</code>，不再印成 <code>5 个：[…]</code>。</li>
+    </ul>
+    <p>实测（0.1.243，本机 <code>localhost:8792</code> 真页面）：<code>{乙小0若减乙;乙}负3</code> → 门 1 <code>乙小0 = 真</code> → <code>减乙 = 3</code>（走这支）、兜底 <code>乙 = -3</code>（没走）、这一行 <b>3</b>；同一形状换成 <code>9</code> → 门 1 假 → <code>减乙 = -9</code>、兜底 <code>乙 = 9</code>（走这支）、这一行 <b>9</b>；<code>{a是乙 句 a大9若"big";a大0若"small";"none"}5</code> → 门 1 <code>a大9</code> 假 → <code>"big"</code>、门 2 <code>a大0</code> 真 → <code>"small"</code>（走这支）、兜底 <code>"none"</code>（没走）、这一行 <code>"small"</code>；旧用例 <code>{s是0 句 {s加是乙}遍乙 句 s}1 2 3</code> 仍是 0 / 1 2 3 / 6（逐遍 1 → 3 → 6）、<code>{aa加是乙 句 aa}5</code> 仍是 <code>aa：3 → 8</code> / 8 / 8；22 例逐句特例与 6 例真会话回归全通过，无 pageerror。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>修好修改赋值被算两遍：aa 是 3、再「加是 5」该是 8，别写成 13</span></h2>
