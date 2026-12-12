@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>141</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>142</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>分号管得比「句」紧：`{乙小0若a是减乙 句 a乘2;乙}负3` 是一道门、支里两句，不是两句</span></h2>
+    <p>现象：<code>{乙小0若a是减乙 句 a乘2;乙}负3</code> 这一行答案是对的（6），但逐步执行被切成「第 1 句 <code>乙小0若a是减乙</code>（单独跑不了）／第 2 句 <code>a乘2;乙</code>（6）」，条件一个字都没问；结构照着这个切法画成两行，看不出「乙 小 0 成立 → 走这一支、这一支里把 a 存成 3 再乘 2」。同一页 <code>{乙小0若减乙;乙}负3</code>（没有 <code>句</code>）却门门清楚、值也有。用户的原话：<i>很有可能这个句子是条件里面的一个分支</i>。</p>
+    <p>根因：切分顺序反了——先看有没有「句」，看见就一分为二，于是把一道门从中间劈开；<code>乙小0若a是减乙</code> 里那个「是」还被当成赋值（<code>乙小0若a ← 减乙</code>），连「这是条件句」都认不出。引擎的优先级正相反：<b>分号（一道谓词配一条体）管得比「句」紧</b>，「句」只在一支的体里排先后。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>先切门，再切句。</b>新增 <code>planBody</code>：先按顶层 <code>;</code>／<code>；</code> 切片，每一片找最外层最后一个 <code>若/?</code>——前面是条件、后面是「走这一支时的体」，最后一片是兜底；每一支的体再按 <code>句</code>／<code>◇</code>／换行切成句子，一层套一层。条件里夹着「句」的不认（那是「一句话里面裹着条件句」的另一头，<code>X 句 a大9若"big";"none"</code> 就是这种），仍旧按句走。</li>
+      <li><b>支里的句子逐句真跑。</b>门成立，这一支就一句一句算下去：第一句把 a 存成 3，第二句 <code>a乘2</code> 交回 6，末句的值就是这道门交回的值（也是整个函数的值）。没走的那几支只看不动（<code>peek</code>，跑完把状态摆回去），顺便报一句「如果走这一支会是几」。</li>
+      <li><b>对不上就认输。</b>门算出来的值必须跟整行真跑出来的值一致；不一致说明这个切法不是引擎认的那个，立刻把状态摆回去，退回原来按句跑的老路，绝不硬画一个对不上的数。</li>
+      <li><b>界面挂下去一层。</b>逐步执行的门行底下多出 <i>支里第 1 句 a是减乙 → a = 3</i>、<i>支里第 2 句 a乘2 = 6</i>；结构树里这两句就挂在门下面（同一根竖线），兜底另起一行。</li>
+    </ul>
+    <p>实测（0.1.245，本机 <code>localhost:8792</code> 真页面 + 真浏览器）：<code>{乙小0若a是减乙 句 a乘2;乙}负3</code> → 门 1 <code>乙小0 = 真</code> → <i>这一支 a是减乙 句 a乘2 = 6</i>（走这支）、支里第 1 句 <code>a = 3</code>、第 2 句 <code>= 6</code>、兜底 <code>乙 = ¯3</code>（没走）、这一行 <b>6</b>；换成 <code>4</code> → 门 1 假（这一支会是 ¯8，没走）、兜底 <code>乙 = 4</code> 走这支、这一行 <b>4</b>；支里三句 <code>a乘2 句 a加1</code> → <b>4</b>（跟引擎一致）；<code>f是{乙小0若a是减乙 句 a乘2;乙}</code> 再 <code>f3</code> → <b>3</b>；老例 <code>{乙小0若减乙;乙}负3</code> → 3、<code>…}9</code> → 9、<code>{a是乙 句 a大9若"big";…}5</code> → <code>"small"</code>、<code>{s是0 句 {s加是乙}遍乙 句 s}1 2 3</code> → 0 / 1 2 3 / 6、<code>{aa加是乙 句 aa}5</code> → 8、空一边 <code>{甲减乙}3</code> → ¯3，全部照旧；22 例逐句特例与 6 例真会话回归全通过，无 pageerror。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>一边空着也能算：`{甲减乙}3` 左边没喂，就照引擎的规矩当空</span></h2>

@@ -33,7 +33,7 @@ window.AOC_STEP = (() => {
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.244';
+  const VER = '0.1.245';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -730,6 +730,80 @@ window.AOC_STEP = (() => {
     return items;
   }
 
+  /* 一段文本顶层按「这个字是分隔符」切成几截，回来每截的起止下标（两头空白已去掉）。
+     花括号、圆括号、引号里的分隔符不算。 */
+  function splitSpans(text, isSep) {
+    const cs = Array.from(String(text || ''));
+    const cut = [];
+    let depth = 0, q = null, from = 0;
+    for (let i = 0; i < cs.length; i++) {
+      const ch = cs[i];
+      if (q) { if (ch === q) q = null; continue; }
+      if (ch === '"' || ch === "'") { q = ch; continue; }
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+      else if (depth === 0 && isSep(ch)) { cut.push([from, i]); from = i + 1; }
+    }
+    cut.push([from, cs.length]);
+    const out = [];
+    for (const [a0, b0] of cut) {
+      let a = a0, b = b0;
+      while (a < b && /\s/.test(cs[a])) a++;
+      while (b > a && /\s/.test(cs[b - 1])) b--;
+      if (b > a) out.push({ a, b, text: cs.slice(a, b).join('') });
+    }
+    return out;
+  }
+
+  /* ── 花括号体怎么切：分号先切「门」，句只在「一支的体」里排先后 ─────────
+     `乙小0若a是减乙 句 a乘2;乙` 是一条两道门的链：
+       门：乙 小 0 成立 → 走 `a是减乙 句 a乘2`（这一支自己还排着两句，末句交回值）
+       兜底：`乙`
+     以前先拿「句」从头切，就切成 `乙小0若a是减乙` / `a乘2;乙` 两句——正好把一道门
+     从中间劈开了，条件句里那句被当成独立的第 1 句，条件本身也就没了。
+     引擎的优先级是反过来的：分号（一道谓词配一条体）管得比「句」紧。
+     返回 { gate: [...] } 或 { sents: [...] }；sents 里每一句带自己的下标（base 是它在整行里的起点）。 */
+  function planBody(sym, hz, base) {
+    const text = String(sym || '');
+    const raw = String(hz == null ? text : hz);
+    const same = Array.from(text).length === Array.from(raw).length;
+    const hzOf = (a, b) => (same ? Array.from(raw).slice(a, b).join('') : Array.from(text).slice(a, b).join(''));
+    const bars = splitSpans(text, ch => ch === ';' || ch === '；');
+    if (bars.length >= 2) {
+      const items = [];
+      let ok = true;
+      for (let k = 0; k < bars.length; k++) {
+        const sg = bars[k];
+        if (k === bars.length - 1) {
+          items.push({
+            kind: 'fallback', cond: '', condHz: '', hz: hzOf(sg.a, sg.b),
+            body: planBody(sg.text, hzOf(sg.a, sg.b), base + sg.a),
+          });
+          continue;
+        }
+        const at = lastGateAt(sg.text);
+        if (at <= 0) { ok = false; break; }
+        const cond = sg.text.slice(0, at).trim();
+        const vs = sg.text.slice(at + 1);
+        const valSym = vs.trim();
+        if (!cond || !valSym) { ok = false; break; }
+        /* 条件里夹着「句」：那不是一道门，是「一句话里面裹着条件句」的另一头，
+           这个方向就别硬拆（`X 句 a大9若"big";"none"` 正是这种）。 */
+        if (/[◇句]/.test(cond)) { ok = false; break; }
+        const lead = vs.length - vs.trimStart().length;
+        const valHz = hzOf(sg.a + at + 1 + lead, sg.a + at + 1 + lead + valSym.length);
+        items.push({
+          kind: 'gate', cond, condHz: hzOf(sg.a, sg.a + at).trim(), hz: valHz,
+          body: planBody(valSym, valHz, base + sg.a + at + 1 + lead),
+        });
+      }
+      if (ok) return { gate: items };
+    }
+    const sents = splitSpans(text, ch => ch === '◇' || ch === '句' || ch === '\n')
+      .map(sg => ({ sym: sg.text, hz: hzOf(sg.a, sg.b), span: [base + sg.a, base + sg.b] }));
+    return { sents };
+  }
+
   /* trace 模式：Run 的时候每一行都算过了，值就在手上。
      这里不再开新会话、不再重放前缀，直接把那一行的值摆出来。 */
   function planFromTrace(tr, rawCode, symCode) {
@@ -868,9 +942,22 @@ window.AOC_STEP = (() => {
          以前这种只在骨架里摆个样子，实参明明给了却没用上。 */
       const gateSym = gateChain(body);
       const gateHz = gateChain(rawOf([dfnOpen + 1, dfnClose]) || '');
+      /* 体的切法：先拿分号切「门」，每一支的体里再按「句」排先后。
+         `乙小0若a是减乙 句 a乘2;乙` 这样切才对——门是一道，条件乙小0，
+         支里是两句；而不是「第1句 乙小0若a是减乙 / 第2句 a乘2;乙」。 */
+      const bodyHzRaw = rawOf([dfnOpen + 1, dfnClose]) || body;
+      const bodyHz = Array.from(bodyHzRaw).length === Array.from(body).length ? bodyHzRaw : body;
+      const bodyPlan = planBody(body, bodyHz, dfnOpen + 1);
+      const planSent = [];
+      (function walk(pl) {
+        if (!pl) return;
+        if (pl.gate) pl.gate.forEach(it => walk(it.body));
+        else (pl.sents || []).forEach(sn => planSent.push(sn));
+      })(bodyPlan);
+      const scanTexts = dfnSent.map(sd => sd.text).concat(planSent.map(sn => sn.sym));
       /* 没带实参、体里又用到甲/乙的命名定义行：这一行只是把函数存进名字，
          没有样例参数就没法逐句求值，退回老规划，不在特例外里硬算。 */
-      if ((dfnSent.length >= 2 || gateSym) && (after || !refsParam)) {
+      if ((dfnSent.length >= 2 || gateSym || bodyPlan.gate) && (after || !refsParam)) {
         const rightArg = after;
         const leftArg = nameDef ? '' : pre;
         /* 体里的甲/乙是占位名：逐句单跑时把它们换成调用处给的实参。
@@ -902,8 +989,8 @@ window.AOC_STEP = (() => {
         const bodyNames = (() => {
           const set = new Set();
           const re = new RegExp('(?:^|\\s)(' + NAME_RE + ')[^\\s是为←]{0,2}\\s*(?:是|←)');
-          for (const sd of dfnSent) {
-            const m = sd.text.match(re);
+          for (const t of scanTexts) {
+            const m = String(t).match(re);
             if (m && m[1]) set.add(m[1]);
           }
           return Array.from(set).slice(0, 3);
@@ -915,8 +1002,8 @@ window.AOC_STEP = (() => {
         const watchNames = (() => {
           const set = new Set(bodyNames);
           const re2 = new RegExp('(?:^|\\s)(' + NAME_RE + ')[^\\s是为←]{0,2}\\s*(?:是|←)');
-          for (const sd of dfnSent) {
-            const m = sd.text.match(re2);
+          for (const t of scanTexts) {
+            const m = String(t).match(re2);
             if (m && m[1]) set.add(m[1]);
           }
           return Array.from(set).slice(0, 6);
@@ -947,6 +1034,134 @@ window.AOC_STEP = (() => {
         /* 看值（读回名字、拿显示文本）都是“白看”：拍下状态，看完摆回去。
            读一次 `aa加是乙` 也是真跑，不摆回去就等于又加了一遍。 */
         const peek = fn => { const snapd = snapNow(); try { return fn(); } finally { putBack(snapd); } };
+        /* ── 体的根是「门」时：一道门一道门地问，走的那一支再逐句真跑 ─────────
+           `乙小0若a是减乙 句 a乘2;乙` 这一类：乙 = -3，门成立，这一支里排着两句，
+           第一句把 a 存成 3，第二句 a乘2 交回 6 —— 6 就是这道门交回的值，也是函数的值。
+           以前先按「句」切，门被劈开了：第 1 句 `乙小0若a是减乙` 单独跑不了，
+           第 2 句 `a乘2;乙` 又只剩后半截，两边的账都对不上。 */
+        if (bodyPlan.gate) {
+          const showVal = (t, v) => {
+            if (v === undefined) return '';
+            const d = peek(() => displayOf(draft, String(t || ''), v));
+            return d || resultText(v);
+          };
+          /* 一句真跑：跑完读回名字，量「从几变到几」，出显示文本。
+             commit=false 的那几支只看不动，跑完立刻摆回去。 */
+          const runOne = (sn, commit) => {
+            const bare = String(sn.sym || '').replace(/^(?:出是|⎕←|□←)\s*/, '').trim();
+            const am = bare.match(/^(.*?)\s*(?:是|←)\s*([\s\S]+)$/);
+            const runText = subst(bare);
+            const snapd = snapNow();
+            let value, err = null;
+            try { value = draft.eval(prefix + engineCode(runText)); }
+            catch (e) {
+              err = String((e && (e.display || e.message)) || e).split('\n')[0];
+              value = undefined;
+            }
+            const afterS = snapNow();
+            const nm0 = am ? String(am[1]).trim() : '';
+            const rb = (am && nm0) ? peek(() => readBack(draft, nm0, prefix)) : null;
+            if (rb && rb.value !== undefined) value = rb.value;
+            const nm = (rb && rb.name) ? rb.name
+              : ((nm0.match(/[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*/) || [])[0] || '');
+            let display = '';
+            if (nm) display = peek(() => displayOf(draft, nm, value));
+            if (!display) display = peek(() => displayOf(draft, bare, value));
+            let mut = null;
+            if (am && nm) {
+              const from = snapd[nm] === undefined ? '' : resultText(snapd[nm]);
+              const to = afterS[nm] === undefined
+                ? (value === undefined ? '' : resultText(value))
+                : resultText(afterS[nm]);
+              mut = { name: nm, from, to };
+            }
+            if (!commit) putBack(snapd);
+            return { value, display, err, mut };
+          };
+          /* 跑一份体：是门就继续问门，是一串句就一句一句跑（末句的值就是交回的值）。 */
+          const runPlan = (pl, commit) => {
+            if (pl.gate) {
+              const items = [];
+              let taken = -1, value, text = '';
+              for (let k = 0; k < pl.gate.length; k++) {
+                const it = pl.gate[k];
+                let truthy = false;
+                if (it.kind === 'gate') {
+                  let cv;
+                  try { cv = peek(() => draft.eval(prefix + engineCode(subst(it.cond)))); } catch (e) { cv = undefined; }
+                  truthy = (cv === true || cv === 1);
+                } else truthy = true;
+                const takeNow = truthy && taken < 0;
+                const sub = runPlan(it.body, !!commit && takeNow);
+                items.push({
+                  kind: it.kind,
+                  cond: it.condHz || it.cond,
+                  condTxt: it.kind === 'gate' ? (truthy ? '真' : '假') : '',
+                  val: it.hz,
+                  valVal: sub.text,
+                  taken: takeNow,
+                  sub: sub.rows,
+                });
+                if (takeNow) { taken = k; value = sub.value; text = sub.text; }
+              }
+              return { value, text, rows: [], gate: { items } };
+            }
+            const sents = pl.sents || [];
+            const rows = [];
+            let value, text = '', mut = null, err = null;
+            for (const sn of sents) {
+              const r = runOne(sn, commit);
+              if (r.err) err = r.err;
+              rows.push({
+                label: sn.hz,
+                val: r.mut ? `${r.mut.name} = ${r.mut.to}` : (r.display || (r.value === undefined ? '' : resultText(r.value))),
+                eq: !r.mut,
+              });
+              value = r.value;
+              mut = r.mut || null;
+              text = r.display || (r.value === undefined ? '' : resultText(r.value));
+            }
+            /* 一支里只有一句时，那句话的值就是这一支的值，不用再单列一行。 */
+            return { value, text, rows: sents.length > 1 ? rows : [], mut, err };
+          };
+          const keep0 = snapNow();
+          const gp = runPlan(bodyPlan, true);
+          /* 门算出来的值必须跟整行跑出来的对得上；对不上说明这个切法不是引擎认的那个，
+             把状态摆回去，老老实实走下面按句跑的老路。 */
+          const branchOk = !(finalVal !== undefined && gp.value !== undefined
+            && resultText(gp.value) !== resultText(finalVal));
+          if (branchOk) {
+            const dv = finalVal !== undefined ? finalVal : gp.value;
+            let gDisp = gp.text;
+            if (finalVal !== undefined) {
+              const d2 = peek(() => displayOf(draft, symCode, finalVal));
+              if (d2) gDisp = d2;
+            }
+            const step = {
+              node: { fn: { k: 'dfn' }, left: !!leftArg }, value: dv, display: gDisp,
+              flat: false, ran: String(body).trim(), span: [dfnOpen + 1, dfnClose], mut: null,
+            };
+            const groups = [{
+              span: [dfnOpen + 1, dfnClose], text: body, rawText: bodyHz,
+              exprText: body, rawExprText: bodyHz,
+              assign: false, assignName: '', scan: null, mut: null, gate: gp.gate, flat: false,
+              steps: [step], probes: [], value: dv, display: gDisp,
+              err: finalErr || null, onlyFn: false, covered: false, rest: 0,
+            }];
+            restoreRefs();
+            const dfn = {
+              left: leftArg || '', right: rightArg || '',
+              final: dv === undefined ? '' : (typeof dv === 'number' ? resultText(dv) : (gDisp || resultText(dv))),
+              sentences: [{
+                hz: String(bodyHz).trim(), sym: String(body).trim(),
+                val: gDisp || (dv === undefined ? '' : resultText(dv)),
+                mut: null, gate: gp.gate, scan: null,
+              }],
+            };
+            return { groups, verified: null, live: true, total: 1, truncated: 0, dfn };
+          }
+          putBack(keep0);
+        }
         /* 一段「门链」（`条件 若 这一支 ; … ; 兜底`）真算一遍：一道门一道门地问，
           开门的那一支再算出它是几。条件、支都拿这一行自己的实参代进去。
           全是 peek，问完把状态摆回原样，接着往下跑不受影响。 */
@@ -1793,6 +2008,12 @@ window.AOC_STEP = (() => {
               push(ticks, `兜底　${it.val}`,
                 `${it.valVal}${it.taken ? '（走这支）' : '（没走）'}`, false);
             }
+            /* 这一支里还排着几句：一句一行挂在门的下面，末句的值就是这一支交回的。 */
+            const sub = it.sub || [];
+            sub.forEach((sd, j) => {
+              const lastJ = j === sub.length - 1;
+              push(base.concat(['v', lastJ ? 'end' : 'el']), sd.label, sd.val, sd.eq !== false);
+            });
           });
         }
       });
@@ -2168,6 +2389,14 @@ window.AOC_STEP = (() => {
           line.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, it.taken ? '这次走的是这一支' : '这次没走这条'));
         }
         box.append(line);
+        /* 走的那一支里还排着几句：一句一句把真值摆出来（末句的值就是这一支交回的）。 */
+        (it.sub || []).forEach((sd, k) => {
+          const sub = h('div', { class: 'stepScanRow', style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:1px 0 1px 40px;font-size:12.5px;color:#4a4438;opacity:.92' });
+          sub.append(h('span', { style: 'flex:0 0 auto;opacity:.6' }, `支里第 ${k + 1} 句`));
+          sub.append(h('span', { style: 'flex:0 0 auto' }, sd.label));
+          if (sd.val) sub.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, `${sd.eq === false ? '' : '= '}${sd.val}`));
+          box.append(sub);
+        });
       });
       return box;
     };
