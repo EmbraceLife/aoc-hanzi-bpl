@@ -23,13 +23,17 @@ window.AOC_STEP = (() => {
      末句的值作为整个函数的结果；其余既有写法照旧走老规划，行为不动。
      0.1.239 起花括号函数自己带的实参优先：`{乙乘2}3`、`2{甲加乙}3` 的试算树
      直接拿这一行的实参画（先核一遍值，对得上才用），没有再挑样值。
+     0.1.242 起「看值」不再顺手改账：整行先跑一遍拿末值、再逐句重放，
+     跑完立刻把这一行开始前的样子摆回去；读回名字、取显示文本也都是“白看”，
+     看完摆回原样——`aa加是乙` 那种修改赋值连看两次会变成 13，就是这条账没记。
+     另外修改赋值那一句会把「aa：3 → 8」写出来，不只给一个“加进去的 5”。
      0.1.241 起多句花括号体也「带数据」：逐句真跑的值摆成一棵树，遍 的那句展开到
      每一遍（喂了什么、交回什么、被写的名字怎么走），不再只描一段骨架。
      0.1.240 起修两处：① 逐句单跑替实参时只替最外层，嵌套花括号里的甲/乙 是它自己的参数，
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.241';
+  const VER = '0.1.242';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -838,15 +842,6 @@ window.AOC_STEP = (() => {
           return out;
         };
         const subst = t => substOne(substOne(t, '甲α', leftArg), '乙ω', rightArg);
-        /* 整段先跑一遍：拿到整个函数的结果（末句的值），同时把外面被改掉
-           的赋值记好；演练会话是一次性的，写脏直接丢。 */
-        let finalVal, finalErr = null;
-        guardRef(symCode);
-        try { finalVal = draft.eval(prefix + engineCode(symCode)); }
-        catch (e) {
-          const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
-          if (isFnCross(msg)) finalVal = undefined; else finalErr = msg;
-        }
         /* 体里被写过的那几个名字。`遍` 挨个喂的时候，就看它们一遍一遍怎么长：
            “S 第 1 遍 1、第 2 遍 3、第 3 遍 6”这串数就是这么量出来的。 */
         const bodyNames = (() => {
@@ -859,6 +854,45 @@ window.AOC_STEP = (() => {
           return Array.from(set).slice(0, 3);
         })();
         const readName = nm => { try { return draft.eval(prefix + engineCode(nm)); } catch (e) { return undefined; } };
+        /* 这一行会被写的那几个名字：体里写过的 + 句子里左边带修改赋值的。
+           「看值」得能原样摆回去——`aa加是乙` 是修改赋值，一跑就真把 aa 加上去了，
+           同一句连跑两三次，面板看见的 8 就变成 13、18 了。 */
+        const watchNames = (() => {
+          const set = new Set(bodyNames);
+          const re2 = new RegExp('(?:^|\\s)(' + NAME_RE + ')[^\\s是为←]{0,2}\\s*(?:是|←)');
+          for (const sd of dfnSent) {
+            const m = sd.text.match(re2);
+            if (m && m[1]) set.add(m[1]);
+          }
+          return Array.from(set).slice(0, 6);
+        })();
+        const snapNow = () => {
+          const o = {};
+          for (const nm of watchNames) { const v = readName(nm); if (v !== undefined) o[nm] = v; }
+          return o;
+        };
+        const putBack = o => {
+          const put = {};
+          for (const k in o) put[k] = o[k];
+          if (!Object.keys(put).length) return;
+          try { draft.bind(put); } catch (e) { /* 摆不回去就拉倒，演练会话是一次性的 */ }
+        };
+        /* 整段先跑一遍：拿到整个函数的结果（末句的值）。跑完立刻把这一行开始前的
+           样子摆回去——下面还要逐句重放，不能从「已经算过一次」的状态起跑，
+           否则第一句就会在已经加过的 aa 上再加一遍。 */
+        let finalVal, finalErr = null;
+        const preLine = snapNow();
+        guardRef(symCode);
+        try { finalVal = draft.eval(prefix + engineCode(symCode)); }
+        catch (e) {
+          const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
+          if (isFnCross(msg)) finalVal = undefined; else finalErr = msg;
+        }
+        putBack(preLine);
+        /* 看值（读回名字、拿显示文本）都是“白看”：拍下状态，看完摆回去。
+           读一次 `aa加是乙` 也是真跑，不摆回去就等于又加了一遍。 */
+        const peek = fn => { const snapd = snapNow(); try { return fn(); } finally { putBack(snapd); } };
+        let sentBefore = Object.assign({}, preLine);
         /* 引擎交回来的数列是 { shape: [n], data: {0:…,1:…} } 这个形状，
            不是 JS 数组；长度在 shape 里。 */
         const flatNums = v => {
@@ -941,14 +975,24 @@ window.AOC_STEP = (() => {
             err = String((e && (e.display || e.message)) || e).split('\n')[0];
             value = undefined;
           }
+          /* 这一句跑完，被写的那个名字从几变到几：`aa加是乙` 就该写 aa：3 → 8，
+             而不是让人对着一个 5 猜。 */
+          const curSent = snapNow();
+          let mut = null;
           if (am) {
-            const rb = readBack(draft, am[1], prefix);
+            const rb = peek(() => readBack(draft, am[1], prefix));
             if (rb.value !== undefined) value = rb.value;
             assign = true; assignName = rb.name || am[1];
-            if (rb.name) display = displayOf(draft, rb.name, value);
+            const nm = rb.name || (String(am[1]).match(/^\s*([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*)/) || [])[1];
+            if (nm && sentBefore[nm] !== undefined && curSent[nm] !== undefined) {
+              const from = resultText(sentBefore[nm]), to = resultText(curSent[nm]);
+              if (from !== to) mut = { name: nm, from, to };
+            }
+            if (rb.name) display = peek(() => displayOf(draft, rb.name, value));
           }
-          if (!display) display = displayOf(draft, bare, value);
-          if (!display) display = displayViaRun(draft, bare);
+          if (!display) display = peek(() => displayOf(draft, bare, value));
+          if (!display) display = peek(() => displayViaRun(draft, bare));
+          sentBefore = curSent;
           /* 这一句交回一串数时，引擎本来是把它印成 `1 2 3`；
              拿回来的数组如果落到“包着 [1, 2, 3]”，容易被读成一个矩阵。 */
           let flatUsed = false;
@@ -1007,15 +1051,15 @@ window.AOC_STEP = (() => {
           const isLast = i === dfnSent.length - 1;
           if (isLast && finalVal !== undefined) { value = finalVal; err = null; }
           if (isLast && finalErr) err = finalErr;
-          if (isLast && !display) display = displayOf(draft, symCode, finalVal);
+          if (isLast && !display) display = peek(() => displayOf(draft, symCode, finalVal));
           /* 中间句子单跑不出来（守卫、谓词本来就只活在花括号体里）不亮红：
              真正成败以整段跑的结果为准，错只挂在最后一句上。 */
           const shownErr = isLast ? err : null;
-          const step = { node: { fn: { k: 'dfn' }, left: !!leftArg }, value, display, flat: flatUsed, ran: bare, span: sd.span };
+          const step = { node: { fn: { k: 'dfn' }, left: !!leftArg }, value, display, flat: flatUsed, ran: bare, span: sd.span, mut };
           return {
             span: sd.span, text: sentSym, rawText: rawSent,
             exprText: sentSym, rawExprText: rawSent,
-            assign, assignName, scan, flat: flatUsed,
+            assign, assignName, scan, mut, flat: flatUsed,
             steps: [step], probes: [], value, display, err: shownErr,
             onlyFn: false, covered: false, rest: 0,
           };
@@ -1028,7 +1072,9 @@ window.AOC_STEP = (() => {
           final: finalVal === undefined ? '' : resultText(finalVal),
           sentences: groups.map(g2 => ({
             hz: g2.rawText, sym: g2.text,
-            val: g2.display || (g2.value === undefined ? '' : resultText(g2.value)),
+            val: g2.mut ? `${g2.mut.name}：${g2.mut.from} → ${g2.mut.to}`
+                        : (g2.display || (g2.value === undefined ? '' : resultText(g2.value))),
+            mut: g2.mut || null,
             scan: g2.scan || null,
           })),
         };
@@ -2112,7 +2158,10 @@ window.AOC_STEP = (() => {
       const grpRow = h('li', { class: 'stepRow grpRow' }, cv, h('div', { class: 'stepRight' },
         h('div', { class: 'stepSrc', html: codeCells(gHz != null ? gHz : gSym, wholeHz) }),
         gHz != null ? h('div', { class: 'stepSym', html: codeCells(gSym, wholeSym) }) : null,
-        h('div', { class: 'stepGl' }, glText), meta));
+        h('div', { class: 'stepGl' }, glText),
+        /* 这一句是修改赋值：把被写的那个名字从几变到几摆出来，
+           别让人拿一个“加进去的 5”去猜抽屉里现在是几。 */
+        g.mut ? h('div', { class: 'stepGl', style: 'opacity:.9' }, `${g.mut.name}：${g.mut.from} → ${g.mut.to}`) : null, meta));
       grpRow.querySelectorAll('.stepSrc, .stepSym').forEach(el => { el.dataset.len = String(Array.from(el.textContent).length); });
 
       const shown = g.covered ? visSteps.slice(0, -1) : visSteps;

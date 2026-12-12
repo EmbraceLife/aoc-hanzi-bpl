@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>138</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>139</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,20 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>修好修改赋值被算两遍：aa 是 3、再「加是 5」该是 8，别写成 13</span></h2>
+    <p>现象：<code>aa 是 3</code> 之后跑 <code>{aa加是乙 句 aa}5</code>，结果卡与逐步执行里第 2 句都成了 <b>13</b>；逐步面板第 1 句只给一个 <code>5</code>，看不出 aa 现在到底是几。同一个格子反复按运行，值还一路往上叠。</p>
+    <p>根因三处，全在「多算了一遍」：<b>①</b> 面板要先拿整行的末值（<code>finalVal</code>），这一步已经在演练会话里把 aa 真加了一次；接着逐句重放又从前一次算完的状态起跑，于是第一句在 8 上加 5，第二句读到 13。<b>②</b> 取值、取显示文本（<code>readBack</code> / <code>displayOf</code> / <code>displayViaRun</code>）都是真跑一遍，碰上 <code>aa加是乙</code> 这种修改赋值，看一次就多加一次。<b>③</b> 页面这边取「结构化值」还会再 <code>eval</code> 一遍整行（<code>bplPayloadFromRun</code>），又一次把 aa 加上去；而「同一段代码再按一次运行就别再叠一遍」的护栏只认得最外层的 <code>名字 是/← …</code>，花括号体里写的名字（<code>{aa加是乙 句 aa}5</code> 里的 aa）根本没记进去，护栏管不到。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>面板先记账再跑。</b>认出这一行会被写的名字（体里写过的 + 句子里左边带修改赋值的），跑整行前拍一张「这一行开始前」的快照，跑完立刻 <code>bind</code> 摆回去；逐句重放才从真正的起点起跑。</li>
+      <li><b>看值是“白看”。</b>新增 <code>peek()</code>：读回名字、取显示文本前后各拍一次、看完摆回去。同一条语句连看两三次，状态一分都不动。</li>
+      <li><b>修改赋值要写出「从几到几」。</b>每一步记一份 <code>mut</code>，界面上直接写 <code>aa：3 → 8</code>；结构树里这一句的值也写成 <code>aa：3 → 8</code>，不再只给一个“加进去的 5”。</li>
+      <li><b>页面这边取结构化值也不再算第二遍。</b><code>bplPayloadFromRun</code> 多收一个 <code>evalFn</code>：先退回「这一行跑之前」的样子去 eval，拿到真值，再把「跑完」的样子摆回去。<code>cellWrittenNames</code> 补上花括号体里的写法（剥掉尾上的算子），护栏这才管得住这类格子。</li>
+    </ul>
+    <p>实测（0.1.242，本机真页面）：<code>aa 是 3</code> → <code>{aa加是乙 句 aa}5</code> 结果卡 <b>8</b>、逐步第 1 句 <i>这一句算出来的值 <code>aa：3 → 8</code></i>、第 2 句 <b>8</b>、结构 <i>这一行 = 8</i>；同一格连按三次运行，三次都是 8（以前 8 → 13 → 18 地往上叠）；再接一格 <code>aa</code> 读出来还是 8。<code>{s是0 句 {s加是乙}遍乙 句 s}1 2 3</code> 仍是 0 / 1 2 3 / 6（逐遍 1 → 3 → 6）；<code>{乙乘2}3</code>、<code>2{甲加乙}3</code>、<code>{甲加乙}</code> 的实参树与样值树照旧；22 例逐句特例与 6 例真会话回归全通过，无 pageerror。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>边算边看：多句花括号体逐句真跑、遍 的每一遍真算，结构也拿这一行的实参把账算完</span></h2>

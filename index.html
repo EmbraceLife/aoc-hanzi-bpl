@@ -2109,8 +2109,8 @@
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
-<script src="kb/step_panel.js?v=0.1.241"></script>
-<script src="kb/tree_view.js?v=0.1.241"></script>
+<script src="kb/step_panel.js?v=0.1.242"></script>
+<script src="kb/tree_view.js?v=0.1.242"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
@@ -3046,7 +3046,7 @@ function isCommentOnly(code){
   const t = String(code || '').split('\n').map(x => x.trim()).filter(Boolean);
   return !t.length || t.every(x => x.startsWith('⍝') || x.startsWith('注 ') || /^#(?:\s|$)/.test(x));
 }
-function bplPayloadFromRun(r, full, rawCode){
+function bplPayloadFromRun(r, full, rawCode, evalFn){
   let texts = (r.events || []).map(x => x.data && x.data['text/plain']).filter(x => x != null).map(x => String(x));
   /* 有图就先画图。•plot 的文字输出只是那张图的规格（["data":… "palette":…]），
      摆出来既啰嗦又会被误读，所以只在它确实像一句人话时才当图注。 */
@@ -3066,7 +3066,9 @@ function bplPayloadFromRun(r, full, rawCode){
   const only = texts.length === 1 ? texts[0].trim() : '';
   // 只有单个精确标量才走“精确值”；以 [ 开头的向量/矩阵必须继续走结构化表格。
   if(only && !only.includes('\n') && !only.trim().startsWith('[') && (/[ₓᵣⱼₑ]/.test(only) || only === '$t' || only === '$f')) return { kind:'exact', text:only };
-  const ev = bplEvalRaw(full);
+  /* 这里的「再来一遍取结构化值」对修改赋值是真算第二遍：`aa加是乙` 跑一次 3 → 8，
+     再 eval 一次就成了 13。调用方要传一个“先退回跑之前、算完再摆回跑完”的 eval。 */
+  const ev = (evalFn || bplEvalRaw)(full);
   if(ev.err){
     /* 函数值不能跨进 JS：这一行算出来的是动作，不是错。 */
     if(isFnValueError(ev.err)) return bplFnValuePayload(rawCode, texts.join('\n'));
@@ -3091,6 +3093,10 @@ function bplAssignment(code){
 const CELL_MODOP = '加减乘除连模幂交并或与取最';
 function cellWrittenNames(code){
   const names = [];
+  const addWritten = nm => {
+    if(!/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(nm)) return;   // `[a b]←…` 这种多个名字的先不管
+    if(names.indexOf(nm) < 0) names.push(nm);
+  };
   for(const c of splitCodeChunks(code)){
     const s = String(c.text || '').trim();
     if(!s || isCommentOnly(s)) continue;
@@ -3098,8 +3104,18 @@ function cellWrittenNames(code){
     if(!m) continue;
     let nm = m[1].trim();
     while(nm.length > 1 && CELL_MODOP.indexOf(nm[nm.length - 1]) >= 0) nm = nm.slice(0, -1);
-    if(!/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(nm)) continue;   // `[a b]←…` 这种多个名字的先不管
-    if(names.indexOf(nm) < 0) names.push(nm);
+    addWritten(nm);
+  }
+  /* 花括号体里的写法（`{aa加是乙 句 aa} 5`）最外层不是赋值，上面那条正则只捞到 `{aa加`。
+     体里写过的名字照样留在工作区（实测 `{s加是乙} 5` 跑完 s 就是 5），漏了它们，
+     「同一段代码再按一次运行就别再叠一遍」这条护栏就管不到，8 会变成 13、18。 */
+  const re = /([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*)((?:[加减乘除连模幂交并或与取最转])*)\s*(?:是|←)/g;
+  const MODOP2 = CELL_MODOP + '转';
+  let m2;
+  while((m2 = re.exec(code))){
+    let nm = m2[1].trim();
+    while(nm.length > 1 && MODOP2.indexOf(nm[nm.length - 1]) >= 0) nm = nm.slice(0, -1);
+    addWritten(nm);
   }
   return names;
 }
@@ -14736,6 +14752,21 @@ async function runCardNow(rec, quiet, my, reportMode){
         const ms = performance.now() - t0;
         if(r.err) throw new Error(bplErrText(r.err));
         const rawText = String(r.text || '');
+        /* 这一行已经真跑过一遍了。后面取结构化值要再 eval 一次，碰上修改赋值就等于又算一遍
+           （aa 3 → 8 会被写成 13）。所以那次 eval 前后把这一格写过的名字摆回去/摆回来。 */
+        const guardedEval = expr => {
+          const names = cellWrittenNames(code);
+          const post = cellReadScalars(names);
+          const pre = (rec.preRun && rec.preRun.code === code && rec.preRun.pre) ? rec.preRun.pre : null;
+          let v;
+          try{
+            if(pre && Object.keys(pre).length) { try{ S.bpl.bind(pre); }catch(e){} }
+            v = bplEvalRaw(expr);
+          }finally{
+            if(Object.keys(post).length) { try{ S.bpl.bind(post); }catch(e){} }
+          }
+          return v;
+        };
         if(!rawText.trim()){
           /* 没有打印输出：这里只要“赋值 / 定义 / 无输出”这个标签，
              以前也不会为它再算一遍——不动的就是不动。 */
@@ -14747,7 +14778,7 @@ async function runCardNow(rec, quiet, my, reportMode){
         }else if(ms >= 150){
           payload = bplFastTextPayload(rawText);
         }else{
-          payload = bplPayloadFromRun(r, full, code);
+          payload = bplPayloadFromRun(r, full, code, guardedEval);
         }
       }
       if(payload.error) throw new Error(payload.error);
