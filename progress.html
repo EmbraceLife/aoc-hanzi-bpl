@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>142</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>143</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -123,6 +123,20 @@
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>自呼 `∇` 那一句也展开了：`{乙等0若1;乙乘递退乙}5` 一层一层往下问，喂多少、交回几，摆成阶梯</span></h2>
+    <p>现象：<code>{乙等0若1;乙乘递退乙}5</code> 这一行整行的值是对的（120），门 1 也问了（<code>乙等0 = 假</code>），可兜底那一支 <code>乙乘递退乙</code> 的值是空的、结构里也是一行光秃秃的字——「自己又喊自己一遍」这件事完全没被摆出来。用户的原话：<i>唯一就是「递退」这个步骤没有把它结构化展示出来，有没有什么办法把这句也展开、可视化做得更好一些？</i></p>
+    <p>根因：<code>∇</code> 只活在自己的函数体里，单拎出来跑一定报 <code>undefined name: ∇</code>——所以「一句一句真跑」这条路上，它必然是个空值。可它并不是没算：整道函数跑出来的 120 里就含着它一层一层乘上来的全部账，只是没人把这笔账拆开。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>认出「这一句是自呼」。</b>句子里带 <code>∇</code>、又单跑跑不动，就认定它是自呼：这一句的值直接取整道函数算出来的那个数（<code>finalVal</code>），空值当场修好。</li>
+      <li><b>下一层喂的是什么，算 ∇ 后面那一截。</b><code>∇≤乙</code> 里的 <code>≤乙</code>（<code>退</code> 就是减一）在这一层的数上算出来，就是递下去的那个数；一直问到 0 为止。这一截要从<b>这一句自己的符号写法</b>里切（整条体里还有别的门、别的支，直接从整条体切尾巴会切出 <code>≤ω;1</code> 这种半截别的句子，一算就报错）。</li>
+      <li><b>每层「交回几」是那一层整行真跑出来的。</b><code>{…}4</code> 得 24、<code>{…}3</code> 得 6、<code>{…}0</code> 得 1——一层一层量，不是拿外层的数往下抄。（第一版正是在这里翻车：把整行、带着外面那个 5 的式子当成了每一层的表达式，于是六层都印成 120。改成「这一层自己的数」才对齐。）</li>
+      <li><b>界面：阶梯。</b>逐步执行里兜底行底下多一段 <i>递：乙乘递退乙 一层一层自呼</i>，一行一层 <i>第 i 层 乙 = k → 交回 v</i>，最后一层标 <i>到底了，不再自呼</i>，末尾一句汇总 <i>120 ← 24 ← 6 ← 2 ← 1 ← 1</i>；结构树里同样一层一行，<b>每层比上一层往里缩一格</b>，看形状就知道是往里再套一层。</li>
+      <li><b>只在能看得清的时候展开。</b>只喂右边、喂的是 0~12 的整数才铺阶梯，最多 8 层；跑不动或者对不上就安静退回，不出半张梯子。</li>
+    </ul>
+    <p>实测（0.1.246，本机 <code>localhost:8792</code> 真页面 + 真浏览器）：<code>{乙等0若1;乙乘递退乙}5</code> → 门 1 假 → 兜底 <code>乙乘递退乙 = 120</code>（有值了）、阶梯 6 层 <b>120 / 24 / 6 / 2 / 1 / 1</b>、结构树 6 行一路往里缩；<code>…}4</code> → <b>24 / 6 / 2 / 1 / 1</b>、<code>…}3</code> → <b>6 / 2 / 1 / 1</b>；换成加法 <code>{乙等0若0;乙加递退乙}5</code> → 阶梯 <b>15 / 10 / 6 / 3 / 1 / 0</b>；自呼落在门里那一支也照铺：<code>{乙大0若乙乘递退乙;1}5</code> → 门 1 真 → 这一支 <b>120</b>、阶梯同样六层。老例全部照旧：<code>{乙小0若a是减乙 句 a乘2;乙}负3</code> → 6、<code>}4</code> → 4、<code>{乙小0若减乙;乙}负3</code> → 3、<code>{a是乙 句 a大9若…}5</code> → <code>"small"</code>、<code>{s是0 句 …遍乙 句 s}1 2 3</code> → 0 / 1 2 3 / 6、<code>{甲减乙}3</code> → ¯3；22 例逐句特例与 6 例真会话回归全通过，无 pageerror。</p>
+  </section>
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>分号管得比「句」紧：`{乙小0若a是减乙 句 a乘2;乙}负3` 是一道门、支里两句，不是两句</span></h2>
     <p>现象：<code>{乙小0若a是减乙 句 a乘2;乙}负3</code> 这一行答案是对的（6），但逐步执行被切成「第 1 句 <code>乙小0若a是减乙</code>（单独跑不了）／第 2 句 <code>a乘2;乙</code>（6）」，条件一个字都没问；结构照着这个切法画成两行，看不出「乙 小 0 成立 → 走这一支、这一支里把 a 存成 3 再乘 2」。同一页 <code>{乙小0若减乙;乙}负3</code>（没有 <code>句</code>）却门门清楚、值也有。用户的原话：<i>很有可能这个句子是条件里面的一个分支</i>。</p>

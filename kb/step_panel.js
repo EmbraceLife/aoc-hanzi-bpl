@@ -33,7 +33,7 @@ window.AOC_STEP = (() => {
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.245';
+  const VER = '0.1.246';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1078,6 +1078,56 @@ window.AOC_STEP = (() => {
             if (!commit) putBack(snapd);
             return { value, display, err, mut };
           };
+          /* ── 体里带 ∇（自呼）的那一句：它单跑一定跑不动（∇ 只活在自己的函数体里）。
+             真被走到的那一支，末句交回的值就是整个函数的值（finalVal 已经算过）；
+             再顺着「自呼」把一层一层喂了什么、交回几量出来。 */
+          const hasSelf = t => /[∇]/.test(String(t || ''));
+          const recTrace = src0 => {
+            const argTxt = String(after || '').trim();
+            if (leftArg || !argTxt) return null;
+            /* 只看「这一句」自己的符号写法：整条体里还有别的门、别的支，切出来的尾巴可能是半截别的句子。 */
+            const src = String(src0 || body);
+            const at = src.lastIndexOf('∇');
+            if (at < 0) return null;
+            /* 自呼时喂下去的那个数：∇ 后面那一截表达式算出来就是它（`∇≤乙` 就是 乙-1）。 */
+            const tailSp = splitSpans(src.slice(at + 1), ch => ch === ';' || ch === '；' || ch === '◇' || ch === '句' || ch === '\n');
+            const tailSrc = tailSp.length ? tailSp[0].text.trim() : '';
+            if (!tailSrc) return null;
+            let cur = argTxt.replace(/负/g, '-').trim();
+            if (!/^-?\d+(?:\.\d+)?$/.test(cur)) return null;
+            if (Math.abs(Number(cur)) > 12) return null;
+            const headSrc = cps.slice(0, dfnClose + 1).join('');
+            const valAt = k => {
+              try { return draft.eval(prefix + engineCode(headSrc + ' ' + String(k))); } catch (e) { return undefined; }
+            };
+            const argAt = k => {
+              const t = substOne(substOne(tailSrc, '甲α', String(k)), '乙ω', String(k));
+              try { return draft.eval(prefix + engineCode(t)); } catch (e) { return undefined; }
+            };
+            const levels = [];
+            let k = Number(cur);
+            for (let i = 0; i < 8; i++) {
+              const v = peek(() => valAt(k));
+              const nk = peek(() => argAt(k));
+              const vt = (v === undefined) ? ''
+                : (typeof v === 'number' ? resultText(v)
+                  : (peek(() => displayOf(draft, headSrc + ' ' + String(k), v)) || resultText(v)));
+              levels.push({ k: String(k), v: vt });
+              const nn = Number(nk);
+              if (!Number.isFinite(nn) || nn === k || nn < 0) break;
+              k = nn;
+            }
+            if (levels.length < 2) return null;
+            /* 自呼喂下去的那个名字：符号里是 ω（喂在右边的那一个），汉字写法跟它同一位置。 */
+            let pName = '乙';
+            const symB = Array.from(String(body)), hzB = Array.from(String(bodyHz || ''));
+            if (symB.length === hzB.length) {
+              const wi = symB.indexOf('ω');
+              if (wi >= 0 && hzB[wi]) pName = hzB[wi];
+            }
+            return { levels, sym: String(sn0Hz || '').trim() || String(body).trim(), pName };
+          };
+          let sn0Hz = '';
           /* 跑一份体：是门就继续问门，是一串句就一句一句跑（末句的值就是交回的值）。 */
           const runPlan = (pl, commit) => {
             if (pl.gate) {
@@ -1101,6 +1151,7 @@ window.AOC_STEP = (() => {
                   valVal: sub.text,
                   taken: takeNow,
                   sub: sub.rows,
+                  rec: sub.rec || null,
                 });
                 if (takeNow) { taken = k; value = sub.value; text = sub.text; }
               }
@@ -1108,10 +1159,12 @@ window.AOC_STEP = (() => {
             }
             const sents = pl.sents || [];
             const rows = [];
-            let value, text = '', mut = null, err = null;
+            let value, text = '', mut = null, err = null, self = false, selfSym = '';
             for (const sn of sents) {
               const r = runOne(sn, commit);
               if (r.err) err = r.err;
+              /* ∇ 单跑报「不认识 ∇」，这一句就是自呼：整道函数算得出的那个数才是它的值。 */
+              if (hasSelf(sn.sym) && r.value === undefined) { self = true; selfSym = String(sn.sym); }
               rows.push({
                 label: sn.hz,
                 val: r.mut ? `${r.mut.name} = ${r.mut.to}` : (r.display || (r.value === undefined ? '' : resultText(r.value))),
@@ -1121,8 +1174,20 @@ window.AOC_STEP = (() => {
               mut = r.mut || null;
               text = r.display || (r.value === undefined ? '' : resultText(r.value));
             }
+            let rec = null;
+            if (self) {
+              sn0Hz = sents.length ? sents[sents.length - 1].hz : '';
+              if (commit && finalVal !== undefined) {
+                value = finalVal;
+                text = peek(() => displayOf(draft, symCode, finalVal)) || resultText(finalVal);
+                rec = recTrace(selfSym);
+              } else {
+                text = '';
+              }
+              err = null;
+            }
             /* 一支里只有一句时，那句话的值就是这一支的值，不用再单列一行。 */
-            return { value, text, rows: sents.length > 1 ? rows : [], mut, err };
+            return { value, text, rows: sents.length > 1 ? rows : [], mut, err, rec };
           };
           const keep0 = snapNow();
           const gp = runPlan(bodyPlan, true);
@@ -2014,6 +2079,15 @@ window.AOC_STEP = (() => {
               const lastJ = j === sub.length - 1;
               push(base.concat(['v', lastJ ? 'end' : 'el']), sd.label, sd.val, sd.eq !== false);
             });
+            /* 自呼（∇）的那一支：一层一层往下，喂了多少、交回几。 */
+            const rec = it.rec && it.rec.levels ? it.rec.levels : [];
+            rec.forEach((lv, j) => {
+              const lastJ = j === rec.length - 1;
+              /* 一层比一层深一格：自呼就是「往里再套一层」。 */
+              push(base.concat(Array(Math.min(j, 5)).fill('v'), [lastJ ? 'end' : 'el']),
+                `递 ${j + 1}　${(it.rec && it.rec.pName) || '乙'} = ${lv.k}`,
+                lv.v === '' ? '' : (lastJ ? `${lv.v}（到底了）` : `交回 ${lv.v}`), false);
+            });
           });
         }
       });
@@ -2397,6 +2471,26 @@ window.AOC_STEP = (() => {
           if (sd.val) sub.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, `${sd.eq === false ? '' : '= '}${sd.val}`));
           box.append(sub);
         });
+        /* 这一支是「自呼」（∇）：一层一层往下问过，每层喂了多少、交回几，摆成一张阶梯。 */
+        if (it.rec && it.rec.levels && it.rec.levels.length) {
+          const head = h('div', { class: 'stepScanRow', style: 'padding:4px 0 2px 40px;font-size:12.5px;color:#4a4438;opacity:.9' },
+            h('span', { style: 'opacity:.72' }, `递：${it.rec.sym} 一层一层自呼`));
+          box.append(head);
+          const pNm = (it.rec && it.rec.pName) || '乙';
+          it.rec.levels.forEach((lv, i) => {
+            const sub = h('div', { class: 'stepScanRow', style: `display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:1px 0 1px ${52 + Math.min(i, 5) * 10}px;font-size:12.5px;color:#4a4438;opacity:.92` });
+            sub.append(h('span', { style: 'flex:0 0 auto;opacity:.6' }, `第 ${i + 1} 层`));
+            sub.append(h('span', { style: 'flex:0 0 auto' }, `${pNm} = ${lv.k}`));
+            const lastOne = i === it.rec.levels.length - 1;
+            if (lv.v !== '') sub.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, `交回 ${lv.v}${lastOne ? '（到底了，不再自呼）' : ''}`));
+            box.append(sub);
+          });
+          const vals = it.rec.levels.map(lv => lv.v).filter(v => v !== '');
+          if (vals.length > 1) {
+            box.append(h('div', { class: 'stepScanRow', style: 'padding:3px 0 2px 52px;font-size:12.5px;opacity:.85' },
+              `一层一层交回来的数是 ${vals.join(' ← ')}：最里面那一层是底，一层一层往外交回来就是这个数。`));
+          }
+        }
       });
       return box;
     };
