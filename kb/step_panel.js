@@ -22,8 +22,12 @@ window.AOC_STEP = (() => {
      0.1.238 起多句花括号体（体内用 句/◇ 隔开两句以上）按左到右逐句出步骤，
      末句的值作为整个函数的结果；其余既有写法照旧走老规划，行为不动。
      0.1.239 起花括号函数自己带的实参优先：`{乙乘2}3`、`2{甲加乙}3` 的试算树
-     直接拿这一行的实参画（先核一遍值，对得上才用），没有再挑样值。 */
-  const VER = '0.1.239';
+     直接拿这一行的实参画（先核一遍值，对得上才用），没有再挑样值。
+     0.1.240 起修两处：① 逐句单跑替实参时只替最外层，嵌套花括号里的甲/乙 是它自己的参数，
+     不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
+     ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
+     不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
+  const VER = '0.1.240';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -808,14 +812,30 @@ window.AOC_STEP = (() => {
       if (dfnSent.length >= 2 && (after || !refsParam)) {
         const rightArg = after;
         const leftArg = nameDef ? '' : pre;
-        /* 体里的甲/乙是占位名：逐句单跑时把它们换成调用处给的实参。 */
-        const subst = t => {
-          const one = (syms, val) => s => val
-            ? s.replace(new RegExp('(^|[^A-Za-z0-9_])([' + syms + '])(?![A-Za-z0-9_])', 'g'),
-              (m, a, w) => a + '(' + val + ')')
-            : s;
-          return one('甲α', leftArg)(one('乙ω', rightArg)(t));
+        /* 体里的甲/乙是占位名：逐句单跑时把它们换成调用处给的实参。
+           但嵌套的那层花括号是「另一个函数」——它里面的甲/乙 是它自己的参数
+           （`遍` 挨个喂进来的那一个），不是外层的。换错了就把整条数列当一格喂：
+           `{s加是乙}遍1 2 3` 会被写成 `{s加是(1 2 3)}遍(1 2 3)`，
+           于是 s 一遍一遍地加整条数列，最后变成 3 6 9。所以只换最外层那层。 */
+        const substOne = (t, syms, val) => {
+          if (!val) return t;
+          let out = '', depth = 0, quote = null;
+          for (let i = 0; i < t.length; i++) {
+            const ch = t[i];
+            if (quote) { out += ch; if (ch === quote) quote = null; continue; }
+            if (ch === '"' || ch === "'") { quote = ch; out += ch; continue; }
+            if (ch === '{') { depth++; out += ch; continue; }
+            if (ch === '}') { depth = Math.max(0, depth - 1); out += ch; continue; }
+            if (depth === 0 && syms.indexOf(ch) >= 0) {
+              const prev = i > 0 ? t[i - 1] : '';
+              const next = i + 1 < t.length ? t[i + 1] : '';
+              if (!/[A-Za-z0-9_]/.test(prev) && !/[A-Za-z0-9_]/.test(next)) { out += '(' + val + ')'; continue; }
+            }
+            out += ch;
+          }
+          return out;
         };
+        const subst = t => substOne(substOne(t, '甲α', leftArg), '乙ω', rightArg);
         /* 整段先跑一遍：拿到整个函数的结果（末句的值），同时把外面被改掉
            的赋值记好；演练会话是一次性的，写脏直接丢。 */
         let finalVal, finalErr = null;
@@ -825,13 +845,88 @@ window.AOC_STEP = (() => {
           const msg = String((e && (e.display || e.message)) || e).split('\n')[0];
           if (isFnCross(msg)) finalVal = undefined; else finalErr = msg;
         }
+        /* 体里被写过的那几个名字。`遍` 挨个喂的时候，就看它们一遍一遍怎么长：
+           “S 第 1 遍 1、第 2 遍 3、第 3 遍 6”这串数就是这么量出来的。 */
+        const bodyNames = (() => {
+          const set = new Set();
+          const re = new RegExp('(?:^|\\s)(' + NAME_RE + ')[^\\s是为←]{0,2}\\s*(?:是|←)');
+          for (const sd of dfnSent) {
+            const m = sd.text.match(re);
+            if (m && m[1]) set.add(m[1]);
+          }
+          return Array.from(set).slice(0, 3);
+        })();
+        const readName = nm => { try { return draft.eval(prefix + engineCode(nm)); } catch (e) { return undefined; } };
+        /* 引擎交回来的数列是 { shape: [n], data: {0:…,1:…} } 这个形状，
+           不是 JS 数组；长度在 shape 里。 */
+        const flatNums = v => {
+          if (!v) return null;
+          const sh = v.shape, dat = v.data;
+          if (!sh || sh.length !== 1 || !dat) return null;
+          const n = sh[0];
+          if (!n || n > 12) return null;
+          const arr = [];
+          for (let k = 0; k < n; k++) {
+            const x = dat[k];
+            if (typeof x !== 'number') return null;
+            arr.push(x);
+          }
+          return arr;
+        };
+        /* 这一句是不是「<花括号函数>遍<一串数>」：是的话就能一遍一遍地重放，
+           把被写的名字每一遍的值都量出来（这才是“逐遍”的真账）。 */
+        const scanShape = text => {
+          let depth = 0, quote = null, at = -1;
+          for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (quote) { if (ch === quote) quote = null; continue; }
+            if (ch === '"' || ch === "'") { quote = ch; continue; }
+            if (ch === '{' || ch === '(' || ch === '[') depth++;
+            else if (ch === '}' || ch === ')' || ch === ']') depth--;
+            /* 逐句的文本是符号写法：遍 写成 ¨；汉字写法也认。 */
+            else if (depth === 0 && (ch === '遍' || ch === '¨')) at = i;
+          }
+          if (at < 0) return null;
+          const fnPart = text.slice(0, at).trim();
+          if (!fnPart) return null;
+          /* 实参可能被套了几层括号：`(1 2 3)`、`(1 2 3)` 外面再套一层、
+             或者写成 `[1 2 3]`。剥掉外面的壳，剩下必须正好是一串数字。 */
+          const strip = t => {
+            if (t.length < 3) return null;
+            const o = t[0], c = t[t.length - 1];
+            if (!((o === '(' && c === ')') || (o === '[' && c === ']'))) return null;
+            let d = 0;
+            for (let i = 1; i < t.length - 1; i++) {
+              const q = t[i];
+              if (q === '(' || q === '[' || q === '{') d++;
+              else if (q === ')' || q === ']' || q === '}') { d--; if (d < 0) return null; }
+            }
+            return d === 0 ? t.slice(1, -1).trim() : null;
+          };
+          let inner = text.slice(at + 1).trim();
+          for (let k = 0; k < 3; k++) {
+            const t2 = strip(inner);
+            if (t2 === null || !t2) break;
+            inner = t2;
+          }
+          if (!inner) return null;
+          const toks = inner.split(/\s+/).filter(Boolean);
+          if (toks.length < 2 || toks.length > 12) return null;
+          /* 只认纯数字串：矩阵、算出来的式子不敢乱截。 */
+          if (!toks.every(t => /^-?\d+(?:\.\d+)?$/.test(t))) return null;
+          return { fnPart, toks };
+        };
         const groups = dfnSent.map((sd, i) => {
           const sentSym = sd.text;
           const rawSent = rawOf(sd.span) || sentSym;
           const bare = sentSym.replace(/^(?:出是|⎕←|□←)\s*/, '').trim();
           const am = bare.match(/^(.*?)\s*(?:是|←)\s*([\s\S]+)$/);
+          const runText = subst(bare);
+          const sc = scanShape(runText);
+          const before = {};
+          if (sc) for (const nm of bodyNames) before[nm] = readName(nm);
           let value, err = null, display = '', assign = false, assignName = '';
-          try { value = draft.eval(prefix + engineCode(subst(bare))); }
+          try { value = draft.eval(prefix + engineCode(runText)); }
           catch (e) {
             err = String((e && (e.display || e.message)) || e).split('\n')[0];
             value = undefined;
@@ -844,6 +939,45 @@ window.AOC_STEP = (() => {
           }
           if (!display) display = displayOf(draft, bare, value);
           if (!display) display = displayViaRun(draft, bare);
+          /* 这一句交回一串数时，引擎本来是把它印成 `1 2 3`；
+             拿回来的数组如果落到“包着 [1, 2, 3]”，容易被读成一个矩阵。 */
+          let flatUsed = false;
+          if (!display) { const flat = flatNums(value); if (flat) { display = flat.join(' '); flatUsed = true; } }
+          /* 逐遍的真账：把 遍 拆成 1、2、3 截，一遍一遍重放，量被写的那几个名字。
+             截到最后一截就是整句，所以重放完状态和“整句跑过”一模一样。 */
+          let scan = null;
+          if (sc && bodyNames.length) {
+            /* 整句跑完的样子先记下来：截着跑如果不通，就照这个摆回去。 */
+            const after = {};
+            for (const nm of bodyNames) after[nm] = readName(nm);
+            try {
+              const rows = [];
+              for (let k = 1; k <= sc.toks.length; k++) {
+                const put = {};
+                for (const nm of bodyNames) if (before[nm] !== undefined) put[nm] = before[nm];
+                if (Object.keys(put).length) draft.bind(put);
+                draft.eval(prefix + engineCode(sc.fnPart + '遍(' + sc.toks.slice(0, k).join(' ') + ')'));
+                const cur = {};
+                for (const nm of bodyNames) cur[nm] = readName(nm);
+                rows.push(cur);
+              }
+              for (const nm of bodyNames) {
+                const vals = rows.map(r => resultText(r[nm]));
+                if (vals.length > 1 && new Set(vals).size > 1 && vals[vals.length - 1] === resultText(after[nm])) {
+                  scan = { name: nm, vals };
+                  break;
+                }
+              }
+            } catch (e) {
+              /* 截着跑不通就把状态摆回整句跑完的样子，后面几句别跟着歪。 */
+              try {
+                const put = {};
+                for (const nm of bodyNames) if (after[nm] !== undefined) put[nm] = after[nm];
+                if (Object.keys(put).length) draft.bind(put);
+              } catch (e2) { /* 摆不回去就算了，演练会话是一次性的 */ }
+              scan = null;
+            }
+          }
           const isLast = i === dfnSent.length - 1;
           if (isLast && finalVal !== undefined) { value = finalVal; err = null; }
           if (isLast && finalErr) err = finalErr;
@@ -851,11 +985,11 @@ window.AOC_STEP = (() => {
           /* 中间句子单跑不出来（守卫、谓词本来就只活在花括号体里）不亮红：
              真正成败以整段跑的结果为准，错只挂在最后一句上。 */
           const shownErr = isLast ? err : null;
-          const step = { node: { fn: { k: 'dfn' }, left: !!leftArg }, value, display, ran: bare, span: sd.span };
+          const step = { node: { fn: { k: 'dfn' }, left: !!leftArg }, value, display, flat: flatUsed, ran: bare, span: sd.span };
           return {
             span: sd.span, text: sentSym, rawText: rawSent,
             exprText: sentSym, rawExprText: rawSent,
-            assign, assignName,
+            assign, assignName, scan, flat: flatUsed,
             steps: [step], probes: [], value, display, err: shownErr,
             onlyFn: false, covered: false, rest: 0,
           };
@@ -1906,6 +2040,11 @@ window.AOC_STEP = (() => {
       probesBefore(g, g.steps.length).forEach(p => oneProbeRow(sub, g, gi, p, gHz != null ? gHz : gSym, gSym, st));
       if (g.rest) sub.append(stepNote(`这一句太长，逐步只画了前 ${shown.length} 步；整句的值见下面这张图。`));
       list.append(h('li', { class: 'stepGroup' }, h('div', { class: 'stepGroupNo' }, `第 ${gi + 1} 句`), sub, grpRow));
+      /* 这一句是 遍：把“一遍一遍过去之后是什么样”直接写出来。
+         上一句的值只是每遍交回来的那一个数，看不出攒起来的过程。 */
+      if (g.scan && g.scan.vals && g.scan.vals.length > 1) {
+        list.append(stepNote(`遍 是一遍一遍喂的：${g.scan.name} 每一遍过后是 ${g.scan.vals.join(' → ')}（一共 ${g.scan.vals.length} 遍）。`));
+      }
     });
 
     if (truncated) list.append(stepNote(`这段数据太大，逐步只展开到第 ${truncated} 句（共 ${total} 句）；再往下算页面会卡住。剩下的句子照常跑完，结果看右边。`));
@@ -1941,7 +2080,7 @@ window.AOC_STEP = (() => {
         else if (p.kind === 'probe') st = groups[p.gi].probes[p.pi];
         else {
           const g = groups[p.gi];
-          st = p.kind === 'group' ? { value: g.value, display: g.display, fail: !!g.err, err: g.err } : g.steps[p.si];
+          st = p.kind === 'group' ? { value: g.value, display: g.display, flat: g.flat, fail: !!g.err, err: g.err } : g.steps[p.si];
         }
         const { cv, meta } = p;
         if (st && st.fail && p.kind === 'group' && st.err) {
@@ -1973,7 +2112,8 @@ window.AOC_STEP = (() => {
         const shown = previewText(full, meta.clientWidth || 474);
         if (shown !== full) meta.title = full + '\n（这是预览，完整值看「展开」或右边结果卡）';
         meta.textContent = shown;
-        appendExpanded(meta, st.value);
+        /* 值就是一串数、上面已经一个不落地写出来了，就别再挂一个“展开”。 */
+        if (!st.flat) appendExpanded(meta, st.value);
         fitMeta(meta, shown);
       });
     });

@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>136</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>137</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -122,6 +122,19 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-12">2026-12-12</time><span>花括号体里「遍」啃整条数列：替换实参只该替最外层，嵌套花括号的甲/乙 是它自己的参数</span></h2>
+    <p>现象：<code>{s是0 句 {s加是乙}遍乙 句 s}1 2 3</code> 这种「多句体 + 体内再套一个花括号 + 用 遍 挨个喂」的行，第 2 句的值显示成 <code>3 个：[包着 [1, 2, 3], 包着 [1, 2, 3], 包着 [1, 2, 3]]</code>——像一张矩阵；接着第 3 句的 <code>s</code> 变成 <code>3 6 9</code>。整行跑出来的却是 6，前后对不上。</p>
+    <p>根因：多句体逐句单跑时，把体内的 甲/乙 文字替换成这一行给的实参（此处 乙 → <code>(1 2 3)</code>），替换是「不分层」的整串替换，嵌套花括号 <code>{s加是乙}</code> 里的那个 乙 也被换成了整条数列。于是 <code>遍</code> 每一遍都在往 s 上加一整条数列：0 + [1,2,3] = [1,2,3]、再 + = [2,4,6]、再 + = [3,6,9]——三遍交回来的也都是那条数列，于是看着像矩阵。<b>嵌套花括号是另一个函数</b>，它的 甲/乙 是 <code>遍</code> 挨个喂进来的那一个，不是外层的实参。</p>
+    <p>改法：</p>
+    <ul>
+      <li><b>替换只替最外层。</b>改 <code>subst</code> 为逐字符扫描：花括号里一层（深度 &gt; 0）的名字一律不碰，引号里的也不碰；<code>{s加是乙}遍乙</code> 于是变成 <code>{s加是乙}遍(1 2 3)</code>——体内的 乙 留给 <code>遍</code> 自己喂。</li>
+      <li><b>「遍」这一句逐遍重放，把攒起来的过程写出来。</b>认得出「<i>花括号函数</i> + <code>遍</code> + 一串数字」（实参套几层括号/方括号都剥掉，只认纯数字串）时，把这一串截成 1 个、2 个、…、n 个，一遍遍重放，量体内被写过的名字；界面上补一句 <i>遍 是一遍一遍喂的：s 每一遍过后是 1 → 3 → 6（一共 3 遍）</i>。截到最后一截就是整句，重放完的状态和整句跑过一模一样；截着跑不通就把状态摆回整句的结果，后面几句不跟着歪。</li>
+      <li><b>一串数不再显示成「包着 [1, 2, 3]」。</b>引擎交回来的数列是 <code>{shape:[n], data:{…}}</code> 这个形状，长度在 <code>shape</code> 里；改成照引擎的印法写成 <code>1 2 3</code>，上面已经一个不落地写出来了，就不再多挂一个「展开」。</li>
+    </ul>
+    <p>实测（0.1.240，本机 <code>localhost:8792</code> 真页面 + 真浏览器）：<code>{s是0 句 {s加是乙}遍乙 句 s}1 2 3</code> → 第 1 句 0、第 2 句 <code>1 2 3</code>（并写明 s：1 → 3 → 6）、第 3 句 <b>6</b>，整行与骨架都是 6；实参写成 <code>[1 2 3]</code>、<code>(1 2 3)</code> 各试一遍，结果一致；<code>1 2 3 4</code> → 逐遍 1 → 3 → 6 → 10、末值 10；<code>{a是0 句 a加是乙 句 a}5</code> 仍是 0 / 5 / 5；<code>{乙乘2}3</code>、<code>2{甲加乙}3</code>、<code>{甲加乙}</code> 的实参树与样值树照旧；0.1.237/0.1.238 的 22 例逐句特例与 6 例真会话回归全通过，无 pageerror。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>花括号函数自己喂了实参，结构就照这个实参画，不再另挑样值</span></h2>
