@@ -238,16 +238,28 @@ window.AOC_TREE = (() => {
        · 光秃秃的一段 `{ … }`：没起名字的函数字面量（`{s←0 ◇ … ◇ s}`）；
        · 尾巴跟着实参的 `{ … } 1 2 3`：先剥掉尾巴上的实参，只看那对花括号。
      以前的正则要求「以 } 收尾」，这两种一律认不出来，结构面板就什么都不挂。
-     没花括号的一律不认。 */
+     没花括号的点free 定义单独走下面那条路（整格一个定义句才算）。 */
   function dfnBody(code) {
     const lit = braceLiteral(code);
     if (lit) return lit.body;
     const src = String(code || '').trim();
     const m = src.match(/(?:是|←)\s*\{/);
-    if (!m) return '';
-    const start = m.index + m[0].length - 1;
-    const end = braceEnd(src, start);
-    return end > 0 ? src.slice(start + 1, end) : '';
+    if (m) {
+      const start = m.index + m[0].length - 1;
+      const end = braceEnd(src, start);
+      return end > 0 ? src.slice(start + 1, end) : '';
+    }
+    /* 点free 定义（`均 是 加总 除 数`）：没有花括号，体就是 `是` 后面那一串。
+       只认「整格就是一个定义句」那种——变量赋值（`x 是 3`）、后面还跟着别的句子
+       的，都不算，免得把普通一行算式当成函数体画出来。 */
+    try {
+      const D = window.AOC_DEFS;
+      if (D && D.isDef && D.isDef(src)) {
+        const pl = src.match(/^[^\s{}()\[\]←是]{1,24}\s+(?:是|←)\s+([\s\S]*)$/);
+        if (pl) return pl[1].trim();
+      }
+    } catch (e) {}
+    return '';
   }
 
   /* 体里套着的 `{ … }` 是它自己的函数，有自己的甲、乙。所以下面两件事
@@ -500,10 +512,20 @@ window.AOC_TREE = (() => {
   }
 
   /* 这一页里定义过哪些函数：名 → 整段源码（含 `名字 是 { … }`）。
-     只认最外层、只认「名字 + 是/← + {」，花括号配不平就把这一段丢掉，不硬猜。 */
+     名单优先问 index.html 那张统一的表（window.AOC_DEFS）：带不带花括号都认，
+     花括号里跨几行、点free 一行写完，答案都一样。它不在（老页面/独立打开）才退回
+     自己扫一遍，只认「名字 + 是/← + {」，花括号配不平就丢掉这一段，不硬猜。 */
   function defsOf(text) {
     const src = String(text || '');
     const out = {};
+    try {
+      if (window.AOC_DEFS && window.AOC_DEFS.scan) {
+        for (const d of window.AOC_DEFS.scan(src)) {
+          if (d && d.name) out[d.name] = src.slice(d.start, d.end).trim();
+        }
+        return out;
+      }
+    } catch (e) {}
     const re = /(^|\n)\s*([^\s←{]{1,24})\s+(?:是|←)\s*\{/g;
     let m;
     while ((m = re.exec(src))) {

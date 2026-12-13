@@ -222,6 +222,10 @@
   .keysK{font-family:var(--mono);font-size:9.5px;font-weight:600;color:var(--bpl-zh);letter-spacing:.02em}
   .keysEnRow{display:none}
   html[data-locale="en"] .keysEnRow{display:contents}
+  /* 0.1.248：滑动小贴士。压在内层面板/代码框上时，滚轮先被那一块吃掉，看着像卡一下；
+     这里只提示一句「往哪滑最顺」，不动任何滚动逻辑。英文走 i18n/en.json 的整句对照。 */
+  .keysHint{display:block;margin:7px 0 0;padding:7px 0 0;border-top:1px solid #e7dece;
+    font-size:10px;line-height:1.5;color:#7d7361}
   .ptool{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--line);border-radius:7px;
     background:#fff;color:#5c5549;font:11.5px/1.3 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
     cursor:pointer;white-space:nowrap}
@@ -245,8 +249,13 @@
   .panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;
     box-shadow:0 10px 30px rgba(66,53,32,.06);overflow:hidden;
     scroll-margin-top:calc(var(--chromeH,70px) + 8px)}
+  /* 0.1.248：这里原来是 overscroll-behavior:contain，滚轮被它截住了。
+     它 sticky 贴顶、又高到 100vh-chromeH（实测 725/813，占屏 89%），
+     自己在滚（861/725）却不把滚动交给页面 —— 实测连滚 5 下，它只动 136px，
+     页面 scrollY 一直是 0，手感就是「第一下卡住、后面才顺」。
+     改成 auto：自己滚到头，滚动自然接着交给页面。 */
   .panelDock{display:flex;flex-direction:column;gap:18px;position:sticky;top:var(--chromeH,70px);z-index:10;
-    max-height:calc(100vh - var(--chromeH,70px) - 10px);overflow:auto;overscroll-behavior:contain;
+    max-height:calc(100vh - var(--chromeH,70px) - 10px);overflow:auto;overscroll-behavior:auto;
     scrollbar-width:thin;background:var(--bg)}
   .panelDock > .panel{flex:0 0 auto;margin-top:0}
   .panelhead{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;
@@ -928,6 +937,16 @@
   .modalFoot button{border-radius:9px;padding:9px 15px;font:13px inherit;cursor:pointer}
   .cancel{border:1px solid var(--line);background:#fff;color:#756d5e}
   .confirm{border:1px solid #8f3f1f;background:var(--accent);color:#fff}
+  /* 0.1.248：刷新时“磁盘版 vs 网页版”的比对框。只比当前这一篇。 */
+  .diskBox{width:min(560px,100%)}
+  .diskFile{font:12px/1.6 var(--mono);color:#5f574a;word-break:break-all;margin-bottom:8px}
+  .diskNote{font-size:12.5px;line-height:1.7;color:#6b6353;margin-bottom:9px}
+  .diskNote.warn{color:#8a3b22;background:#fbeee3;border:1px solid #f0d8c6;border-radius:10px;padding:9px 11px}
+  .diskStat{font-size:11.5px;color:#8b8373;margin-bottom:6px}
+  .diskPreview{font:11.5px/1.6 var(--mono);background:#fbf7ed;border:1px solid var(--line);border-radius:10px;
+    padding:8px 10px;max-height:190px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  .diskPreview .diskDel{color:#9a4a33}
+  .diskPreview .diskAdd{color:#2f6b45}
   .confirm:disabled{opacity:.55;cursor:wait}
   .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,10px);opacity:0;pointer-events:none;
     background:#2b2a24;color:#f5efe1;border-radius:10px;padding:10px 15px;font-size:12.5px;
@@ -1624,6 +1643,7 @@
             <span class="keysK">Option</span><span>3D 悬停</span>
             <span class="keysEnRow"><span class="keysK">Q</span><span>快速开始</span></span>
           </span>
+          <span class="keysHint">滑动：鼠标停在顶部面板或代码框上时，滚轮会先滚那一块，看着像卡一下；停在页面中间的空白处、或结果面板里滑，最顺。</span>
         </span>
       </span>
     </div>
@@ -1708,6 +1728,7 @@
         <button type="button" class="miniBtn" id="docPickFolder" disabled>选择文件夹</button>
         <button type="button" class="miniBtn" id="docFolderSave" disabled title="把当前关卡写入已授权文件夹（⌘S / Ctrl+S；同名文件会询问是否覆盖）" aria-keyshortcuts="Meta+S Control+S">写入文件夹</button>
         <button type="button" class="miniBtn" id="docFolderScan" disabled title="从文件夹读取 .aoc.md 到浏览器；普通 .md 不读">扫描文件夹</button>
+        <button type="button" class="miniBtn" id="docDiskCheck" disabled title="只比当前这一篇：文件夹里的文件变了就问你载不载入；按 ⌘R 刷新后也会自动比一次">比对磁盘</button>
         <button type="button" class="miniBtn" id="docExportAll" disabled title="把所有我的关卡写入文件夹；没有文件夹则逐个下载">批量导出</button>
         <span class="docFolderStatus" id="docFolderStatus">文件夹未绑定</span>
       </div>
@@ -1739,6 +1760,7 @@
         <button type="button" class="miniBtn" id="expPickFolder" disabled>选择文件夹</button>
         <button type="button" class="miniBtn" id="expFolderSave" disabled title="把当前 Experiment 写成 .exp.md 放进文件夹">写入文件夹</button>
         <button type="button" class="miniBtn" id="expFolderScan" disabled title="扫描文件夹里的 .exp.md，读进 Experiment 列表">扫描 .exp.md</button>
+        <button type="button" class="miniBtn" id="expDiskCheck" disabled title="只比当前这一篇：文件夹里的 .exp.md 变了就问你载不载入；按 ⌘R 刷新后也会自动比一次">比对磁盘</button>
         <span class="docFolderStatus" id="expFolderStatus">文件夹未绑定</span>
       </div>
       <div class="problemBar docBar storageBar">
@@ -1883,6 +1905,25 @@
   </div>
 </div>
 
+
+<div class="modal" id="diskModal" aria-hidden="true">
+  <div class="modalBox diskBox" role="dialog" aria-modal="true" aria-labelledby="diskTitle">
+    <div class="modalHead">
+      <h3 id="diskTitle">文件夹里的文件变了</h3>
+      <button type="button" id="diskClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modalBody">
+      <div class="diskFile" id="diskFileLine">—</div>
+      <div class="diskNote" id="diskNote">—</div>
+      <div class="diskStat" id="diskStat"></div>
+      <div class="diskPreview" id="diskPreview"></div>
+    </div>
+    <div class="modalFoot">
+      <button type="button" class="cancel" id="diskKeep">保留网页版</button>
+      <button type="button" class="confirm" id="diskLoad">载入磁盘版</button>
+    </div>
+  </div>
+</div>
 
 <div class="modal" id="aocModal" aria-hidden="true">
   <div class="modalBox aocModalBox" role="dialog" aria-modal="true" aria-labelledby="aocTitle">
@@ -3078,7 +3119,11 @@ function bplPayloadFromRun(r, full, rawCode, evalFn){
 }
 function bplDefinition(code){
   const t = String(code || '').trim();
-  // 只把“名字 是 { ... }”这种定义当成函数；普通变量赋值不在这里凑数。
+  /* 「这一格就是一个定义」——跑完不打印值、也不当作图那一行去处理。
+     引擎这边只认花括号写法：`名字 是 { … }`。
+     点free 的 `均 是 加总 除 数` 在引擎眼里仍然是「算出一个动作，赋给名字」，
+     跟 `图 是 [...] •plot {…}` 是同一种句子，所以照赋值的路走——
+     不然那一行的图就没人接了（上色另走 scanBplDefs，不靠这里）。 */
   const m = t.match(/^([^\s]+)\s*(?:是|←)\s*\{\s*[\s\S]*\}\s*$/);
   if(!m) return null;
   return { name:m[1].trim(), label:'自定义函数' };
@@ -3174,8 +3219,16 @@ function endCellRun(rec, code){
   if(!st || st.code !== code) return;
   st.after = cellReadScalars(Object.keys(st.pre || {}));
 }
+function bplDefLabel(code){
+  /* 只用来贴标签，不决定怎么跑：上色那张表（scanBplDefs）认得的定义，
+     这里也认——点free 的 `均 是 加总 除 数`、`离均 是 根 承 散` 都算。 */
+  try{
+    const d = window.AOC_DEFS && window.AOC_DEFS.isDef(code);
+    return d ? { name:d.name, label:d.label || '自定义函数' } : null;
+  }catch(e){ return null; }
+}
 function bplNoOutputPayload(code){
-  const def = bplDefinition(code);
+  const def = bplDefinition(code) || bplDefLabel(code);
   if(def) return { kind:'definition', name:def.name, label:def.label };
   const assign = bplAssignment(code);
   if(assign) return { kind:'noout', name:assign.name, label:assign.label };
@@ -3790,7 +3843,14 @@ function parseExperimentDoc(text){
   const body = docSection(md, 'EXP:STEP') || md;
   const steps = parseStudyMD(body);
   if(!steps.length) throw new Error('这个 exp.md 里没有找到 <!-- STEP --> 代码块。');
-  const lang = (meta.lang === 'bpl' || steps[0].lang === 'bpl') ? 'bpl' : 'zh';
+  const pickLang = (st, fallback) => {
+    let l = (st.lang === 'bpl' || st.lang === 'zh') ? st.lang : fallback;
+    const b = String(st.code || '').trim(), z = String(st.zhCode || '').trim();
+    if(l === 'bpl' && !b && z) l = 'zh';
+    else if(l === 'zh' && !z && b) l = 'bpl';
+    return l;
+  };
+  const lang = pickLang(steps[0], meta.lang === 'bpl' ? 'bpl' : 'zh');
   /* 一个 .exp.md 里可以放好几个 STEP 块：拼装页导出时就是这么写的。
      读完要一格一格还回来，不能只认第一格——否则拼装页存出去、再导入就只剩一格了。 */
   const rows = steps.map((st, i) => ({
@@ -3799,7 +3859,7 @@ function parseExperimentDoc(text){
     display:false,
     expUid:uid,
     tag:String((i === 0 && meta.tag) || st.tag || title).trim(),
-    lang:(st.lang === 'bpl' || st.lang === 'zh') ? st.lang : lang,
+    lang:pickLang(st, lang),
     code:{ bpl:st.code || '', zh:st.zhCode || '' },
     topComments:st.topComments || null,
     lineComments:st.lineComments || null,
@@ -5079,15 +5139,19 @@ function updateFolderUI(){
   }
   if(write) write.disabled = !supported || !bound || !S.currentDocId || S.demoActive;
   if(scan) scan.disabled = !supported || !bound;
+  const disk = $('#docDiskCheck');
+  if(disk) disk.disabled = !supported || !bound || !S.currentDocId || S.demoActive;
   if(all) all.disabled = !(S.userDocs || []).length;
   const curExp = !!(S.currentDocId && (S.userDocs || []).some(d => d.id === S.currentDocId && d.expOnly));
   const ePick = $('#expPickFolder'), eWrite = $('#expFolderSave'), eScan = $('#expFolderScan'), eStatus = $('#expFolderStatus');
+  const eDisk = $('#expDiskCheck');
   if(ePick){
     ePick.disabled = !supported;
     ePick.title = supported ? '授权 experiments 文件夹，.exp.md 直接读写' : '当前浏览器不支持文件夹授权；请用导出/导入';
   }
   if(eWrite) eWrite.disabled = !supported || !bound || !curExp || S.demoActive;
   if(eScan) eScan.disabled = !supported || !bound;
+  if(eDisk) eDisk.disabled = !supported || !bound || !curExp || S.demoActive;
   if(eStatus){
     if(!supported) eStatus.textContent = '当前浏览器不支持文件夹授权；请用“导出 + 导入”';
     else if(bound){
@@ -5461,6 +5525,284 @@ async function writeDocToFolder(doc, opts = {}){
   if(!opts.quiet) toast(`已写入文件夹：${name}`, false);
   return true;
 }
+/* ── 磁盘 vs 网页：刷新时比一次（0.1.248） ────────────────────────────
+   文件夹才是 ground truth，网页只是草稿。以前按 ⌘R 刷新，只会把网页草稿原样恢复，
+   我们在编辑器里改过的 .aoc.md / .exp.md 就看不见了。现在刷新后先比一次：
+   · 两边一样                  → 不打扰；
+   · 只有网页新（还没写进文件） → 也不打扰，那只是“待写入”；
+   · 磁盘上的文件换了           → 弹一个框：载入磁盘版 / 保留网页版。
+   只比当前打开的这篇，不扫整个文件夹——要扫全夹请用「扫描文件夹」「扫描 .exp.md」。 */
+function diskTpl(zh, vars){
+  let out = tr(zh);
+  Object.keys(vars || {}).forEach(k => { out = out.split('{' + k + '}').join(String(vars[k])); });
+  return out;
+}
+function diskKindOf(doc){
+  const name = String((doc && doc.folderName) || '');
+  if(/\.exp\.md$/i.test(name)) return 'exp';
+  if(/\.aoc\.md$/i.test(name)) return 'aoc';
+  return '';
+}
+/* 比“内容 hash”时把动画引用剥掉：动画文件换了不该弹框，代码没动就别惊动。 */
+function diskCoreHash(doc){
+  if(!doc) return '';
+  try{ return docContentHash(Object.assign({}, doc, { animations:[] })); }
+  catch(e){ return ''; }
+}
+function diskParseAny(text, kind, existing){
+  if(kind === 'exp'){
+    const doc = experimentDocFromParsed(parseExperimentDoc(text), existing && existing.no);
+    if(existing){
+      doc.no = existing.no || doc.no;
+      doc.created = existing.created || doc.created;
+    }
+    return doc;
+  }
+  return parseUserDoc(text);
+}
+/* 只读当前这一篇对应的那个文件。找不到就当没这回事，不吵。 */
+async function readFolderDocOnce(doc){
+  if(!S.folderHandle || !doc) return { kind:'skip' };
+  const name = String(doc.folderName || '');
+  const kind = diskKindOf(doc);
+  if(!name || !kind) return { kind:'skip' };
+  let handle = null;
+  try{
+    handle = await S.folderHandle.getFileHandle(name, { create:false });
+  }catch(e){
+    if(e && e.name === 'NotFoundError') return { kind:'missing', name };
+    throw e;
+  }
+  const file = await handle.getFile();
+  if(file.size > USER_DOC_LIMIT) return { kind:'big', name, bytes:file.size };
+  const text = await file.text();
+  let parsed = null;
+  try{ parsed = diskParseAny(text, kind, doc); }
+  catch(e){ return { kind:'bad', name, why:(e && (e.message || e)) || '解析失败' }; }
+  return { kind:'ok', name, text, file, parsed, hash:diskCoreHash(parsed), ext:kind };
+}
+/* 有多不一样？按行比。front matter 里的 updated/created/hash 每次都不一样，
+   先摘掉这几行，不然只改了一句也会显示成“整篇都变了”。 */
+function diskCleanLines(text){
+  let s = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+  const fm = s.match(/^---\n[\s\S]*?\n---\n/);
+  if(fm){
+    s = fm[0].replace(/^(?:updated|created|hash):[^\n]*\n/gm, '') + s.slice(fm[0].length);
+  }
+  return s.split('\n');
+}
+/* 逐行比对：先削掉相同的头尾，再从“两边都只出现一次”的行里挑锚点（patience diff）。
+   长文档也扛得住，只列出真正改到的行。 */
+function diskTextDiff(oldText, newText){
+  const a = diskCleanLines(oldText), b = diskCleanLines(newText);
+  const ops = [];
+  const same = (i, j) => a[i] === b[j];
+  const walk = (a0, a1, b0, b1) => {
+    while(a0 < a1 && b0 < b1 && same(a0, b0)){ a0++; b0++; }
+    while(a0 < a1 && b0 < b1 && same(a1 - 1, b1 - 1)){ a1--; b1--; }
+    if(a0 >= a1){ for(let j = b0; j < b1; j++) ops.push({ sign:'+', text:b[j] }); return; }
+    if(b0 >= b1){ for(let i = a0; i < a1; i++) ops.push({ sign:'-', text:a[i] }); return; }
+    const ca = new Map(), cb = new Map();
+    for(let i = a0; i < a1; i++) ca.set(a[i], ca.has(a[i]) ? -1 : i);
+    for(let j = b0; j < b1; j++) cb.set(b[j], cb.has(b[j]) ? -1 : j);
+    const anchors = [];
+    for(let i = a0; i < a1; i++){
+      const j = cb.get(a[i]);
+      if(j !== undefined && j >= 0 && ca.get(a[i]) === i) anchors.push([i, j]);
+    }
+    if(!anchors.length){
+      /* 整段没有独特行：整块算改过，别在这儿死磕。 */
+      for(let i = a0; i < a1; i++) ops.push({ sign:'-', text:a[i] });
+      for(let j = b0; j < b1; j++) ops.push({ sign:'+', text:b[j] });
+      return;
+    }
+    /* 在锚点上求最长递增子序列，剩下的缝隙递归处理。 */
+    const best = anchors.map(() => 1), from = anchors.map(() => -1);
+    for(let i = 0; i < anchors.length; i++){
+      for(let k = 0; k < i; k++){
+        if(anchors[k][1] < anchors[i][1] && best[k] + 1 > best[i]){ best[i] = best[k] + 1; from[i] = k; }
+      }
+    }
+    let end = 0;
+    for(let i = 1; i < anchors.length; i++) if(best[i] > best[end]) end = i;
+    const chain = [];
+    for(let i = end; i >= 0; i = from[i]){ chain.push(anchors[i]); if(from[i] < 0) break; }
+    chain.reverse();
+    let ai = a0, bj = b0;
+    chain.forEach(([i, j]) => {
+      walk(ai, i, bj, j);
+      ops.push({ sign:'=', text:a[i] });
+      ai = i + 1; bj = j + 1;
+    });
+    walk(ai, a1, bj, b1);
+  };
+  walk(0, a.length, 0, b.length);
+  const gone = ops.filter(o => o.sign === '-').length;
+  const added = ops.filter(o => o.sign === '+').length;
+  return { gone, added, ops:ops.filter(o => o.sign !== '=') };
+}
+function diskClipLine(s){
+  const t = String(s == null ? '' : s);
+  return t.length > 60 ? t.slice(0, 60) + '…' : t;
+}
+let diskAskResolver = null;
+function diskCloseModal(answer){
+  const box = $('#diskModal');
+  if(box){ box.classList.remove('on'); box.setAttribute('aria-hidden', 'true'); }
+  const done = diskAskResolver;
+  diskAskResolver = null;
+  if(done) done(answer);
+}
+/* 问题只有一个：磁盘版更新了，你要不要拿它换掉页面上的这一版？ */
+function diskAskUser(info){
+  return new Promise(resolve => {
+    const box = $('#diskModal');
+    if(!box){ resolve('keep'); return; }
+    diskAskResolver = resolve;
+    $('#diskFileLine').textContent = info.name;
+    const note = $('#diskNote');
+    note.classList.toggle('warn', !!info.risky);
+    note.textContent = info.risky
+      ? diskTpl('网页上还有没写进文件夹的改动。载入磁盘版会把这些改动丢掉；想留住就按“保留网页版”，再按 ⌘S 把网页版写回去。')
+      : diskTpl('磁盘上的这一版和网页上的不一样，文件是最新的。载入会把页面换成磁盘版。');
+    $('#diskStat').textContent = info.diff.ops.length
+      ? diskTpl('磁盘版 +{add} 行 / −{del} 行', { add:info.diff.added, del:info.diff.gone })
+      : diskTpl('内容变了，但没落在代码块里，列不出改了哪几行。');
+    const prev = $('#diskPreview');
+    prev.textContent = '';
+    info.diff.ops.slice(0, 10).forEach(op => {
+      const d = document.createElement('div');
+      d.className = op.sign === '-' ? 'diskDel' : 'diskAdd';
+      d.textContent = op.sign + ' ' + diskClipLine(op.text);
+      prev.appendChild(d);
+    });
+    prev.hidden = !info.diff.ops.length;
+    box.classList.add('on');
+    box.setAttribute('aria-hidden', 'false');
+  });
+}
+/* 把磁盘版装进网页：同 id、同编号、同创建时间，动画引用取并集。 */
+async function diskTakeOver(probe, pageDoc){
+  const prev = readUserDoc(pageDoc.id) || {};
+  const next = probe.parsed;
+  next.id = pageDoc.id;
+  next.no = prev.no || pageDoc.no || next.no;
+  next.created = prev.created || next.created || docNow();
+  next.folderName = probe.name;
+  const animById = new Map();
+  (prev.animations || []).forEach(ref => animById.set(String(ref.id), Object.assign({}, ref)));
+  (next.animations || []).forEach(ref => animById.set(String(ref.id), Object.assign({}, animById.get(String(ref.id)) || {}, ref)));
+  next.animations = Array.from(animById.values());
+  next.updated = docNow();
+  next.hash = docContentHash(next);
+  next.exportedHash = next.hash;          // 刚读进来的就是文件这一版，算「与文件一致」
+  delete next.hashMismatch;
+  try{
+    persistUserDoc(next);
+    upsertUserDocIndex(next);
+  }catch(e){
+    toast('磁盘版读到了，但写不进浏览器草稿：' + (e.message || e), true);
+    return false;
+  }
+  await openUserDoc(next, { restore:false, autoRun:true });
+  toast(diskTpl('已载入磁盘版：{name}', { name:probe.name }), false);
+  return true;
+}
+/* 主入口。quiet=true 是刷新时自动跑：没差异就彻底不吭声。 */
+async function checkDiskForCurrentDoc(opts = {}){
+  const quiet = !!opts.quiet;
+  if(S.readMode || S.demoActive || !S.currentDocId) return null;
+  if(!folderSupported() || !S.folderHandle) return null;
+  const pageDoc = snapshotCurrentDoc();
+  if(!pageDoc || !pageDoc.folderName) return null;
+  if(pageDoc.stacked){
+    if(!quiet) toast('拼装页不比对：它由好几篇 .exp.md 拼出来。', false);
+    return null;
+  }
+  let perm = 'granted';
+  try{ perm = await S.folderHandle.queryPermission({ mode:'read' }); }catch(e){ perm = 'granted'; }
+  if(perm !== 'granted'){
+    if(!quiet){
+      toast('文件夹还没授权：点一次「比对磁盘」就能授权并比对。', false);
+    }else{
+      /* 浏览器这次没把文件夹授权带过来：静默比对做不到，只能请用户点一下。
+         给那颗按钮闪一下，别让它悄悄失败。 */
+      const expPane = !$('#paneExp') || !$('#paneExp').hidden;
+      const btn = $('#' + (expPane ? 'expDiskCheck' : 'docDiskCheck'));
+      if(btn && !btn.disabled){
+        btn.classList.add('flash');
+        setTimeout(() => btn.classList.remove('flash'), 8000);
+      }
+      /* 一轮会话里只提醒一次；之后只闪按钮，不重复冒泡。 */
+      let said = false;
+      try{
+        said = sessionStorage.getItem('aoc.diskNeedGrant.v1') === '1';
+        sessionStorage.setItem('aoc.diskNeedGrant.v1', '1');
+      }catch(e){}
+      if(!said) toast('点一下「比对磁盘」：这次浏览器没有自动授权读文件夹。', false);
+    }
+    return null;
+  }
+  let probe = null;
+  try{ probe = await readFolderDocOnce(pageDoc); }
+  catch(e){
+    toast('读文件夹里的 ' + (pageDoc.folderName || '文件') + ' 失败：' + (e.message || e), true);
+    return null;
+  }
+  if(!probe || probe.kind === 'skip') return null;
+  if(probe.kind === 'missing'){
+    if(!quiet) toast(diskTpl('文件夹里找不到 {name}：可能改名或挪走了；要重新认一遍就点「扫描文件夹」。', { name:pageDoc.folderName }), false);
+    return 'missing';
+  }
+  if(probe.kind === 'big'){
+    if(!quiet) toast('这个文件太大，跳过比对。', true);
+    return null;
+  }
+  if(probe.kind === 'bad'){
+    if(!quiet) toast(diskTpl('磁盘上的 {name} 读不进来：{why}', { name:probe.name, why:probe.why }), true);
+    return null;
+  }
+  const pageHash = diskCoreHash(pageDoc);
+  const savedHash = String(pageDoc.exportedHash || '');
+  if(probe.hash === pageHash){
+    if(!quiet) toast('磁盘版和网页版一样，没有要载入的改动。', false);
+    return 'same';
+  }
+  if(savedHash && probe.hash === savedHash){
+    if(!quiet) toast('磁盘上还是旧的那一版；网页上的改动还没写进文件——按 ⌘S 写回去。', false);
+    return 'pageNewer';
+  }
+  if(probe.parsed && String(probe.parsed.id || '') !== String(pageDoc.id || '')){
+    if(!quiet) toast(diskTpl('文件里的 id 变了（{old} → {now}），这篇不自动换；想收进来就点「扫描文件夹」。',
+      { old:pageDoc.id, now:probe.parsed.id }), true);
+    return null;
+  }
+  let pageText = '';
+  try{
+    /* 比行要用同一种格式：.exp.md 走 Experiment 的写法，.aoc.md 走关卡的写法。
+       两边格式不一样，行号对不上，预览就成了一堆假的增删。 */
+    pageText = (probe.ext === 'exp') ? experimentDocText(pageDoc) : buildUserDoc(pageDoc);
+  }catch(e){ pageText = ''; }
+  /* 磁盘那边也先“解析再写出来”过一遍，两边都成了同一种写法。
+     这样预览里只有你真正改的那几行，不会把格式差异也算成改动。 */
+  let diskText = probe.text;
+  try{
+    diskText = (probe.ext === 'exp') ? experimentDocText(probe.parsed) : buildUserDoc(probe.parsed);
+  }catch(e){ diskText = probe.text; }
+  const diff = diskTextDiff(pageText, diskText);
+  const answer = await diskAskUser({
+    name:probe.name,
+    risky: !!(savedHash && pageHash !== savedHash),
+    diff,
+  });
+  if(answer !== 'load'){
+    toast('保留网页版。磁盘文件没动，随时可以再比一次。', false);
+    return 'keep';
+  }
+  await diskTakeOver(probe, pageDoc);
+  return 'load';
+}
+
 async function scanFolderDocs(){
   if(!S.folderHandle){ toast('先选择文件夹。', true); return; }
   if(!await ensureFolderPermission()) return;
@@ -7936,8 +8278,8 @@ async function loadSharedFromQuery(){
    本地/阿里云上先取站点静态目录 user_levels/；取不到（比如 GitHub Pages 没带关卡内容）
    再回落公开学习仓库的 raw 文件。路径白名单只认这两个文件夹。 */
 const JOURNEY_RAW_BASE = 'https://raw.githubusercontent.com/EmbraceLife/bpl-learning-journey/main/';
-const JOURNEY_REL_RE = /^user_levels\/(bpl_experiments|bpl_repo_exp)\/[^/]+\.exp\.md$/i;
-const JOURNEY_LABELS = { bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例' };
+const JOURNEY_REL_RE = /^user_levels\/(bpl_experiments|bpl_repo_exp|bpl_hanzi_advantages)\/[^/]+\.exp\.md$/i;
+const JOURNEY_LABELS = { bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例', bpl_hanzi_advantages:'汉字优势' };
 
 function journeyRelSafe(rel){
   const r = String(rel || '').trim();
@@ -13288,9 +13630,73 @@ const BPL_RAW_KEYS = (() => {
 const BPL_RAW_RE = BPL_RAW_KEYS.length
   ? new RegExp(BPL_RAW_KEYS.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'y')
   : null;
-/* 只要一行以“名字 是 {”开头，就把它当作自定义函数定义。
-   变量赋值没有 {，所以不会被误涂成函数色。 */
-const BPL_FN_DEF_RE = /^[ \t]*([\u3400-\u9fff][\u3400-\u9fffA-Za-z0-9_]*)[ \t]+是[ \t]*\{/gm;
+/* ── 谁是我定义的名字：一张表说清 ─────────────────────────────────
+   花括号外：换行 / ◇ / 句 都是句子终点，所以「名 是 加总 除 数」这种点free写法，
+   体到这一句结束为止；花括号里：它们只是体内分层，「名 是 { … }」跨几行都算同一个定义。
+   这也是为什么「无花括号的体里不可能夹着句」——句会把这一句切断，后面已经是另一句了。
+   只收名字里带汉字的（变量一般写 a、b，不该被涂成函数色）；
+   体是纯数据（数字、字符串、⍬）的算变量，也不收。 */
+function bplDefDataOnly(body){
+  const t = String(body == null ? '' : body).trim();
+  if(!t) return false;
+  const rest = t.replace(/"(?:[^"]|"")*"/g, ' 0 ').replace(/'[^']'/g, ' 0 ');
+  const toks = rest.trim().split(/\s+/).filter(Boolean);
+  if(!toks.length) return false;
+  return toks.every(x => /^[¯\-]?\d+(?:\.\d+)?(?:[eE][¯\-]?\d+)?$/.test(x)
+    || /^[¯\-]?\d*\.\d+$/.test(x) || x === '⍬' || x === '∞' || /^\$[tfnad]$/.test(x)
+    || /^[\[\]()]+$/.test(x));
+}
+function scanBplDefs(text){
+  const s = String(text == null ? '' : text);
+  const out = [];
+  const isSep = ch => ch === '\n' || ch === '◇' || ch === '⋄' || ch === '句';
+  let i = 0, depth = 0, start = 0, lineStart = 0;
+  const pushSent = (a, b) => {
+    const raw = s.slice(a, b);
+    const t = raw.trim();
+    if(!t) return;
+    /* 名字是一个 token（空格分开）；是/← 后面整段是体。名字里不许出现分隔符和括号。 */
+    const m = t.match(/^([^\s{}()\[\]←是]{1,24})[ \t]+(?:是|←)[ \t]+([\s\S]*)$/);
+    if(!m) return;
+    const name = m[1], body = m[2].trim();
+    if(!body || bplDefDataOnly(body)) return;
+    if(!/[\u3400-\u9fff]/.test(name)) return;
+    out.push({ name, kind:'fn', body, start:a + raw.indexOf(t), end:b });
+  };
+  while(i < s.length){
+    const ch = s[i];
+    if(ch === '\n'){
+      lineStart = i + 1;
+      if(depth === 0){ pushSent(start, i); i++; start = i; continue; }
+    }
+    /* 行首的 注 是注释，吃到行尾（注释只认回车，不认句）。 */
+    if((ch === '注' || ch === '⍝') && !s.slice(lineStart, i).trim()){
+      const nl = s.indexOf('\n', i);
+      if(nl < 0){ i = s.length; }
+      else { i = nl + 1; lineStart = i; }
+      if(depth === 0) start = i;
+      continue;
+    }
+    if(ch === '{'){ depth++; i++; continue; }
+    if(ch === '}'){ depth = Math.max(0, depth - 1); i++; continue; }
+    if(depth === 0 && isSep(ch)){
+      pushSent(start, i); i++; start = i; continue;
+    }
+    i++;
+  }
+  if(start < s.length) pushSent(start, s.length);
+  return out;
+}
+/* 这张表也开一个窗口级的口子：结构树、骨架图那边要用同一张名单，别各扫各的。 */
+window.AOC_DEFS = {
+  scan: scanBplDefs,
+  names: () => BPL_FN_NAMES.slice(),
+  isDef: code => {
+    const t = String(code || '').trim();
+    const d = scanBplDefs(t)[0];
+    return !!(d && d.start === 0 && d.end >= t.length) ? d : null;
+  },
+};
 let BPL_FN_NAMES = [];
 let BPL_FN_RE = null;
 const BPL_NAME_CHAR_RE = /[\u3400-\u9fffA-Za-z0-9_]/;
@@ -13303,11 +13709,7 @@ function refreshBplFuncs(){
     for(const l of ['zh', 'bpl']){
       const text = rec.codes && rec.codes[l];
       if(!text) continue;
-      BPL_FN_DEF_RE.lastIndex = 0;
-      let m;
-      while((m = BPL_FN_DEF_RE.exec(text))){
-        if(!BPL_ZH_SET.has(m[1])) names.add(m[1]);
-      }
+      for(const d of scanBplDefs(text)) names.add(d.name);
     }
   }
   BPL_FN_NAMES = [...names].sort((a, b) => b.length - a.length);
@@ -15275,6 +15677,16 @@ async function boot(){
     }
   });
   $('#docFolderScan').addEventListener('click', () => scanFolderDocs().catch(e => toast('扫描文件夹失败：' + (e.message || e), true)));
+  /* 0.1.248：手动「比对磁盘」和刷新时的自动比对走同一个入口。 */
+  ['docDiskCheck','expDiskCheck'].forEach(id => {
+    const btn = $('#' + id);
+    if(btn) btn.addEventListener('click', () => checkDiskForCurrentDoc().catch(e => toast('比对磁盘失败：' + (e.message || e), true)));
+  });
+  ['diskLoad','diskKeep','diskClose'].forEach(id => {
+    const btn = $('#' + id);
+    if(btn) btn.addEventListener('click', () => diskCloseModal(id === 'diskLoad' ? 'load' : 'keep'));
+  });
+  $('#diskModal')?.addEventListener('click', e => { if(e.target === $('#diskModal')) diskCloseModal('keep'); });
   $('#docExportAll').addEventListener('click', () => batchExportDocs().catch(e => toast('批量导出失败：' + (e.message || e), true)));
   $('#docCleanup').addEventListener('click', () => clearAllDrafts().catch(e => toast('清空草稿失败：' + (e.message || e), true)));
   $('#animUploadBtn')?.addEventListener('click', () => $('#animFile').click());
@@ -15337,6 +15749,7 @@ async function boot(){
   $('#pmSample').addEventListener('input', updateProblemFormStats);
   $('#pmInput').addEventListener('input', updateProblemFormStats);
   document.addEventListener('keydown', e => {
+    if(e.key === 'Escape' && $('#diskModal').classList.contains('on')) diskCloseModal('keep');
     if(e.key === 'Escape' && $('#problemModal').classList.contains('on')) closeProblemModal();
     if(e.key === 'Escape' && $('#dataModal').classList.contains('on')) closeAssign();
     if(e.key === 'Escape' && $('#aocModal').classList.contains('on')) closeAoc();
@@ -15594,6 +16007,9 @@ async function boot(){
   syncDisplayOnly();
   applyDisplayFilter();
   applyI18n(document.body);
+  /* 0.1.248：按 ⌘R 刷新之后，先看文件夹里的这一篇有没有更新。
+     不 await：页面该渲染的照常渲染；没差异就一句话都不说。 */
+  checkDiskForCurrentDoc({ quiet:true }).catch(e => console.warn('磁盘比对失败：', e));
 }
 async function confirmAssign(){
   if(!S.modalItem) return;

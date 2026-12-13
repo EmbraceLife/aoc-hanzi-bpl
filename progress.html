@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>144</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>145</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -123,6 +123,30 @@
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
+  <section class="entry">
+    <h2><time datetime="2026-12-13">2026-12-13</time><span>「均」和「离均」都是函数：名字统一看一张表，一个字的、两个字的都上金</span></h2>
+    <p>现象：同一段代码里 <code>弓压 是 { … }</code> 的 <b>弓压</b> 是金色，可 <code>均 是 加总 除 数</code>、<code>散 是 { … }</code>、<code>离均 是 根 承 散</code> 三个名字全白。用户的疑问不只是颜色：<i>「均」这个字已经是一个函数了，你又把「离均」两个字合起来当新函数名，代码会不会以为我想让「离」和「均」两个函数合作干点什么？</i></p>
+    <p>先说结论：<b>引擎这一层从来没有歧义</b>。名字是按空格切开的一整个词，<code>离均</code> 从头到尾就是一个 token。真引擎实测：<code>均 8 2</code> → 5；<code>散 3 5</code> → 1；<code>均 是 加总 除 数</code> / <code>离均 是 根 承 散</code> / <code>散 是 {均 (乙 减 均 乙) 幂 2}</code> 之后 <code>离均 1 2 3 4</code> → 1.118033989，和文档注释里的 1.1180 对得上。所以「一字名和两字名混用」本来就能用，白掉的是<b>页面自己那张「谁是函数」的名单</b>。</p>
+    <p>上色这一层有三个洞：</p>
+    <ul>
+      <li><b>只认花括号。</b>老正则只匹配 <code>^名字 是 {</code>，于是点free 写法 <code>均 是 加总 除 数</code>、<code>离均 是 根 承 散</code> 压根没进名单——这两行必白。</li>
+      <li><b>名单换得太迟。</b>原先只在载入文档、切语言、点运行、增删行时重算；新敲一个定义要等下一次重算才变金。</li>
+      <li><b>撞内建记号的名字被丢掉。</b><code>if(!BPL_ZH_SET.has(m[1]))</code> 让「名字恰好等于某个内建符号」的永远进不了名单，是个埋着的坑。</li>
+    </ul>
+    <p>改法：<b>不猜了，正经扫一遍。</b>新增 <code>scanBplDefs(text)</code> 逐字走，边记花括号深度、边切句子；只看每一句是不是「<i>名字 空格 是（或 ←）空格 体</i>」，体不为空、名字里带汉字、体也不是一串纯数字，就记成函数。名单对外挂成 <code>AOC_DEFS = {scan, names, isDef}</code>，上色、结果标签、结构树都问同一张表，不再各认各的。</p>
+    <p>句子怎么切，这里定死了一条：<b>花括号外面，回车、<code>◇</code>、<code>句</code> 都是句子终点，一视同仁；花括号里面，回车只是分层，不算断句。</b> 这样「一行多句」和「多行」就是一回事——把一行里的回车换成 <code>句</code> 就是一行多句，反过来也一样。顺带实测确认了几件边界事：</p>
+    <ul>
+      <li><code>均 是 加总 除 数 句 均 8 2</code> → 5（<code>句</code> 和回车同权，能切断定义）；但 <code>均 是 加总 除 数 句 加总</code> 会把 <code>句</code> 后面那半截当<b>新的一句</b>去求值，打印 <code>加总</code>。</li>
+      <li><code>均 是（回车）加总 除 数（回车）均 8 2</code> → 什么都不出：点free 定义<b>不能跨行续写</b>，回车就是句号。</li>
+      <li><code>均 是 {（回车）加总 除 数（回车）}（回车）均 8 2</code> → <code>⟨加总除数⟩</code>：花括号定义成立，体内换行只是分层。</li>
+      <li><code>隔</code>／<code>⁝</code> 只分词、不分句（<code>均 是 加总 除 数 隔 均 8 2</code> 无输出）。</li>
+      <li><code>注</code> 只认回车：<code>注 这是一句注释 句 1 加 1</code> 全被注释吃掉、什么都不出；换行之后 <code>1 加 1</code> 才 → 2。所以扫描器把「行首 <code>注</code>」一路吃到行尾。</li>
+    </ul>
+    <p>由此得一条实用规矩：<b>不用花括号的函数体里不可能夹 <code>句</code></b>——夹了就说明那句已经被 <code>句</code> 切走了。想在体里写多句，只能用花括号。</p>
+    <p><b>顺手踩了个坑，也记在这。</b>第一版我把「纯定义」的判定也一并放宽了，结果<b>画图的整行没了</b>：<code>图 是 [ … ] •plot [ … ]</code> 被当成纯定义，后头那句专门让引擎把 SVG 显出来的补句就不发了，图上只剩一个黑框。根子在<b>一个函数兼了两份活</b>——<code>bplDefinition</code> 不只是贴标签，它还决定「这一格要不要真跑、值要不要显示」。现在拆成两件：<code>bplDefinition</code> 仍旧只认 <code>名字 是 { … }</code>（只管引擎侧「不打印值」），<code>bplDefLabel</code> 跟着名字表走、只负责贴「自定义函数」这个标签。</p>
+    <p>实测（真页面同源副本 + 真引擎）：<code>弓压</code> / <code>均</code> / <code>散</code> / <code>离均</code> 四个名字全进名单、全金，<code>离均</code> 两个字整体一色（不会被拆成「离」+「均」）；<code>是</code> / <code>加</code> / <code>总</code> / <code>除</code> / <code>数</code> / <code>根</code> / <code>承</code> 仍是红；结果列表的标签是「自定义函数 · 均 / · 离均」；<code>图 是 [ … ] •plot [ … ]</code> 这一行回到「图形 · SVG」，payload 是 <code>image</code> 带真 SVG。反向也验了：<code>x 是 3</code>、<code>y 是 1 2 3</code>、<code>z 是 "abc"</code>、<code>注 均 是 加总 除 数</code> 都不进名单。</p>
+    <p>版本号没动（还是 0.1.247）——这轮只改了 <code>index.html</code> 和 <code>kb/tree_view.js</code>，没碰 <code>kb/step_panel.js</code>。</p>
+  </section>
   <section class="entry">
     <h2><time datetime="2026-12-12">2026-12-12</time><span>自呼那一支讲明白：一轮一轮写清「乙 是几、往里喂几、几乘几得几」</span></h2>
     <p>现象：0.1.246 把 <code>∇</code> 展开成了六层台阶，可台阶上只写得出 <i>第 1 层 乙 = 5 交回 120</i>——「交回」是什么、这一轮到底在算什么、<code>乙乘递退乙</code> 里那个 <code>退乙</code> 是几，全看不见。用户的原话：<i>每一轮计算完了之后到底又发生了什么事情？我感觉它像是一个 loop……这个「交回」到底什么意思，完全看不明白。</i></p>
