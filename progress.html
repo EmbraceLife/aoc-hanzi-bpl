@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>145</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>146</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -123,6 +123,20 @@
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
+  <section class="entry">
+    <h2><time datetime="2026-12-13">2026-12-13</time><span>「12 形 均 样本」拆成两步：逐步面板也改看同一张函数名单（0.1.248）</span></h2>
+    <p>现象：<code>中线 是 12 形 均 样本</code> 这一行，逐步执行只摆一步——整行算一遍、给一串 4.8333，看不到「先把 <code>均 样本</code> 算成 4.8333」那一下。用户的疑问：<i>它本该先算均、再算形，为什么没切成两步？</i></p>
+    <p>根因不在引擎，在<b>面板自己那张函数名单</b>。逐步面板先把整句拆成一棵调用树（小语法解析器 <code>kb/bpl_lite.js</code>，只拆结构不真算），再按树上的「调用」一步一行。<code>12 形 均 样本</code> 在 BPL 里是右到左：<code>均 样本</code> 算一次，<code>12 形 (那次结果)</code> 再算一次——可解析器得先知道 <code>均</code> 是个函数，才会把 <code>均 样本</code> 看成「动词吃参数」。不知道，就只看见「两个名字并排」，像 <code>1 2 3</code> 那种向量。</p>
+    <p>而收集函数名的那段（<code>planSteps</code> 前面的 <code>funcs</code> 集合）用的还是老规矩：只认 <code>名字 是 { … }</code>。于是 <code>散</code>、<code>弓压</code>、<code>图</code> 在名单里，点free 的 <code>均 是 加总 除 数</code>、<code>标差 是 根 承 散</code> 不在——<b>跟上轮上色那个洞一模一样，只是长在另一个地方</b>。</p>
+    <p>证据（同一份 lite、同一行代码，只差名单）：</p>
+    <ul>
+      <li>名单里有 <code>均</code> → 切成 <b>2 步</b>：<code>a aa</code>（<code>均 样本</code>）、<code>12 ρ a aa</code></li>
+      <li>名单里没有 <code>均</code> → 解析直接报 <code>a has no value</code> → <b>整行退一步</b>（截图里就是这副样子）</li>
+    </ul>
+    <p>改法：<code>funcs</code> 改成走 <code>window.AOC_DEFS.scan</code>（就是上色用的那张表），老的花括号规则留着再记一遍兜底——两种来源都收，宁可多认一个，不要漏。<code>kb/step_panel.js</code> 只动了这一处，版本号 <code>0.1.247 → 0.1.248</code>。</p>
+    <p>实测（本机 <code>localhost:8792</code> 真页面 + 导入那篇 <code>001-汉字独名</code> + 点开那一行的逐步执行）：<code>中线 是 12 形 均 样本</code> 现在是两步——<b>① <code>均 · 单目</code> → 4.833333333333333</b>；<b>② <code>ρ 形 · 双目</code> → 12 项 4.8333</b>（展开是 [0–9] 十个 + [10–11] 两个）。结构树那边也跟着摊对：外层 <code>call → ρ</code>、里层 <code>call → fork（总 / 加 / 除 / 数）</code>。</p>
+    <p>另外两行顺手核对：<code>12 形 (均 样本 减 标差 样本)</code> 从「整行一步」变成 <b>4 步</b>（<code>标差 样本</code> → <code>样本 减 标差 样本</code> → 括号那一截 → <code>12 ρ …</code>）；<code>图</code> 单独一行照旧 0 步，<code>•plot</code> 那两行照旧走「整行算一次」的退路（画图的 SVG 由 Run 那条路给，不靠这一步拆）。</p>
+  </section>
   <section class="entry">
     <h2><time datetime="2026-12-13">2026-12-13</time><span>「均」和「离均」都是函数：名字统一看一张表，一个字的、两个字的都上金</span></h2>
     <p>现象：同一段代码里 <code>弓压 是 { … }</code> 的 <b>弓压</b> 是金色，可 <code>均 是 加总 除 数</code>、<code>散 是 { … }</code>、<code>离均 是 根 承 散</code> 三个名字全白。用户的疑问不只是颜色：<i>「均」这个字已经是一个函数了，你又把「离均」两个字合起来当新函数名，代码会不会以为我想让「离」和「均」两个函数合作干点什么？</i></p>

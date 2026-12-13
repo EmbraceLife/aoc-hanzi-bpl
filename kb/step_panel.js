@@ -33,7 +33,7 @@ window.AOC_STEP = (() => {
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.247';
+  const VER = '0.1.248';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1994,8 +1994,18 @@ window.AOC_STEP = (() => {
       // 名字用非贪婪匹配：像「每步距离是出是每步走向…」这种一行里有两个“是”，
       // 贪婪会把名字吃成「每步距离是出」，下一步解析就找不到「每步距离」。
       for(const m of code.matchAll(/(^|\n|◇|句)\s*([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*?)\s*(←|是)/g)) names.add(m[2]);
-      // 函数定义「名字 是 {…}」要单独记下来：调用「名字 参数」时，
-      // 解析器必须先知道它是函数，否则会把整句当成一个数组并列。
+      /* 函数名的来源跟「上色」用同一张表（window.AOC_DEFS）。
+         以前这里只认 `名字 是 { … }`：点free 定义 `均 是 加总 除 数` 不算函数，
+         于是 `12 形 均 样本` 被当成「两个名字并排」，解析直接失败，
+         整行只能退成一步——用户看到的就是“明明能拆两步，却只给一个值”。
+         AOC_DEFS 是页面那个扫描器挂出来的，扫不扫得着由它一张嘴决定；
+         扫不到（老页面/表没挂上）才退回老的花括号规则。 */
+      const scanDefs = (typeof window !== 'undefined' && window.AOC_DEFS && window.AOC_DEFS.scan)
+        ? window.AOC_DEFS : null;
+      if(scanDefs){
+        for(const d of scanDefs.scan(code)) if(d.kind === 'fn' && d.name) funcs.add(d.name);
+      }
+      // 花括号定义照旧再记一遍：两种来源都收，宁可多认一个，不要漏。
       if(/^[^\s]+\s*(?:是|←)\s*\{[\s\S]*\}\s*$/.test(code.trim())){
         const fm = code.trim().match(/^([^\s]+)\s*(?:是|←)/);
         if(fm) funcs.add(fm[1]);
