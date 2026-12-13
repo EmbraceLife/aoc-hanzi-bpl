@@ -105,7 +105,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>146</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>147</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -123,6 +123,20 @@
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
 
+  <section class="entry">
+    <h2><time datetime="2026-12-13">2026-12-13</time><span>变量名不再冒充函数：`中线`/`低线`/`高线` 回到白色（0.1.249）</span></h2>
+    <p>现象：<code>中线 是 12 形 均 样本</code>、<code>低线 是 12 形 (均 样本 减 标差 样本)</code>、<code>高线 是 …（加）</code> 这三行的名字被涂成了金色，跟 <code>弓压</code>/<code>均</code>/<code>散</code> 一个颜色。用户的口径很清楚：<b>金色只给自定义函数</b>，红色（玫红）给官方 BPL 汉字，变量、自变量、算出来的数据一律留白。</p>
+    <p>根因：上一轮把「谁算函数」放宽成「体不是纯数据」——<code>中线 是 12 形 均 样本</code> 的体里全是汉字和数字，不算「纯数据」，于是被当成函数。可引擎那边的规矩根本不是这样：<b>体里只要掺进一个数据（数字、字符串、<code>[]</code>、或者一个还不是函数的名字），这一句当场就算出一个值</b>，名字装的是数据；只有「整段体都是函数记号」，连起来才是个动作（train），才叫函数。<code>12</code> 一出现，<code>12 形 均 样本</code> 立刻算出 12 个数的向量——它就是变量。</p>
+    <p>改法（<code>scanBplDefs</code> 里换掉判据，只动这一处判断，扫描边界没变）：</p>
+    <ul>
+      <li>体是 <code>{ … }</code> → 引擎当 dfn → 一定是函数（老规矩保留）</li>
+      <li>点free 的体逐 token 查：每个 token 要么是认得的自定义函数名，要么整串都由「函数字 / 运算符 / 下标」组成 → 是 train → 函数</li>
+      <li>出现数字、引号、<code>[]</code>、<code>←</code>、<code>•plot</code> 或任何不认识的字 → 这一句是求值 → 变量，留白</li>
+      <li>判完的名字回头帮下一句：<code>散 是 { … }</code> 先认成函数，下一行 <code>标差 是 根 承 散</code> 才判得动；跨格也一样（<code>refreshBplFuncs</code> 跑两趟，先收花括号的，再带着名单判点free 的）</li>
+    </ul>
+    <p>实测（本机 <code>localhost:8792</code> 真页面，导入那篇 <code>001-汉字独名</code> 并运行）：<code>.bplfn</code> 只剩 <code>弓压</code>、<code>均</code>、<code>散</code>、<code>标差</code>；<code>中线</code> 那一段最亮像素是 <code>#ECE5D5</code>（正文的米白），不是 <code>#E8B34B</code>（函数金）。结果卡的标题也从「自定义函数 · 中线」变成「数列 · 12 项」——正好对上：它是算出来的向量，不是动作。</p>
+    <p>顺手核对没被误伤：<code>•plot</code> 那行照样出 SVG（结果区 3 张图）；<code>12 形 均 样本</code> 的逐步执行仍是两步（<code>均 · 单目</code> → 4.8333、<code>ρ 形 · 双目</code> → 12 项），逐步面板这次只多传了一个 <code>known</code> 集合，版本号 <code>0.1.248 → 0.1.249</code>。</p>
+  </section>
   <section class="entry">
     <h2><time datetime="2026-12-13">2026-12-13</time><span>「12 形 均 样本」拆成两步：逐步面板也改看同一张函数名单（0.1.248）</span></h2>
     <p>现象：<code>中线 是 12 形 均 样本</code> 这一行，逐步执行只摆一步——整行算一遍、给一串 4.8333，看不到「先把 <code>均 样本</code> 算成 4.8333」那一下。用户的疑问：<i>它本该先算均、再算形，为什么没切成两步？</i></p>

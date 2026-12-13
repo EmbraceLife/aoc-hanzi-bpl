@@ -33,7 +33,7 @@ window.AOC_STEP = (() => {
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.248';
+  const VER = '0.1.249';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -2003,7 +2003,9 @@ window.AOC_STEP = (() => {
       const scanDefs = (typeof window !== 'undefined' && window.AOC_DEFS && window.AOC_DEFS.scan)
         ? window.AOC_DEFS : null;
       if(scanDefs){
-        for(const d of scanDefs.scan(code)) if(d.kind === 'fn' && d.name) funcs.add(d.name);
+        /* known 传 funcs：前面几行认出来的函数，能帮这一行判「点free 的 train」，
+           比如 `散 是 {…}` 先认成函数，下一行 `标差 是 根 承 散` 才判得动。 */
+        for(const d of scanDefs.scan(code, { known:funcs })) if(d.kind === 'fn' && d.name) funcs.add(d.name);
       }
       // 花括号定义照旧再记一遍：两种来源都收，宁可多认一个，不要漏。
       if(/^[^\s]+\s*(?:是|←)\s*\{[\s\S]*\}\s*$/.test(code.trim())){

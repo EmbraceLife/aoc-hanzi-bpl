@@ -2150,7 +2150,7 @@
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
-<script src="kb/step_panel.js?v=0.1.248"></script>
+<script src="kb/step_panel.js?v=0.1.249"></script>
 <script src="kb/tree_view.js?v=0.1.244"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
@@ -13634,8 +13634,18 @@ const BPL_RAW_RE = BPL_RAW_KEYS.length
    花括号外：换行 / ◇ / 句 都是句子终点，所以「名 是 加总 除 数」这种点free写法，
    体到这一句结束为止；花括号里：它们只是体内分层，「名 是 { … }」跨几行都算同一个定义。
    这也是为什么「无花括号的体里不可能夹着句」——句会把这一句切断，后面已经是另一句了。
-   只收名字里带汉字的（变量一般写 a、b，不该被涂成函数色）；
-   体是纯数据（数字、字符串、⍬）的算变量，也不收。 */
+   只收名字里带汉字的（变量一般写 a、b，不该被涂成函数色）。 */
+/* 「点free」（不带花括号）的定义到底是函数还是变量，看体里有没有数据：
+   ① 体是 `{ … }` → 引擎把它当成 dfn → 一定是函数；
+   ② 体是一串函数记号连成的 train（`加总 除 数`、`根 承 散`）→ 算出来是个动作 → 函数；
+   ③ 体里掺了一个数据（数字、字符串、[]、或者一个还不是函数的名字）→ 这一句当场就算出了值
+      → 变量。`中线 是 12 形 均 样本` 就属于这一类：12 一出现，整串立刻算出 12 个数的向量。
+   所以只有「整段体都是函数记号」的才上金，其余按变量留白。 */
+const BPL_VAL_CHARS = new Set(['空', '永', '乙', '甲', '丁', '丙', '值', '零', '句', '注', '是', '不', '各', '每']);
+const BPL_FN_CHAR = new Set([...BPL_ZH_SET].filter(c => !BPL_VAL_CHARS.has(c)));
+const BPL_FN_SYM = new Set([...BPL_RAW_KEYS]
+  .filter(s => s.length === 1 && !/[A-Za-z0-9_]/.test(s) && !'⍬∞αω⍶⍹◇⍝←↩⁻¹¯'.includes(s)));
+const BPL_FN_SUB_RE = /[₀₁₂₃₄₅₆₇₈₉ₐₑᵢₒᵤⱼₚₛₜ]/;
 function bplDefDataOnly(body){
   const t = String(body == null ? '' : body).trim();
   if(!t) return false;
@@ -13646,22 +13656,43 @@ function bplDefDataOnly(body){
     || /^[¯\-]?\d*\.\d+$/.test(x) || x === '⍬' || x === '∞' || /^\$[tfnad]$/.test(x)
     || /^[\[\]()]+$/.test(x));
 }
-function scanBplDefs(text){
+/* 一个 token 是不是函数记号：认得的用户函数名，或者整串都由「函数字 / 运算符」组成。 */
+function bplFnToken(tok, known){
+  if(!tok) return true;
+  if(known && known.has(tok)) return true;
+  for(const ch of tok){
+    if(ch === ' ') continue;
+    if(BPL_FN_CHAR.has(ch) || BPL_FN_SYM.has(ch) || BPL_FN_SUB_RE.test(ch)) continue;
+    return false;
+  }
+  return true;
+}
+function bplBodyIsTrain(body, known){
+  const t = String(body == null ? '' : body).trim();
+  if(!t) return false;
+  if(/["'\[\]←]/.test(t)) return false;          /* 串、向量字面量、赋值：那是数据 */
+  if(/•/.test(t)) return false;                   /* •plot / •mime：那是动作调用，产物是值 */
+  const toks = t.replace(/[()]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if(!toks.length) return false;
+  return toks.every(x => /^[¯\-]?\d/.test(x) ? false : bplFnToken(x, known));
+}
+function scanBplDefs(text, opts){
   const s = String(text == null ? '' : text);
-  const out = [];
+  const known = new Set((opts && opts.known) || []);
+  const raw = [];
   const isSep = ch => ch === '\n' || ch === '◇' || ch === '⋄' || ch === '句';
   let i = 0, depth = 0, start = 0, lineStart = 0;
   const pushSent = (a, b) => {
-    const raw = s.slice(a, b);
-    const t = raw.trim();
+    const rawText = s.slice(a, b);
+    const t = rawText.trim();
     if(!t) return;
     /* 名字是一个 token（空格分开）；是/← 后面整段是体。名字里不许出现分隔符和括号。 */
     const m = t.match(/^([^\s{}()\[\]←是]{1,24})[ \t]+(?:是|←)[ \t]+([\s\S]*)$/);
     if(!m) return;
     const name = m[1], body = m[2].trim();
-    if(!body || bplDefDataOnly(body)) return;
+    if(!body) return;
     if(!/[\u3400-\u9fff]/.test(name)) return;
-    out.push({ name, kind:'fn', body, start:a + raw.indexOf(t), end:b });
+    raw.push({ name, body, braced:/^\{[\s\S]*\}$/.test(body), start:a + rawText.indexOf(t), end:b });
   };
   while(i < s.length){
     const ch = s[i];
@@ -13685,6 +13716,18 @@ function scanBplDefs(text){
     i++;
   }
   if(start < s.length) pushSent(start, s.length);
+  /* 判函数/变量：花括号那一批先算定；点free 的按 train 判，判出来的名字再回头帮下一个。 */
+  const judged = raw.map(r => r.braced);
+  let changed = true, guard = 0;
+  while(changed && guard++ < 8){
+    changed = false;
+    raw.forEach((r, k) => {
+      if(judged[k]){ if(!known.has(r.name)){ known.add(r.name); changed = true; } return; }
+      if(bplBodyIsTrain(r.body, known)){ judged[k] = true; changed = true; }
+    });
+  }
+  const out = [];
+  raw.forEach((r, k) => { if(judged[k]) out.push({ name:r.name, kind:'fn', body:r.body, start:r.start, end:r.end }); });
   return out;
 }
 /* 这张表也开一个窗口级的口子：结构树、骨架图那边要用同一张名单，别各扫各的。 */
@@ -13705,13 +13748,17 @@ function isBplBoundaryChar(ch){
 }
 function refreshBplFuncs(){
   const names = new Set();
+  const texts = [];
   for(const rec of (S.rows || [])){
     for(const l of ['zh', 'bpl']){
       const text = rec.codes && rec.codes[l];
-      if(!text) continue;
-      for(const d of scanBplDefs(text)) names.add(d.name);
+      if(text) texts.push(text);
     }
   }
+  /* 两趟：先收花括号定义（一定函数），再带着这张名单去判点free 的 train——
+     这样 `标差 是 根 承 散` 里的 `散` 哪怕定义在另一格/前面一行，也能认出来。 */
+  for(const text of texts) for(const d of scanBplDefs(text)) names.add(d.name);
+  for(const text of texts) for(const d of scanBplDefs(text, { known:names })) names.add(d.name);
   BPL_FN_NAMES = [...names].sort((a, b) => b.length - a.length);
   BPL_FN_RE = BPL_FN_NAMES.length
     ? new RegExp(BPL_FN_NAMES.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'y')
