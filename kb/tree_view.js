@@ -637,18 +637,35 @@ window.AOC_TREE = (() => {
   }
 
   /* `]dissect` 会把这次算出来的值粘在树最后一行尾巴上（`└─ 412` 其实是 4 和结果 12）。
-     手里已经有干净的值了，就从树尾把它剪掉，免得树上冒出一个看着像 412 的怪数。 */
+     手里已经有干净的值了，就从树尾把它剪掉，免得树上冒出一个看着像 412 的怪数。
+     值可能有很多行（矩阵就是一行一行印的），而且汉字段和符号段印出来的不一样
+     （`真 假` 对 `$t $f`），所以把两种写法的值都递进来，哪个对得上剪哪个。 */
   function stripTail(text, value) {
     if (!text || !value) return String(text || '');
     let lines = String(text).split('\n');
-    const v = String(value).split('\n');
-    const rest = v.slice(1);
-    if (rest.length && lines.slice(-rest.length).join('\n') === rest.join('\n')) {
-      lines = lines.slice(0, -rest.length);
+    const cands = (Array.isArray(value) ? value : [value])
+      .map(v => String(v || '').trim()).filter(Boolean);
+    if (!cands.length) return String(text);
+    let hit = false;
+    for (const cand of cands) {
+      const v = cand.split('\n');
+      const rest = v.slice(1);
+      if (rest.length && lines.slice(-rest.length).join('\n') === rest.join('\n')) {
+        lines = lines.slice(0, -rest.length);
+      }
+      const last = lines[lines.length - 1];
+      if (last && last.endsWith(v[0])) {
+        lines[lines.length - 1] = last.slice(0, last.length - v[0].length).replace(/\s+$/, '');
+        hit = true;
+        break;
+      }
     }
-    const last = lines[lines.length - 1];
-    if (last && last.endsWith(v[0])) {
-      lines[lines.length - 1] = last.slice(0, last.length - v[0].length).replace(/\s+$/, '');
+    /* 兜底：值太长、字宽对不上时上面可能没剪干净。树行一定带枝丫记号
+       （├ └ │ ─），末尾那些一个记号都没有的行只可能是漏下的值，整行删掉。 */
+    if (!hit) {
+      let k = lines.length - 1;
+      while (k > 0 && !/[├└│─]/.test(lines[k])) k -= 1;
+      if (k < lines.length - 1 && /[├└│─]/.test(lines[k])) lines = lines.slice(0, k + 1);
     }
     return lines.join('\n');
   }
@@ -1118,21 +1135,28 @@ window.AOC_TREE = (() => {
            贴在一起写 `x乘 4` 会被读成「先挂上乘，再拿 4 去调」，树上凭空多一层 先。 */
         const calc = md.op ? (rgt ? md.base + ' ' + md.op + ' ' + rgt : md.op + ' ' + md.base) : rgt;
         /* 先把算式单跑一次，拿到干净的答案（树尾上会把这个答案粘着印出来）；
-           再用 `]dissect` 让它把算式摊成树——直接跑算式只会印结果，不出树。 */
+           再用 `]dissect` 让它把算式摊成树——直接跑算式只会印结果，不出树。
+           答案要按两种写法各取一份：汉字段印「真 假」，符号段印「$t $f」，
+           对不上的那种剪不掉，就会粘在树尾巴上。 */
         run(sess, P + 'simplified" "trees":$f]');
-        const valRun = run(sess, calc);
-        const valTxt = valRun.err ? '' : String(valRun.text || '').trim();
+        const valHzRun = run(sess, calc);
+        const valHz = valHzRun.err ? '' : String(valHzRun.text || '').trim();
+        run(sess, P + 'apl" "trees":$f]');
+        const valAplRun = run(sess, calc);
+        const valApl = valAplRun.err ? '' : String(valAplRun.text || '').trim();
+        const valAll = [valApl, valHz].filter(Boolean);
         let a2 = '', h2 = '';
         run(sess, P + 'apl" "trees":$t]');
         const a2r = run(sess, ']dissect ' + calc);
-        a2 = stripTail(a2r.text, valTxt);
+        a2 = stripTail(a2r.text, valAll);
         run(sess, P + 'simplified" "trees":$t]');
         const h2r = run(sess, ']dissect ' + calc);
-        h2 = stripTail(retitle(h2r.text, rename), valTxt);
+        h2 = stripTail(retitle(h2r.text, rename), valAll);
         if (TREE_MARK.test(a2) || TREE_MARK.test(h2)) {
           apl = TREE_MARK.test(a2) ? wrapTree(a2, md.base + ' ←') : '';
           hz  = TREE_MARK.test(h2) ? wrapTree(h2, '写回 ' + md.base) : '';
-          assign = { lhs: asg.lhs, base: md.base, op: md.op, calc: calc.trim(), monadic: !rgt };
+          assign = { lhs: asg.lhs, base: md.base, op: md.op, calc: calc.trim(), monadic: !rgt,
+                     value: valHz || valApl };
         }
       }
       /* 没有补出「写回」那一层（普通数值赋值、或者拼不出树）：照老规矩只摊名字。 */

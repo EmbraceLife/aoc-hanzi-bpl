@@ -1,0 +1,15 @@
+# [`⍹`](/glyphs/omega-underbar) — Right operand
+
+Argument. Keys: `Alt-Minus w`. Hanzi: `丁`
+
+In a dfn, [`⍹`](/glyphs/omega-underbar) is the right operand. A dfn that uses [`⍹`](/glyphs/omega-underbar) is a dyadic operator.
+
+```bpl
+op←{⍶+⍹×ω} ◇ (2 op 3)4 ⍝ 14
+```
+
+Operands can be subjects or functions. The arguments are still [`α`](/glyphs/alpha) and [`ω`](/glyphs/omega).
+
+## See also
+
+[Left operand `⍶`](/glyphs/alpha-underbar) is the operand on the other side of the operator. [Right argument `ω`](/glyphs/omega) is the argument passed when you call the derived function.

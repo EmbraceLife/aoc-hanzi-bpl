@@ -1,0 +1,13 @@
+# `{ }` — Dfn / Dop
+
+`{…}` defines a function of [`α`](/glyphs/alpha) and [`ω`](/glyphs/omega), or an operator when it uses [`⍶`](/glyphs/alpha-underbar) or [`⍹`](/glyphs/omega-underbar). `;` separates its bodies. When a [predicate](/glyphs/question) `C?` is false, evaluation moves on to the next body. The last statement gives the result. See [Dfns](/dfns).
+
+```bpl
+{ω×2}3             ⍝ 6
+2{α+ω}3            ⍝ 5
+{ω<0?-ω;ω}¯3       ⍝ 3
+```
+
+## See also
+
+A [predicate `?`](/glyphs/question) chooses whether to evaluate a body. [Recursion `∇`](/glyphs/del) calls the function being defined.

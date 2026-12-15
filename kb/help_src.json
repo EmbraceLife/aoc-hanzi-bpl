@@ -1,0 +1,2493 @@
+{
+ "source": "AnswerDotAI/basedpl · src/inspection/catalogue.inc",
+ "catalogue_mtime": 1796957576,
+ "pages": [
+  {
+   "id": "arrays",
+   "path": "arrays",
+   "title": "Arrays",
+   "aliases": [],
+   "sha": "37e6bb4c2127360f"
+  },
+  {
+   "id": "assignment",
+   "path": "assignment",
+   "title": "Assignment",
+   "aliases": [],
+   "sha": "6277803cc1fa0c38"
+  },
+  {
+   "id": "autodiff",
+   "path": "autodiff",
+   "title": "Automatic differentiation",
+   "aliases": [],
+   "sha": "e12b41c349c6e4ea"
+  },
+  {
+   "id": "blog-index",
+   "path": "blog/index",
+   "title": "Blog",
+   "aliases": [],
+   "sha": "7bbda68ee984a31f"
+  },
+  {
+   "id": "blog-introducing-basedpl",
+   "path": "blog/introducing-basedpl",
+   "title": "Introducing BasedPL",
+   "aliases": [],
+   "sha": "8290edaca2046fa0"
+  },
+  {
+   "id": "bracket-types",
+   "path": "bracket-types",
+   "title": "Types of brackets",
+   "aliases": [],
+   "sha": "ed69d23226a30c86"
+  },
+  {
+   "id": "cli",
+   "path": "cli",
+   "title": "Command line",
+   "aliases": [],
+   "sha": "3d46199af56649d9"
+  },
+  {
+   "id": "comparison",
+   "path": "comparison",
+   "title": "BPL, APL and BQN side by side",
+   "aliases": [],
+   "sha": "48bb87cf73d652ec"
+  },
+  {
+   "id": "composition",
+   "path": "composition",
+   "title": "Composing functions",
+   "aliases": [],
+   "sha": "e3017539f7dd2938"
+  },
+  {
+   "id": "data",
+   "path": "data",
+   "title": "Files, CSV and JSON",
+   "aliases": [],
+   "sha": "1ecf1eed96eecb49"
+  },
+  {
+   "id": "dfns",
+   "path": "dfns",
+   "title": "Dfns",
+   "aliases": [],
+   "sha": "aeb942ff366dbc3b"
+  },
+  {
+   "id": "distributions",
+   "path": "distributions",
+   "title": "Probability distributions",
+   "aliases": [],
+   "sha": "09b7e6b09cff3bf5"
+  },
+  {
+   "id": "dyalog",
+   "path": "dyalog",
+   "title": "Dyalog sessions",
+   "aliases": [],
+   "sha": "b44f6580b612066b"
+  },
+  {
+   "id": "evaluation",
+   "path": "evaluation",
+   "title": "Evaluation",
+   "aliases": [],
+   "sha": "42e58e2ba11192da"
+  },
+  {
+   "id": "fonts-README",
+   "path": "fonts/README",
+   "title": "BPL fonts",
+   "aliases": [],
+   "sha": "666ecfa2b0a277d7"
+  },
+  {
+   "id": "foundations",
+   "path": "foundations",
+   "title": "Computational foundations",
+   "aliases": [],
+   "sha": "39d8fcff7d8627b5"
+  },
+  {
+   "id": "gallery",
+   "path": "gallery",
+   "title": "Gallery",
+   "aliases": [],
+   "sha": "d429a48965d44180"
+  },
+  {
+   "id": "getting-started",
+   "path": "getting-started",
+   "title": "Getting started",
+   "aliases": [],
+   "sha": "8aa4d28af93d7bc1"
+  },
+  {
+   "id": "glyphs-study",
+   "path": "glyphs-study",
+   "title": "Glyphs Study Guide",
+   "aliases": [],
+   "sha": "a742a9c3711bf86e"
+  },
+  {
+   "id": "glyphs",
+   "path": "glyphs",
+   "title": "Glyph reference",
+   "aliases": [],
+   "sha": "8ec72ff80dfa6d88"
+  },
+  {
+   "id": "alpha-underbar",
+   "path": "glyphs/alpha-underbar",
+   "title": "⍶ — Left operand",
+   "aliases": [],
+   "sha": "1595b139e3cce4b5",
+   "glyph": "⍶",
+   "names": "Left operand",
+   "hanzi": "丙",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "alpha",
+   "path": "glyphs/alpha",
+   "title": "α — Left argument",
+   "aliases": [],
+   "sha": "5be17785568c8fc8",
+   "glyph": "α",
+   "names": "Left argument",
+   "hanzi": "甲",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "at",
+   "path": "glyphs/at",
+   "title": "@ — Under",
+   "aliases": [],
+   "sha": "30f2e423534ebd69",
+   "glyph": "@",
+   "names": "Under",
+   "hanzi": "于",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "backslash-bar",
+   "path": "glyphs/backslash-bar",
+   "title": "⍀ — Scan first",
+   "aliases": [],
+   "sha": "1616dcb619c6c2c6",
+   "glyph": "⍀",
+   "names": "Scan first",
+   "hanzi": "续",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "backslash",
+   "path": "glyphs/backslash",
+   "title": "\\\\ — Scan",
+   "aliases": [],
+   "sha": "7f3bf7237cf78dda",
+   "glyph": "\\\\",
+   "names": "Scan",
+   "hanzi": "累",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "braces",
+   "path": "glyphs/braces",
+   "title": "{ } — Dfn / Dop",
+   "aliases": [],
+   "sha": "71ad45f63ff196e0",
+   "glyph": "{ }",
+   "names": "Dfn / Dop",
+   "hanzi": "",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "brackets",
+   "path": "glyphs/brackets",
+   "title": "[ ] — Vector / Array notation",
+   "aliases": [],
+   "sha": "c645c1ed523d21ef",
+   "glyph": "[ ]",
+   "names": "Vector / Array notation",
+   "hanzi": "",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "bullet",
+   "path": "glyphs/bullet",
+   "title": "• — System",
+   "aliases": [],
+   "sha": "3d93613a136b1d9c",
+   "glyph": "•",
+   "names": "System",
+   "hanzi": "系",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "circle-backslash",
+   "path": "glyphs/circle-backslash",
+   "title": "⍉ — Transpose / Reorder axes",
+   "aliases": [],
+   "sha": "8707b95efcea868a",
+   "glyph": "⍉",
+   "names": "Transpose / Reorder axes",
+   "hanzi": "翻",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "circle-diaeresis",
+   "path": "glyphs/circle-diaeresis",
+   "title": "⍥ — Over",
+   "aliases": [],
+   "sha": "86b1aa5262d44c50",
+   "glyph": "⍥",
+   "names": "Over",
+   "hanzi": "经",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "circle-divide",
+   "path": "glyphs/circle-divide",
+   "title": "⨸ — Factors / Factor spec",
+   "aliases": [],
+   "sha": "25684c3c9c1895c6",
+   "glyph": "⨸",
+   "names": "Factors / Factor spec",
+   "hanzi": "因",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "circle-slash",
+   "path": "glyphs/circle-slash",
+   "title": "⊘ — Valences",
+   "aliases": [],
+   "sha": "8a202165ae0f8b34",
+   "glyph": "⊘",
+   "names": "Valences",
+   "hanzi": "兼",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "circle-star",
+   "path": "glyphs/circle-star",
+   "title": "⊛ — Natural log / Logarithm",
+   "aliases": [],
+   "sha": "366f9bc4a91d43ed",
+   "glyph": "⊛",
+   "names": "Natural log / Logarithm",
+   "hanzi": "对",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "circle-stile",
+   "path": "glyphs/circle-stile",
+   "title": "⌽ — Reverse / Rotate",
+   "aliases": [],
+   "sha": "bda38f814c7fb6db",
+   "glyph": "⌽",
+   "names": "Reverse / Rotate",
+   "hanzi": "转",
+   "ranks": {
+    "m": "1",
+    "d": "0 1"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "circle-times",
+   "path": "glyphs/circle-times",
+   "title": "⊗ — Outer product",
+   "aliases": [],
+   "sha": "cbc3b62dd1bf5328",
+   "glyph": "⊗",
+   "names": "Outer product",
+   "hanzi": "表",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "circle",
+   "path": "glyphs/circle",
+   "title": "○ — Cis / Circular",
+   "aliases": [],
+   "sha": "0138118d98ed5f0d",
+   "glyph": "○",
+   "names": "Cis / Circular",
+   "hanzi": "圆",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "colon",
+   "path": "glyphs/colon",
+   "title": ": — Unkey / Keyed",
+   "aliases": [],
+   "sha": "811b930e91aa6156",
+   "glyph": ":",
+   "names": "Unkey / Keyed",
+   "hanzi": "键/卸",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "comma-bar",
+   "path": "glyphs/comma-bar",
+   "title": "⍪ — Table / Catenate first",
+   "aliases": [],
+   "sha": "7ad152f75619f640",
+   "glyph": "⍪",
+   "names": "Table / Catenate first",
+   "hanzi": "接/矩",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "comma",
+   "path": "glyphs/comma",
+   "title": ", — Ravel / Catenate",
+   "aliases": [],
+   "sha": "dee9752536a51d13",
+   "glyph": ",",
+   "names": "Ravel / Catenate",
+   "hanzi": "连",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "del-diaeresis",
+   "path": "glyphs/del-diaeresis",
+   "title": "⍢ — Operator recursion",
+   "aliases": [],
+   "sha": "8531a0ae4af5ec27",
+   "glyph": "⍢",
+   "names": "Operator recursion",
+   "hanzi": "循",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "del-stile",
+   "path": "glyphs/del-stile",
+   "title": "⍒ — Grade down / Grade down by",
+   "aliases": [],
+   "sha": "0208aa4e1175010d",
+   "glyph": "⍒",
+   "names": "Grade down / Grade down by",
+   "hanzi": "降",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "del",
+   "path": "glyphs/del",
+   "title": "∇ — Recursion",
+   "aliases": [],
+   "sha": "f0bfd223b9ead8c0",
+   "glyph": "∇",
+   "names": "Recursion",
+   "hanzi": "递",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "delta-stile",
+   "path": "glyphs/delta-stile",
+   "title": "⍋ — Grade up / Grade up by",
+   "aliases": [],
+   "sha": "8da4bc5a29df5afe",
+   "glyph": "⍋",
+   "names": "Grade up / Grade up by",
+   "hanzi": "升",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "diaeresis",
+   "path": "glyphs/diaeresis",
+   "title": "¨ — Each",
+   "aliases": [],
+   "sha": "b4444b5be91d9d37",
+   "glyph": "¨",
+   "names": "Each",
+   "hanzi": "遍",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "diamond-underbar",
+   "path": "glyphs/diamond-underbar",
+   "title": "⍚ — Agenda",
+   "aliases": [],
+   "sha": "d6b2c5f76d167eb7",
+   "glyph": "⍚",
+   "names": "Agenda",
+   "hanzi": "择",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "diamond",
+   "path": "glyphs/diamond",
+   "title": "◇ — Separator",
+   "aliases": [],
+   "sha": "fa228ef61cfd7168",
+   "glyph": "◇",
+   "names": "Separator",
+   "hanzi": "句",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": "Syntax"
+  },
+  {
+   "id": "domino",
+   "path": "glyphs/domino",
+   "title": "⌹ — Matrix inverse / Matrix divide",
+   "aliases": [],
+   "sha": "3d6f2fdd682d1690",
+   "glyph": "⌹",
+   "names": "Matrix inverse / Matrix divide",
+   "hanzi": "解/逆",
+   "ranks": {
+    "m": "2",
+    "d": "∞ 2"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "dot",
+   "path": "glyphs/dot",
+   "title": ". — Determinant / Inner product",
+   "aliases": [],
+   "sha": "ad56e6bb8fccfb17",
+   "glyph": ".",
+   "names": "Determinant / Inner product",
+   "hanzi": "内",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "down-arrow",
+   "path": "glyphs/down-arrow",
+   "title": "↓ — Split / Drop",
+   "aliases": [],
+   "sha": "94fe7c859f7d62d0",
+   "glyph": "↓",
+   "names": "Split / Drop",
+   "hanzi": "去/拆",
+   "ranks": {
+    "m": "1",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "down-shoe",
+   "path": "glyphs/down-shoe",
+   "title": "∪ — Unique / Union",
+   "aliases": [],
+   "sha": "b70cd7d521e291d7",
+   "glyph": "∪",
+   "names": "Unique / Union",
+   "hanzi": "并/独",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "down-tack",
+   "path": "glyphs/down-tack",
+   "title": "⊤ — Binary encode / Encode",
+   "aliases": [],
+   "sha": "719ce7a0deaf8842",
+   "glyph": "⊤",
+   "names": "Binary encode / Encode",
+   "hanzi": "编",
+   "ranks": {
+    "m": "∞",
+    "d": "1 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "downstile",
+   "path": "glyphs/downstile",
+   "title": "⌊ — Floor / Minimum",
+   "aliases": [],
+   "sha": "d25e014a63454451",
+   "glyph": "⌊",
+   "names": "Floor / Minimum",
+   "hanzi": "下",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "epsilon-underbar",
+   "path": "glyphs/epsilon-underbar",
+   "title": "⍷ — Groups / Find",
+   "aliases": [],
+   "sha": "d9e8b576e9e73cd2",
+   "glyph": "⍷",
+   "names": "Groups / Find",
+   "hanzi": "寻/群",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "epsilon",
+   "path": "glyphs/epsilon",
+   "title": "∊ — Enlist / Member",
+   "aliases": [],
+   "sha": "ff0188d536d3be40",
+   "glyph": "∊",
+   "names": "Enlist / Member",
+   "hanzi": "属/展",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "equal-underbar-slash",
+   "path": "glyphs/equal-underbar-slash",
+   "title": "≢ — Tally / Not match",
+   "aliases": [],
+   "sha": "884d405e63f37731",
+   "glyph": "≢",
+   "names": "Tally / Not match",
+   "hanzi": "数/异",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "equal-underbar",
+   "path": "glyphs/equal-underbar",
+   "title": "≡ — Depth / Match",
+   "aliases": [],
+   "sha": "d6ee314255237f32",
+   "glyph": "≡",
+   "names": "Depth / Match",
+   "hanzi": "同/深",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "equals",
+   "path": "glyphs/equals",
+   "title": "= — Classify / Equal",
+   "aliases": [],
+   "sha": "5ea4aced2f332318",
+   "glyph": "=",
+   "names": "Classify / Equal",
+   "hanzi": "等",
+   "ranks": {
+    "m": "∞",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "error-guard",
+   "path": "glyphs/error-guard",
+   "title": ":: — Error guard",
+   "aliases": [],
+   "sha": "a35b244fb57ae899",
+   "glyph": "::",
+   "names": "Error guard",
+   "hanzi": "",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "exclamation",
+   "path": "glyphs/exclamation",
+   "title": "! — Factorial / Binomial",
+   "aliases": [],
+   "sha": "f1509802f52077f2",
+   "glyph": "!",
+   "names": "Factorial / Binomial",
+   "hanzi": "阶/拣",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "greater-than-or-equal",
+   "path": "glyphs/greater-than-or-equal",
+   "title": "≥ — Increment / Greater equal",
+   "aliases": [],
+   "sha": "29b827490d8a07b4",
+   "glyph": "≥",
+   "names": "Increment / Greater equal",
+   "hanzi": "达/进",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "greater-than",
+   "path": "glyphs/greater-than",
+   "title": "> — Sort down / Greater",
+   "aliases": [],
+   "sha": "14dc5613e8dbd1f1",
+   "glyph": ">",
+   "names": "Sort down / Greater",
+   "hanzi": "大",
+   "ranks": {
+    "m": "∞",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "hash",
+   "path": "glyphs/hash",
+   "title": "# — Runs / Replicate",
+   "aliases": [],
+   "sha": "c245181b03768537",
+   "glyph": "#",
+   "names": "Runs / Replicate",
+   "hanzi": "复",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "hydrant",
+   "path": "glyphs/hydrant",
+   "title": "⍎ — Execute / Execute in",
+   "aliases": [],
+   "sha": "7c679b0d54e7e7da",
+   "glyph": "⍎",
+   "names": "Execute / Execute in",
+   "hanzi": "行",
+   "ranks": {
+    "m": "1",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "infinity",
+   "path": "glyphs/infinity",
+   "title": "∞ — Infinity",
+   "aliases": [],
+   "sha": "59d752432e285127",
+   "glyph": "∞",
+   "names": "Infinity",
+   "hanzi": "永",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "inverted-question",
+   "path": "glyphs/inverted-question",
+   "title": "¿ — Roll / Deal",
+   "aliases": [],
+   "sha": "856bfa1e8c2f5a95",
+   "glyph": "¿",
+   "names": "Roll / Deal",
+   "hanzi": "掷/抽",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "iota-underbar",
+   "path": "glyphs/iota-underbar",
+   "title": "⍸ — Where / Interval index",
+   "aliases": [],
+   "sha": "f8e1963e85dcd4db",
+   "glyph": "⍸",
+   "names": "Where / Interval index",
+   "hanzi": "处/间",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "iota",
+   "path": "glyphs/iota",
+   "title": "ι — Indices / Index of",
+   "aliases": [],
+   "sha": "436ad34dbe5aebe7",
+   "glyph": "ι",
+   "names": "Indices / Index of",
+   "hanzi": "位",
+   "ranks": {
+    "m": "1",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "jot-diaeresis",
+   "path": "glyphs/jot-diaeresis",
+   "title": "⍤ — Rank",
+   "aliases": [],
+   "sha": "703263e4c2a23563",
+   "glyph": "⍤",
+   "names": "Rank",
+   "hanzi": "秩",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "jot",
+   "path": "glyphs/jot",
+   "title": "∘ — Atop",
+   "aliases": [],
+   "sha": "b9e2bde59adb3eff",
+   "glyph": "∘",
+   "names": "Atop",
+   "hanzi": "承",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "lamp",
+   "path": "glyphs/lamp",
+   "title": "⍝ — Comment",
+   "aliases": [],
+   "sha": "6fdac4071e7b2023",
+   "glyph": "⍝",
+   "names": "Comment",
+   "hanzi": "注",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "left-arrow",
+   "path": "glyphs/left-arrow",
+   "title": "← — Assign",
+   "aliases": [],
+   "sha": "a769d20e3c98c24b",
+   "glyph": "←",
+   "names": "Assign",
+   "hanzi": "是",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": "Syntax"
+  },
+  {
+   "id": "left-shoe-underbar",
+   "path": "glyphs/left-shoe-underbar",
+   "title": "⊆ — Nest / Partition",
+   "aliases": [],
+   "sha": "08cff054496f28ef",
+   "glyph": "⊆",
+   "names": "Nest / Partition",
+   "hanzi": "巢/段",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "left-shoe",
+   "path": "glyphs/left-shoe",
+   "title": "⊂ — Enclose / Partitioned enclose",
+   "aliases": [],
+   "sha": "5e37f90bb17b396b",
+   "glyph": "⊂",
+   "names": "Enclose / Partitioned enclose",
+   "hanzi": "包",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "left-tack",
+   "path": "glyphs/left-tack",
+   "title": "⊣ — Same left / Left",
+   "aliases": [],
+   "sha": "6724dd13e47995f5",
+   "glyph": "⊣",
+   "names": "Same left / Left",
+   "hanzi": "左",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "left-tail-arrow",
+   "path": "glyphs/left-tail-arrow",
+   "title": "↢ — After",
+   "aliases": [],
+   "sha": "835f6365805dc040",
+   "glyph": "↢",
+   "names": "After",
+   "hanzi": "后",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "less-than-or-equal",
+   "path": "glyphs/less-than-or-equal",
+   "title": "≤ — Decrement / Less equal",
+   "aliases": [],
+   "sha": "1074b3ffa8663bb5",
+   "glyph": "≤",
+   "names": "Decrement / Less equal",
+   "hanzi": "限/退",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "less-than",
+   "path": "glyphs/less-than",
+   "title": "< — Sort up / Less",
+   "aliases": [],
+   "sha": "ddaa91665d269314",
+   "glyph": "<",
+   "names": "Sort up / Less",
+   "hanzi": "小",
+   "ranks": {
+    "m": "∞",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "minus",
+   "path": "glyphs/minus",
+   "title": "- — Negate / Subtract",
+   "aliases": [],
+   "sha": "b1b9647480fe0d72",
+   "glyph": "-",
+   "names": "Negate / Subtract",
+   "hanzi": "减",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "not-equals",
+   "path": "glyphs/not-equals",
+   "title": "≠ — Unique mask / Not equal",
+   "aliases": [],
+   "sha": "650d7b9eab9e4203",
+   "glyph": "≠",
+   "names": "Unique mask / Not equal",
+   "hanzi": "别/初",
+   "ranks": {
+    "m": "∞",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "obelus",
+   "path": "glyphs/obelus",
+   "title": "÷ — Reciprocal / Divide",
+   "aliases": [],
+   "sha": "cab1ffda6987d485",
+   "glyph": "÷",
+   "names": "Reciprocal / Divide",
+   "hanzi": "除",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "omega-underbar",
+   "path": "glyphs/omega-underbar",
+   "title": "⍹ — Right operand",
+   "aliases": [],
+   "sha": "16bfd327599fe072",
+   "glyph": "⍹",
+   "names": "Right operand",
+   "hanzi": "丁",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "omega",
+   "path": "glyphs/omega",
+   "title": "ω — Right argument",
+   "aliases": [],
+   "sha": "6df7bca153f394cf",
+   "glyph": "ω",
+   "names": "Right argument",
+   "hanzi": "乙",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "overbar",
+   "path": "glyphs/overbar",
+   "title": "¯ — Negative",
+   "aliases": [],
+   "sha": "1aaba7729c5289de",
+   "glyph": "¯",
+   "names": "Negative",
+   "hanzi": "负",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "parentheses",
+   "path": "glyphs/parentheses",
+   "title": "( ) — Group / Rows / Train",
+   "aliases": [],
+   "sha": "4650a2c8b8985d01",
+   "glyph": "( )",
+   "names": "Group / Rows / Train",
+   "hanzi": "",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "partial",
+   "path": "glyphs/partial",
+   "title": "∂ — Derivative",
+   "aliases": [],
+   "sha": "80888e4762180691",
+   "glyph": "∂",
+   "names": "Derivative",
+   "hanzi": "导/梯",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "pi",
+   "path": "glyphs/pi",
+   "title": "π — Pi times / Pi ratio",
+   "aliases": [],
+   "sha": "f674e352e095c7d9",
+   "glyph": "π",
+   "names": "Pi times / Pi ratio",
+   "hanzi": "周",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "plus",
+   "path": "glyphs/plus",
+   "title": "+ — Conjugate / Add",
+   "aliases": [],
+   "sha": "75304f2b0bfc7ec4",
+   "glyph": "+",
+   "names": "Conjugate / Add",
+   "hanzi": "加",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "quad-colon",
+   "path": "glyphs/quad-colon",
+   "title": "⍠ — Axis",
+   "aliases": [],
+   "sha": "e0c662125ae5bb11",
+   "glyph": "⍠",
+   "names": "Axis",
+   "hanzi": "轴",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "quad-diamond",
+   "path": "glyphs/quad-diamond",
+   "title": "⌺ — Stencil",
+   "aliases": [],
+   "sha": "b886cd74fd6f23e2",
+   "glyph": "⌺",
+   "names": "Stencil",
+   "hanzi": "邻",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "quad-equal",
+   "path": "glyphs/quad-equal",
+   "title": "⌸ — Key",
+   "aliases": [],
+   "sha": "50b17d7c29fb29b5",
+   "glyph": "⌸",
+   "names": "Key",
+   "hanzi": "组",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "quad-jot",
+   "path": "glyphs/quad-jot",
+   "title": "⌻ — Roots / Polyval",
+   "aliases": [],
+   "sha": "c33c4b9a3901a07a",
+   "glyph": "⌻",
+   "names": "Roots / Polyval",
+   "hanzi": "零/值",
+   "ranks": {
+    "m": "1",
+    "d": "1 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "quad",
+   "path": "glyphs/quad",
+   "title": "⎕ — IO",
+   "aliases": [],
+   "sha": "deea269b10cffec4",
+   "glyph": "⎕",
+   "names": "IO",
+   "hanzi": "出/入",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": "Syntax"
+  },
+  {
+   "id": "question",
+   "path": "glyphs/question",
+   "title": "? — Predicate",
+   "aliases": [],
+   "sha": "22f22e79a6f1676c",
+   "glyph": "?",
+   "names": "Predicate",
+   "hanzi": "若",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": "Syntax"
+  },
+  {
+   "id": "quote",
+   "path": "glyphs/quote",
+   "title": "' \" — Character and string literals",
+   "aliases": [],
+   "sha": "fd41e583c5d36961",
+   "glyph": "' \"",
+   "names": "Character and string literals",
+   "hanzi": "",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "radical",
+   "path": "glyphs/radical",
+   "title": "√ — Sqrt / Root",
+   "aliases": [],
+   "sha": "71a5aea535395bc7",
+   "glyph": "√",
+   "names": "Sqrt / Root",
+   "hanzi": "根",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "rho",
+   "path": "glyphs/rho",
+   "title": "ρ — Shape / Reshape",
+   "aliases": [],
+   "sha": "a9bfbbf92a0292e3",
+   "glyph": "ρ",
+   "names": "Shape / Reshape",
+   "hanzi": "形",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "right-arrow-from-bar",
+   "path": "glyphs/right-arrow-from-bar",
+   "title": "↦ — Range / To",
+   "aliases": [],
+   "sha": "4a0745f73c0c070d",
+   "glyph": "↦",
+   "names": "Range / To",
+   "hanzi": "至",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "right-left-arrows",
+   "path": "glyphs/right-left-arrows",
+   "title": "⇄ — Optimize",
+   "aliases": [],
+   "sha": "b98d50847078e77a",
+   "glyph": "⇄",
+   "names": "Optimize",
+   "hanzi": "优",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "right-shoe",
+   "path": "glyphs/right-shoe",
+   "title": "⊃ — Mix / Pick",
+   "aliases": [],
+   "sha": "06a544e8b9fd8209",
+   "glyph": "⊃",
+   "names": "Mix / Pick",
+   "hanzi": "选/合",
+   "ranks": {
+    "m": "0",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "right-tack",
+   "path": "glyphs/right-tack",
+   "title": "⊢ — Same / Right",
+   "aliases": [],
+   "sha": "752ab0f2d2461c7c",
+   "glyph": "⊢",
+   "names": "Same / Right",
+   "hanzi": "右",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "right-tail-arrow",
+   "path": "glyphs/right-tail-arrow",
+   "title": "↣ — Before",
+   "aliases": [],
+   "sha": "409f135b7ab8e567",
+   "glyph": "↣",
+   "names": "Before",
+   "hanzi": "先",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "slash-bar",
+   "path": "glyphs/slash-bar",
+   "title": "⌿ — Reduce first",
+   "aliases": [],
+   "sha": "2612588c3802088c",
+   "glyph": "⌿",
+   "names": "Reduce first",
+   "hanzi": "汇",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "slash",
+   "path": "glyphs/slash",
+   "title": "/ — Reduce",
+   "aliases": [],
+   "sha": "bf84400746e37cb0",
+   "glyph": "/",
+   "names": "Reduce",
+   "hanzi": "总",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "squad",
+   "path": "glyphs/squad",
+   "title": "⌷ — Materialise / Index",
+   "aliases": [],
+   "sha": "90db6c666973c33f",
+   "glyph": "⌷",
+   "names": "Materialise / Index",
+   "hanzi": "索",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "star-diaeresis",
+   "path": "glyphs/star-diaeresis",
+   "title": "⍣ — Power",
+   "aliases": [],
+   "sha": "cd149424cfcd0e47",
+   "glyph": "⍣",
+   "names": "Power",
+   "hanzi": "次/止",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "star",
+   "path": "glyphs/star",
+   "title": "* — Exponential / Exponent",
+   "aliases": [],
+   "sha": "aefc9e6ba7da223c",
+   "glyph": "*",
+   "names": "Exponential / Exponent",
+   "hanzi": "幂",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "stile-tilde",
+   "path": "glyphs/stile-tilde",
+   "title": "⍭ — Prime / Prime mode",
+   "aliases": [],
+   "sha": "f474ad61cf3efa63",
+   "glyph": "⍭",
+   "names": "Prime / Prime mode",
+   "hanzi": "素",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "stile",
+   "path": "glyphs/stile",
+   "title": "| — Magnitude / Residue",
+   "aliases": [],
+   "sha": "62f071bbad2a76d7",
+   "glyph": "|",
+   "names": "Magnitude / Residue",
+   "hanzi": "绝/余",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "superscript-b",
+   "path": "glyphs/superscript-b",
+   "title": "ᵇ — Bitwise",
+   "aliases": [],
+   "sha": "77bceefd2c8a79a4",
+   "glyph": "ᵇ",
+   "names": "Bitwise",
+   "hanzi": "按",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "superscript-minus",
+   "path": "glyphs/superscript-minus",
+   "title": "⁻ — Inverse",
+   "aliases": [],
+   "sha": "1d42ed7b2aae3e96",
+   "glyph": "⁻",
+   "names": "Inverse",
+   "hanzi": "反",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "superscript-u",
+   "path": "glyphs/superscript-u",
+   "title": "ᵘ — Unary",
+   "aliases": [],
+   "sha": "a3d1c63c66213d64",
+   "glyph": "ᵘ",
+   "names": "Unary",
+   "hanzi": "单",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "thorn",
+   "path": "glyphs/thorn",
+   "title": "⍕ — Format / Format spec",
+   "aliases": [],
+   "sha": "0f103b37d108c1b1",
+   "glyph": "⍕",
+   "names": "Format / Format spec",
+   "hanzi": "文",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "tilde-diaeresis",
+   "path": "glyphs/tilde-diaeresis",
+   "title": "⍨ — Self / Commute",
+   "aliases": [],
+   "sha": "dca42b2aad63ffa2",
+   "glyph": "⍨",
+   "names": "Self / Commute",
+   "hanzi": "己/换",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "tilde",
+   "path": "glyphs/tilde",
+   "title": "~ — NOT / Without",
+   "aliases": [],
+   "sha": "18325c7f61476074",
+   "glyph": "~",
+   "names": "NOT / Without",
+   "hanzi": "非/无",
+   "ranks": {
+    "m": "0",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "times",
+   "path": "glyphs/times",
+   "title": "× — Sign / Multiply",
+   "aliases": [],
+   "sha": "71c858d42c8ac1c7",
+   "glyph": "×",
+   "names": "Sign / Multiply",
+   "hanzi": "乘/号",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "tricolon",
+   "path": "glyphs/tricolon",
+   "title": "⁝ — Token separator",
+   "aliases": [],
+   "sha": "5f00f0a7fd8c68e9",
+   "glyph": "⁝",
+   "names": "Token separator",
+   "hanzi": "隔",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": "Syntax"
+  },
+  {
+   "id": "up-arrow",
+   "path": "glyphs/up-arrow",
+   "title": "↑ — First / Take",
+   "aliases": [],
+   "sha": "0bae85d2add25098",
+   "glyph": "↑",
+   "names": "First / Take",
+   "hanzi": "取",
+   "ranks": {
+    "m": "∞",
+    "d": "1 ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "up-down-arrow",
+   "path": "glyphs/up-down-arrow",
+   "title": "↕ — Pairs / Windows",
+   "aliases": [],
+   "sha": "0b27a7f51c8a546c",
+   "glyph": "↕",
+   "names": "Pairs / Windows",
+   "hanzi": "窗",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "up-shoe",
+   "path": "glyphs/up-shoe",
+   "title": "∩ — Duplicates / Intersection",
+   "aliases": [],
+   "sha": "b4b9cbdcfb07a5fa",
+   "glyph": "∩",
+   "names": "Duplicates / Intersection",
+   "hanzi": "交/重",
+   "ranks": {
+    "m": "∞",
+    "d": "∞ ∞"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "up-tack",
+   "path": "glyphs/up-tack",
+   "title": "⊥ — Binary decode / Decode",
+   "aliases": [],
+   "sha": "f67751606b5637e8",
+   "glyph": "⊥",
+   "names": "Binary decode / Decode",
+   "hanzi": "译",
+   "ranks": {
+    "m": "1",
+    "d": "1 1"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "upstile",
+   "path": "glyphs/upstile",
+   "title": "⌈ — Ceiling / Maximum",
+   "aliases": [],
+   "sha": "4f7227761400c776",
+   "glyph": "⌈",
+   "names": "Ceiling / Maximum",
+   "hanzi": "上",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "vee-bar",
+   "path": "glyphs/vee-bar",
+   "title": "⊽ — Double / NOR",
+   "aliases": [],
+   "sha": "c14c082899a28f4f",
+   "glyph": "⊽",
+   "names": "Double / NOR",
+   "hanzi": "双/莫",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "vee",
+   "path": "glyphs/vee",
+   "title": "∨ — Real-imag / Or",
+   "aliases": [],
+   "sha": "de43ab7cd1783754",
+   "glyph": "∨",
+   "names": "Real-imag / Or",
+   "hanzi": "析/或",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "wedge-bar",
+   "path": "glyphs/wedge-bar",
+   "title": "⊼ — Square / NAND",
+   "aliases": [],
+   "sha": "36d08111748809cd",
+   "glyph": "⊼",
+   "names": "Square / NAND",
+   "hanzi": "方/否",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "wedge",
+   "path": "glyphs/wedge",
+   "title": "∧ — Polar / And",
+   "aliases": [],
+   "sha": "1aff0793360efd59",
+   "glyph": "∧",
+   "names": "Polar / And",
+   "hanzi": "极/且",
+   "ranks": {
+    "m": "0",
+    "d": "0 0"
+   },
+   "kind": "Function"
+  },
+  {
+   "id": "zilde",
+   "path": "glyphs/zilde",
+   "title": "⍬ — Empty",
+   "aliases": [],
+   "sha": "c7c14e0427f948b5",
+   "glyph": "⍬",
+   "names": "Empty",
+   "hanzi": "空",
+   "ranks": {
+    "m": "",
+    "d": ""
+   },
+   "kind": ""
+  },
+  {
+   "id": "hanzi-notation-zh",
+   "path": "hanzi-notation-zh",
+   "title": "汉字 BPL：让记号参与思考",
+   "aliases": [],
+   "sha": "74b7a5257567af7f"
+  },
+  {
+   "id": "hanzi-notation",
+   "path": "hanzi-notation",
+   "title": "Hanzi as notation",
+   "aliases": [],
+   "sha": "8c2b6b7cb30416c5"
+  },
+  {
+   "id": "index-notation",
+   "path": "index-notation",
+   "title": "Models in index notation",
+   "aliases": [],
+   "sha": "0cd1f4569bf0715f"
+  },
+  {
+   "id": "index",
+   "path": "index",
+   "title": "BasedPL",
+   "aliases": [],
+   "sha": "915457d70eddf30a"
+  },
+  {
+   "id": "indexing",
+   "path": "indexing",
+   "title": "Indexing",
+   "aliases": [],
+   "sha": "974f3f606e62d75f"
+  },
+  {
+   "id": "introspection",
+   "path": "introspection",
+   "title": "Names and help",
+   "aliases": [],
+   "sha": "82536e340ac07dc1"
+  },
+  {
+   "id": "keyboard",
+   "path": "keyboard",
+   "title": "Keyboard map",
+   "aliases": [],
+   "sha": "06a689c270fd55c0"
+  },
+  {
+   "id": "keyed",
+   "path": "keyed",
+   "title": "Axis keys",
+   "aliases": [],
+   "sha": "b30691a7270b7f27"
+  },
+  {
+   "id": "magics",
+   "path": "magics",
+   "title": "Notebook magics",
+   "aliases": [],
+   "sha": "b46c1dade3ec2049"
+  },
+  {
+   "id": "mathish",
+   "path": "mathish",
+   "title": "Mathish mode",
+   "aliases": [],
+   "sha": "e59301dd8e3e7d40"
+  },
+  {
+   "id": "modules",
+   "path": "modules",
+   "title": "Modules and namespaces",
+   "aliases": [],
+   "sha": "6e3938d2af5d2adf"
+  },
+  {
+   "id": "notebooks",
+   "path": "notebooks",
+   "title": "Using BPL notebooks",
+   "aliases": [],
+   "sha": "2781691604689244"
+  },
+  {
+   "id": "numbers",
+   "path": "numbers",
+   "title": "Numbers",
+   "aliases": [],
+   "sha": "695869c497cbadb1"
+  },
+  {
+   "id": "overview",
+   "path": "overview",
+   "title": "Language overview",
+   "aliases": [],
+   "sha": "7ac0f72cf94f6dcb"
+  },
+  {
+   "id": "papers-aplwiki-arrays",
+   "path": "papers/aplwiki-arrays",
+   "title": "aplwiki-arrays",
+   "aliases": [],
+   "sha": "046dc6d40047c082"
+  },
+  {
+   "id": "papers-brickman-depth-1-scalars",
+   "path": "papers/brickman-depth-1-scalars",
+   "title": "Behavior of APL primitives in a system with depth-1 scalars (APL+1)",
+   "aliases": [],
+   "sha": "e39f40bc97e8e162"
+  },
+  {
+   "id": "papers-mercer-based-system",
+   "path": "papers/mercer-based-system",
+   "title": "A Based System for General Arrays",
+   "aliases": [],
+   "sha": "35cab8329a5a39c2"
+  },
+  {
+   "id": "performance",
+   "path": "performance",
+   "title": "Performance",
+   "aliases": [],
+   "sha": "fe60754780345f21"
+  },
+  {
+   "id": "playground",
+   "path": "playground",
+   "title": "Playground",
+   "aliases": [],
+   "sha": "44165868f93413f1"
+  },
+  {
+   "id": "plot",
+   "path": "plot",
+   "title": "Plots\"#, aliases: &[], text: r##\"# Plots\n\nDraw charts from vectors, matrices and tables\n\n```bpl\n]help •plot\n```\n\n# `•plot` — Plots\n\n`X •plot Y` returns a plot spec: a keyed vector holding the data `Y` and the settings `X`. Its [renderer](/xml#rich-display) displays the spec as an SVG chart. Plain text on the left is shorthand for the `mark` setting. [Plots](/plot) shows each mark and setting with examples.\n\nThe series and axes depend on the structure of `Y`:\n\n- A vector's values are plotted against `0…n-1`.\n- The keys of a keyed vector of numbers are the x labels.\n- Each row of a matrix is plotted as a series. Row keys name the series. Column keys label x.\n- With the `cell` mark, each row of a matrix is a row of cells, coloured by value. Row keys label the rows, and row 0 is at the top.\n- Each column of a table, a keyed vector of equal-length columns, is plotted as a series. A column named `x` supplies the x values.\n- A vector or matrix of plots is drawn as a figure.\n\n| Setting | Holds | Default |\n|--- |--- |--- |\n| `mark` | `\"line\"`, `\"point\"`, `\"bar\"` or `\"cell\"` | `\"line\"` |\n| `title` | Chart title | none |\n| `width`, `height` | Size in pixels | `600`, `400` |\n| `x`, `y` | `title`, `scale` (`\"linear\"` or `\"log\"`), `ticks`, and `axis` (`$f` hides that axis) |  |\n| `legend` | `position` (`\"end\"` or a corner) and `border` | none |\n| `grid` | `$f` hides the grid lines | `$t`, or `$f` for cells |\n| `axes` | `$f` hides both axes, with their ticks and titles. An `axis` setting in `x` or `y` overrides it for that axis | `$t` |\n| `flip` | `$t` swaps the axes | `$f` |\n| `palette` | Colours for numbers: `\"viridis\"`, `\"gray\"`, or a list of colours | `\"viridis\"` |\n| `colorbar` | `$t` shows the colour scale beside the plot | `$f` |\n| `color`, `size`, `labels` | Styles for every series |  |\n| `series` | Styles for one series, keyed by its name |  |\n| `widths`, `heights`, `share` | Figure cell sizes and shared axis ranges |  |\n\n`color` also takes one number per point. `palette` turns these numbers into colours, over the range of every series in the plot. A cell is coloured by its value unless `color` is set.\n\nA direct [`•mime`](/system/mime) call on a spec reports these errors: `DOMAIN` for unknown settings or values, and for cells mixed with other marks; `LENGTH` when series, colours, sizes or labels don't match the x values; `RANK` for data that isn't a vector, matrix or table.\n\n## Data\n\n`•plot` draws one series for each row of a matrix. Its column keys label the x axis. With `\"legend\":\"end\"`, each line is labelled with its name beside its last point:\n\n```bpl\nsales←[\"city\":\"NY\" \"LA\";\"month\":\"Jan\" \"Feb\" \"Mar\"]:[10 20 30◇40 50 60]\n[\"legend\":\"end\"] •plot sales\n```\n\nFor a keyed vector of numbers, `•plot` uses the keys as x labels:\n\n```bpl\n•plot [\"Jan\":10 \"Feb\":20 \"Mar\":15]\n```\n\nIn a table, a column named `x` supplies the x values. Every other column is a series:\n\n```bpl\n[\"mark\":\"point\"] •plot [\"x\":150 160 170 180;\"weight\":50 62 68 80]\n```\n\n## Settings\n\n`•plot` returns the plot spec, an ordinary keyed vector. Pass settings as the left argument of `•plot`, or assign them to the spec afterwards. Assigning through a dot path creates any missing settings along that path. Setting `legend.position` to a corner draws a boxed legend, titled with the name of the row axis:\n\n```bpl\np←[\"mark\":\"bar\" \"title\":\"Sales\"] •plot sales\np.legend.position←\"top-left\"\np\n```\n\nA `\"log\"` scale suits values that grow by factors:\n\n```bpl\nq←•plot 1 10 100 1000\nq.y.scale←\"log\"\nq\n```\n\n`ticks` is a number of ticks, a vector of positions, or a keyed vector from labels to positions:\n\n```bpl\nr←•plot 3 1 4 1 5\nr.x.ticks←[\"first\":0 \"last\":4]\nr.y.ticks←3\nr\n```\n\n## Series styles\n\n`mark`, `color`, `size` and `labels` style every series. To style one series, put these fields under its name in `series`.\n\n- `color` is `\"#rrggbb\"` or a colour name: `\"blue\"`, `\"orange\"`, `\"green\"`, `\"red\"`, `\"purple\"`, `\"brown\"`, `\"pink\"`, `\"gray\"`, `\"olive\"`, `\"cyan\"`, `\"black\"` or `\"white\"`. Series without a `color` are given the colours from `\"blue\"` to `\"cyan\"` in order. Give `color` one colour or one number per point to colour each point separately, as [Colour from data](#colour-from-data) describes.\n- `size` is the point radius or line width in pixels. For points, pass one number per point to `size` to set each point's size by value.\n- `labels` is `1` to label each point with its value, or one label per point. Use `\"\"` to leave a point unlabelled. Overlapping labels are moved apart.\n\n`•plot` does no curve fitting. Here the trend line is a least-squares fit computed in BPL and drawn as a second series:\n\n```bpl\nx←1 2 3 4 5 6 ◇ y←2.1 3.9 6.2 7.8 10.1 12.2\nm←x*⊗0 1\nfitted←[\"mark\":\"point\"] •plot [\"x\":x \"sales\":y \"trend\":m+.×y⌹m]\nfitted.series.trend.mark←\"line\"\nfitted.series.sales.labels←1\nfitted.legend.position←\"bottom-right\"\nfitted\n```\n\n## Colour from data\n\nPass one number per point in `color` to colour each point by value. `palette` maps the numbers onto colours, from the lowest value in the plot to the highest. `palette` is `\"viridis\"` (the default), `\"gray\"`, or a list of colours spaced evenly along that range. With `\"colorbar\":$t`, the scale is shown beside the plot:\n\n```bpl\n[\"mark\":\"point\";\"size\":8;\"color\":30 25 40 35;\"colorbar\":$t] •plot [\"x\":150 160 170 180;\"weight\":50 62 68 80]\n```\n\nThe `cell` mark draws each row of a matrix as a row of cells, coloured by value. Row 0 is at the top, matching the printed matrix. Row keys label the rows:\n\n```bpl\n[\"mark\":\"cell\" \"colorbar\":$t] •plot sales\n```\n\nA Sierpinski carpet is a 3×3 block with its centre removed. Each filled cell holds a smaller copy of the whole carpet. `kron` is the Kronecker product: each item of [`α`](/glyphs/alpha) scales a copy of [`ω`](/glyphs/omega). `block↣kron⍣3 block` applies `kron` three times, giving an 81×81 carpet. Setting `\"axes\":$f` leaves only the cells, without axes or ticks. `p.y.axis←$f` hides only the y axis. An `axis` setting in `x` or `y` takes precedence over `axes` for that axis. Because `•plot` draws each run of same-coloured cells in a row as one rectangle, the picture has far fewer SVG elements than cells:\n\n```bpl\nblock←[1 1 1\n       1 0 1\n       1 1 1]\nkron←{α×⍥ρω ρ 0 2 1 3⍉α×⊗ω}\nplotopts←[\"mark\":\"cell\";\"palette\":\"white\" \"black\";\"axes\":$f;\"width\":400;\"height\":400]\nplotopts •plot block↣kron⍣3 block\n```\n\n## Figures\n\nPass a vector or matrix of plots to `•plot` to display them as a figure. A vector is one row, and [`⍪`](/glyphs/comma-bar) makes a column. Repeat a plot in adjacent cells to make it span them. `widths` and `heights` give relative cell sizes. With `\"share\":1`, plots in the same column share one x range, and plots in the same row share one y range:\n\n```bpl\n[\"title\":\"Overview\" \"height\":500] •plot [p p◇fitted •plot[3 1 4 1 5]]\n```\n\nThe following example combines these figure settings to make a scatter plot with marginal histograms. Evaluating a normal distribution's `quantile` at evenly spread probabilities gives normally distributed values without randomness:\n\n```bpl\nn←•distribution \"normal\"\nx←n.quantile 1|0.5+0.618034×ι400\ny←0.6×x + 0.8×n.quantile 1|0.5+0.754878×ι400\n```\n\n`•plot` does no binning. `count` counts the values within 0.25 of each bin centre. Each histogram is a bar chart of counts. `flip` turns the second one on its side:\n\n```bpl\ncenters←¯2.75+0.5×ι12\ncount←{+/ ω≥α-0.25 ∧ ω<α+0.25}\nhist←{[\"x\":centers \"count\":centers⁝count¨⊂ω]}\ntop←[\"mark\":\"bar\"] •plot hist x\nside←[\"mark\":\"bar\" \"flip\":1] •plot hist y\n```\n\nWith `heights` of `1 4`, the top histogram is a fifth of the figure's height. With `widths` of `4 1`, the side histogram is a fifth of the figure's width. The top-right corner is empty because its position holds [`⍬`](/glyphs/zilde). With `share`, the top histogram shares the scatter plot's x range, and the side histogram shares its y range:\n\n```bpl\nscatter←[\"mark\":\"point\" \"size\":2] •plot [\"x\":x \"y\":y]\ngrid←[\"widths\":4 1;\"heights\":1 4;\"share\":1;\"width\":500;\"height\":500]\ngrid •plot [top ⍬◇scatter side]\n```\"## },\nPage { name: r#\"principles\"#, title: r#\"Language principles",
+   "aliases": [],
+   "sha": "f08dd229213ac7e2"
+  },
+  {
+   "id": "processes",
+   "path": "processes",
+   "title": "Process interfaces",
+   "aliases": [],
+   "sha": "b6230f2f0a2f204b"
+  },
+  {
+   "id": "python",
+   "path": "python",
+   "title": "Python",
+   "aliases": [],
+   "sha": "f9b13c9ae5c8e696"
+  },
+  {
+   "id": "regex",
+   "path": "regex",
+   "title": "Regex",
+   "aliases": [],
+   "sha": "9fb97254423e727b"
+  },
+  {
+   "id": "repl",
+   "path": "repl",
+   "title": "REPL",
+   "aliases": [],
+   "sha": "f8c33062bf511850"
+  },
+  {
+   "id": "scripts",
+   "path": "scripts",
+   "title": "Superscripts and subscripts",
+   "aliases": [],
+   "sha": "b6a3aeb9e585b03e"
+  },
+  {
+   "id": "strings",
+   "path": "strings",
+   "title": "Characters and strings",
+   "aliases": [],
+   "sha": "de585510bca10da3"
+  },
+  {
+   "id": "study-basics",
+   "path": "study/basics",
+   "title": "Basics",
+   "aliases": [],
+   "sha": "00247cc408670d66"
+  },
+  {
+   "id": "study-functions",
+   "path": "study/functions",
+   "title": "Functions and arrays",
+   "aliases": [],
+   "sha": "c57ac03a20037ca3"
+  },
+  {
+   "id": "study-nested-arrays",
+   "path": "study/nested-arrays",
+   "title": "Nested arrays and trains",
+   "aliases": [],
+   "sha": "e92a9074643a108c"
+  },
+  {
+   "id": "study-numerical-tools",
+   "path": "study/numerical-tools",
+   "title": "Numerical tools",
+   "aliases": [],
+   "sha": "f3549754aeb3990e"
+  },
+  {
+   "id": "study-operators",
+   "path": "study/operators",
+   "title": "Operators and axes",
+   "aliases": [],
+   "sha": "22e862a027b957b8"
+  },
+  {
+   "id": "study-rearranging-arrays",
+   "path": "study/rearranging-arrays",
+   "title": "Rearranging and transforming arrays",
+   "aliases": [],
+   "sha": "cd8afd3a0f7f78e7"
+  },
+  {
+   "id": "study-searching-indexing",
+   "path": "study/searching-indexing",
+   "title": "Searching and indexing",
+   "aliases": [],
+   "sha": "f7a058f2f43f729f"
+  },
+  {
+   "id": "style",
+   "path": "style",
+   "title": "Style",
+   "aliases": [],
+   "sha": "95ac31a1f52b82fb"
+  },
+  {
+   "id": "syntax",
+   "path": "syntax",
+   "title": "Syntax",
+   "aliases": [],
+   "sha": "d0f0382e14e0917b"
+  },
+  {
+   "id": "system-functions",
+   "path": "system-functions",
+   "title": "System functions",
+   "aliases": [],
+   "sha": "aab1939147b1dd3c"
+  },
+  {
+   "id": "system-c",
+   "path": "system/c",
+   "title": "•c — Case",
+   "aliases": [
+    "•c"
+   ],
+   "sha": "37f9e24141ccb740"
+  },
+  {
+   "id": "system-canvas",
+   "path": "system/canvas",
+   "title": "•canvas — Drawing with JavaScript",
+   "aliases": [
+    "•canvas"
+   ],
+   "sha": "5ab8e9ab0b485323"
+  },
+  {
+   "id": "system-constants",
+   "path": "system/constants",
+   "title": "Constants and $ names",
+   "aliases": [
+    "$",
+    "$t",
+    "$f",
+    "$n",
+    "$a",
+    "$d",
+    "$m",
+    "$e"
+   ],
+   "sha": "e5f4c1b0652f9c68"
+  },
+  {
+   "id": "system-copy",
+   "path": "system/copy",
+   "title": "•copy — Copy",
+   "aliases": [
+    "•copy"
+   ],
+   "sha": "55648b5449773351"
+  },
+  {
+   "id": "system-csv",
+   "path": "system/csv",
+   "title": "•csv — CSV",
+   "aliases": [
+    "•csv"
+   ],
+   "sha": "e3b57bc8ee00c90f"
+  },
+  {
+   "id": "system-date",
+   "path": "system/date",
+   "title": "•date — Dates",
+   "aliases": [
+    "•date"
+   ],
+   "sha": "f7e0e3174416ecc5"
+  },
+  {
+   "id": "system-decompose",
+   "path": "system/decompose",
+   "title": "•decompose — Matrix decompositions",
+   "aliases": [
+    "•decompose"
+   ],
+   "sha": "01044d5c9b087f01"
+  },
+  {
+   "id": "system-deflate",
+   "path": "system/deflate",
+   "title": "•deflate — Compression",
+   "aliases": [
+    "•deflate"
+   ],
+   "sha": "85ca9cdf888ccc6e"
+  },
+  {
+   "id": "system-delay",
+   "path": "system/delay",
+   "title": "•delay — Delay",
+   "aliases": [
+    "•delay"
+   ],
+   "sha": "6e72b8810894560e"
+  },
+  {
+   "id": "system-detach",
+   "path": "system/detach",
+   "title": "•detach — Detach",
+   "aliases": [
+    "•detach"
+   ],
+   "sha": "f902512d48400644"
+  },
+  {
+   "id": "system-distribution",
+   "path": "system/distribution",
+   "title": "•distribution — Distributions",
+   "aliases": [
+    "•distribution"
+   ],
+   "sha": "0003574c25fbdd7e"
+  },
+  {
+   "id": "system-edge",
+   "path": "system/edge",
+   "title": "•edge — Edge modes",
+   "aliases": [
+    "•edge"
+   ],
+   "sha": "80add1a05443be41"
+  },
+  {
+   "id": "system-element",
+   "path": "system/element",
+   "title": "•element — XML elements",
+   "aliases": [
+    "•element"
+   ],
+   "sha": "f48ccdb62b56ecff"
+  },
+  {
+   "id": "system-ex",
+   "path": "system/ex",
+   "title": "•ex — Erase",
+   "aliases": [
+    "•ex"
+   ],
+   "sha": "ecd1d11cd8e8ef43"
+  },
+  {
+   "id": "system-explain",
+   "path": "system/explain",
+   "title": "•explain — Explain",
+   "aliases": [
+    "•explain"
+   ],
+   "sha": "bbc213c9225b1452"
+  },
+  {
+   "id": "system-fetch",
+   "path": "system/fetch",
+   "title": "•fetch — Fetch a URL",
+   "aliases": [
+    "•fetch"
+   ],
+   "sha": "b5a976429f4e0688"
+  },
+  {
+   "id": "system-float",
+   "path": "system/float",
+   "title": "•float — Float width",
+   "aliases": [
+    "•float"
+   ],
+   "sha": "7e117de7a0f23aa5"
+  },
+  {
+   "id": "system-glyphs",
+   "path": "system/glyphs",
+   "title": "•glyphs: Glyph catalogue",
+   "aliases": [
+    "•glyphs"
+   ],
+   "sha": "6aa844fd7ea5877a"
+  },
+  {
+   "id": "system-hash",
+   "path": "system/hash",
+   "title": "•hash — Hashing",
+   "aliases": [
+    "•hash"
+   ],
+   "sha": "f8a1543681225bb8"
+  },
+  {
+   "id": "system-host",
+   "path": "system/host",
+   "title": "•host — Host facts",
+   "aliases": [
+    "•host"
+   ],
+   "sha": "4b29f4c3ec262a9d"
+  },
+  {
+   "id": "system-image",
+   "path": "system/image",
+   "title": "•image — Images",
+   "aliases": [
+    "•image"
+   ],
+   "sha": "894fd64df43c75d3"
+  },
+  {
+   "id": "system-index",
+   "path": "system/index",
+   "title": "•index — Fresh indices",
+   "aliases": [
+    "•index"
+   ],
+   "sha": "8aca5f053f36eef1"
+  },
+  {
+   "id": "system-js",
+   "path": "system/js",
+   "title": "•js — JavaScript functions",
+   "aliases": [
+    "•js"
+   ],
+   "sha": "52e90445ddcc3b25"
+  },
+  {
+   "id": "system-json",
+   "path": "system/json",
+   "title": "•json — JSON",
+   "aliases": [
+    "•json"
+   ],
+   "sha": "53042e0691363f71"
+  },
+  {
+   "id": "system-literal",
+   "path": "system/literal",
+   "title": "•literal — Literals",
+   "aliases": [
+    "•literal"
+   ],
+   "sha": "14e505564011c963"
+  },
+  {
+   "id": "system-load",
+   "path": "system/load",
+   "title": "•load — Load",
+   "aliases": [
+    "•load"
+   ],
+   "sha": "c4515ce05f4203e0"
+  },
+  {
+   "id": "system-memory",
+   "path": "system/memory",
+   "title": "•memory — Memory",
+   "aliases": [
+    "•memory"
+   ],
+   "sha": "3187293505dfbbda"
+  },
+  {
+   "id": "system-metadata",
+   "path": "system/metadata",
+   "title": "•metadata — File metadata",
+   "aliases": [
+    "•metadata"
+   ],
+   "sha": "d7b3c5d17e4d31cc"
+  },
+  {
+   "id": "system-mime",
+   "path": "system/mime",
+   "title": "•mime — Rich display",
+   "aliases": [
+    "•mime"
+   ],
+   "sha": "37fa5d7b915804bd"
+  },
+  {
+   "id": "system-mkdir",
+   "path": "system/mkdir",
+   "title": "•mkdir — Make a directory",
+   "aliases": [
+    "•mkdir"
+   ],
+   "sha": "da16f13ec80e930c"
+  },
+  {
+   "id": "system-nc",
+   "path": "system/nc",
+   "title": "•nc — Name class",
+   "aliases": [
+    "•nc"
+   ],
+   "sha": "2a1c98a356e90270"
+  },
+  {
+   "id": "system-nget",
+   "path": "system/nget",
+   "title": "•nget — Read a file",
+   "aliases": [
+    "•nget"
+   ],
+   "sha": "c1b6e4e9caa42f7f"
+  },
+  {
+   "id": "system-nl",
+   "path": "system/nl",
+   "title": "•nl — Name list",
+   "aliases": [
+    "•nl"
+   ],
+   "sha": "e7385b0e9892f29c"
+  },
+  {
+   "id": "system-normalize",
+   "path": "system/normalize",
+   "title": "•normalize — Unicode normalization",
+   "aliases": [
+    "•normalize"
+   ],
+   "sha": "6d4498137d6b239b"
+  },
+  {
+   "id": "system-nput",
+   "path": "system/nput",
+   "title": "•nput — Write a file",
+   "aliases": [
+    "•nput"
+   ],
+   "sha": "459d0cf143ae5acf"
+  },
+  {
+   "id": "system-path",
+   "path": "system/path",
+   "title": "•path — Paths",
+   "aliases": [
+    "•path"
+   ],
+   "sha": "b8998b16ead17b8f"
+  },
+  {
+   "id": "system-plot",
+   "path": "system/plot",
+   "title": "•plot — Plots",
+   "aliases": [
+    "•plot"
+   ],
+   "sha": "2454c65d28eb180b"
+  },
+  {
+   "id": "system-prefs",
+   "path": "system/prefs",
+   "title": "•prefs — Session settings",
+   "aliases": [
+    "•prefs"
+   ],
+   "sha": "6fc45b6ed6386e0c"
+  },
+  {
+   "id": "system-r",
+   "path": "system/r",
+   "title": "•r — Regular expressions",
+   "aliases": [
+    "•r"
+   ],
+   "sha": "ae2241744e5e7537"
+  },
+  {
+   "id": "system-rand",
+   "path": "system/rand",
+   "title": "•rand — Generator",
+   "aliases": [
+    "•rand"
+   ],
+   "sha": "6d1162f05733a395"
+  },
+  {
+   "id": "system-readdir",
+   "path": "system/readdir",
+   "title": "•readdir — List a directory",
+   "aliases": [
+    "•readdir"
+   ],
+   "sha": "1569c227b300cdb3"
+  },
+  {
+   "id": "system-remove",
+   "path": "system/remove",
+   "title": "•remove — Remove",
+   "aliases": [
+    "•remove"
+   ],
+   "sha": "f17ba3f7075a8d44"
+  },
+  {
+   "id": "system-rename",
+   "path": "system/rename",
+   "title": "•rename — Rename",
+   "aliases": [
+    "•rename"
+   ],
+   "sha": "c3763021673828fc"
+  },
+  {
+   "id": "system-replace",
+   "path": "system/replace",
+   "title": "•replace — Replace regular expression matches\"#, aliases: &[r#\"•replace\"#], text: r##\"# `•replace` — Replace regular expression matches\n\n`text •replace [pattern template]` replaces each match of the regular expression `pattern` in `text` with `template`. Natively the template uses `$1` for a group, `${name}` for a named group, `$0` for the whole match and `$$` for `$`. In the browser it uses JavaScript's `$1`, `$<name>` and `$$`. `•replace` uses the same pattern syntax as [`•r`](/system/r), and keeps compiled patterns in the same way.\n\n```bpl\n\"ab12 cd3\" •replace [\"([a-z]+)([0-9]+)\" \"$2:$1\"]   ⍝ \"12:ab 3:cd\"\n•replace↢[\"[0-9]+\" \"#\"] ¨\"a1\" \"b22\"                ⍝ \"a#\" \"b#\"\n```\n\nErrors: `DOMAIN` for invalid patterns, non-text arguments, and a right argument that isn't a pattern and a template; `SYNTAX` for the wrong valence; `LIMIT` for oversized results.\"## },\nPage { name: r#\"system/signal\"#, title: r#\"•signal — Signal",
+   "aliases": [
+    "•signal"
+   ],
+   "sha": "7d5761756a5831a8"
+  },
+  {
+   "id": "system-special",
+   "path": "system/special",
+   "title": "•special — Special functions",
+   "aliases": [
+    "•special"
+   ],
+   "sha": "f721749305f53318"
+  },
+  {
+   "id": "system-src",
+   "path": "system/src",
+   "title": "•src — Source",
+   "aliases": [
+    "•src"
+   ],
+   "sha": "922fd3f635235c76"
+  },
+  {
+   "id": "system-storage",
+   "path": "system/storage",
+   "title": "•storage — Storage",
+   "aliases": [
+    "•storage"
+   ],
+   "sha": "13aaf030605cd075"
+  },
+  {
+   "id": "system-svg",
+   "path": "system/svg",
+   "title": "•svg — SVG pictures",
+   "aliases": [
+    "•svg"
+   ],
+   "sha": "a08c83d51e9a534b"
+  },
+  {
+   "id": "system-time",
+   "path": "system/time",
+   "title": "•time — Timing",
+   "aliases": [
+    "•time"
+   ],
+   "sha": "a91eced200c7cceb"
+  },
+  {
+   "id": "system-ucs",
+   "path": "system/ucs",
+   "title": "•ucs — Unicode",
+   "aliases": [
+    "•ucs"
+   ],
+   "sha": "9e7304ecf9b8b8f1"
+  },
+  {
+   "id": "system-uuid",
+   "path": "system/uuid",
+   "title": "•uuid — UUIDs",
+   "aliases": [
+    "•uuid"
+   ],
+   "sha": "0294c388254ffb63"
+  },
+  {
+   "id": "system-vfi",
+   "path": "system/vfi",
+   "title": "•vfi — Numeric input",
+   "aliases": [
+    "•vfi"
+   ],
+   "sha": "2719b54a7d297a68"
+  },
+  {
+   "id": "system-xml",
+   "path": "system/xml",
+   "title": "•xml — XML text",
+   "aliases": [
+    "•xml"
+   ],
+   "sha": "f6d3193c40eb262d"
+  },
+  {
+   "id": "terms",
+   "path": "terms",
+   "title": "Terms",
+   "aliases": [],
+   "sha": "87c0ff7df59fd149"
+  },
+  {
+   "id": "web",
+   "path": "web",
+   "title": "BPL on the web",
+   "aliases": [],
+   "sha": "5b804b13b72b043a"
+  },
+  {
+   "id": "xml",
+   "path": "xml",
+   "title": "XML, SVG and images",
+   "aliases": [],
+   "sha": "36ec29556dd55a09"
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+# [`⊢`](/glyphs/right-tack) — Same / Right
+
+Function. Keys: `Alt-'`. Hanzi: `右`. Ranks: [`∞`](/glyphs/infinity) monadic, `∞ ∞` dyadic
+
+`⊢Y` and `X⊢Y` return `Y`.
+
+```bpl
+⊢1 2               ⍝ 1 2
+1 2⊢3 4            ⍝ 3 4
+```
+
+Both arguments are evaluated.
+
+## Inverse
+
+`⊢⁻` is [`⊢`](/glyphs/right-tack).
+
+```bpl
+3⊢⁻5   ⍝ 5
+```
+
+## See also
+
+[Left `⊣`](/glyphs/left-tack) returns the other argument in a dyadic call. [Unary `ᵘ`](/glyphs/superscript-u) calls a function on the right argument alone.

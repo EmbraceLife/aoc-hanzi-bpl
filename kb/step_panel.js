@@ -32,8 +32,10 @@ window.AOC_STEP = (() => {
      0.1.240 起修两处：① 逐句单跑替实参时只替最外层，嵌套花括号里的甲/乙 是它自己的参数，
      不能换成外层实参（`{s加是乙}遍1 2 3` 以前被替成“每遍加整条数列”，s 最后长成 3 6 9）；
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
-     不再只给一句“3 个 [1, 2, 3]”让人自己猜。 */
-  const VER = '0.1.249';
+     不再只给一句“3 个 [1, 2, 3]”让人自己猜。
+     0.1.252 起自呼的链也认 循（⍢）：递 一轮只换乙，循 连操作数一起重新递进去，
+     链上一样一轮一行写清「乙 = 几：几 乘 几 = 几」，两种自呼共用一张结构树。 */
+  const VER = '0.1.253';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -864,6 +866,10 @@ window.AOC_STEP = (() => {
        这里只用 run 的显示副作用，不改值；没有输出就回退旧结果文字。
        大值不再跑第二遍：嵌套数组的显示文本不会被头尾截断，
        `⎕← 长们` 这种一次就是 4.3MB、`⎕← 偶` 6.1MB。 */
+    /* 「出是 / ⎕← / □←」只是打印副作用，逐步面板已经把它单独摆成「先看看」一步。
+       算某一步的值时再让引擎印一遍，就会把已经看过的数据混进这一步的结果里；
+       抹成等长空格后位置不变、值不变，只是不再多印。 */
+    const stripPrints = txt => String(txt || '').replace(/出是|⎕\s*←|□\s*←/g, m => ' '.repeat(m.length));
     const displayOf = (sess, expr, value) => {
       if (tooBig(value)) return '';
       let text = '';
@@ -1081,33 +1087,54 @@ window.AOC_STEP = (() => {
           /* ── 体里带 ∇（自呼）的那一句：它单跑一定跑不动（∇ 只活在自己的函数体里）。
              真被走到的那一支，末句交回的值就是整个函数的值（finalVal 已经算过）；
              再顺着「自呼」把一层一层喂了什么、交回几量出来。 */
-          const hasSelf = t => /[∇]/.test(String(t || ''));
+          const hasSelf = t => /[∇⍢循]/.test(String(t || ''));
           const recTrace = (src0, hz0) => {
-            const argTxt = String(after || '').trim();
-            if (leftArg || !argTxt) return null;
-            /* 只看「这一句」自己的符号写法：整条体里还有别的门、别的支，切出来的尾巴可能是半截别的句子。 */
+            /* 两种「自己再来一遍」：递（∇）只换参数，操作数不动；
+               循（⍢）连操作数一起重新递进去。长得像，账不一样。 */
             const src = String(src0 || body);
-            const at = src.lastIndexOf('∇');
+            const atOr = src.lastIndexOf('⍢'), atNab = src.lastIndexOf('∇');
+            const isOp = atOr >= 0 && atOr > atNab;
+            const at = isOp ? atOr : atNab;
             if (at < 0) return null;
+            const argTxt = String(after || '').trim();
+            if (!isOp && (leftArg || !argTxt)) return null;
             /* 自呼时喂下去的那个数：∇ 后面那一截表达式算出来就是它（`∇≤乙` 就是 乙-1）。 */
             const tailSp = splitSpans(src.slice(at + 1), ch => ch === ';' || ch === '；' || ch === '◇' || ch === '句' || ch === '\n');
             const tailSrc = tailSp.length ? tailSp[0].text.trim() : '';
             if (!tailSrc) return null;
-            let cur = argTxt.replace(/负/g, '-').trim();
+            /* 循 的每一层：整条调用（`+op 5`）把末尾那个数换成 k 再算一次；
+               递 的每一层：整段 `{ … }` 拿 k 当实参。 */
+            let callHead = '';
+            if (isOp) {
+              const call = argTxt.replace(/^[◇；;\s句]+/, '').replace(/[◇；;\s句]+$/, '').trim();
+              const cm = call.match(/^([\s\S]*?)\s*(-?\d+(?:\.\d+)?)$/);
+              if (!cm || !cm[1].trim()) return null;
+              callHead = cm[1].trim();
+            }
+            let cur = (isOp ? (argTxt.match(/-?\d+(?:\.\d+)?/g) || []).slice(-1)[0] : argTxt.replace(/负/g, '-').trim()) || '';
             if (!/^-?\d+(?:\.\d+)?$/.test(cur)) return null;
             if (Math.abs(Number(cur)) > 12) return null;
             const headSrc = cps.slice(0, dfnClose + 1).join('');
             const valAt = k => {
-              try { return draft.eval(prefix + engineCode(headSrc + ' ' + String(k))); } catch (e) { return undefined; }
+              try { return draft.eval(prefix + engineCode(isOp ? callHead + ' ' + String(k) : headSrc + ' ' + String(k))); } catch (e) { return undefined; }
             };
             const argAt = k => {
-              const t = substOne(substOne(tailSrc, '甲α', String(k)), '乙ω', String(k));
+              const t = isOp
+                ? substOne(tailSrc, '乙ω', String(k))
+                : substOne(substOne(tailSrc, '甲α', String(k)), '乙ω', String(k));
               try { return draft.eval(prefix + engineCode(t)); } catch (e) { return undefined; }
             };
-            /* ∇ 左边那一截（去掉紧贴着的那个运算符）在这一层上是几：这一轮拿它去乘、去加「里面那遍」的数。 */
-            const leadSrc = src.slice(0, at).replace(/[×+\u00f7*\/≡<>~-]+$/, '').trim();
+            /* 循 的「这一轮先算出来的那一截」在 ⍢ 左边、左操作数再往左一格；
+               递 的就是 ∇ 左边那一截。 */
+            const leadSrc = (isOp
+              ? src.slice(0, at).replace(/\s+$/, '').slice(0, -1).replace(/\s+$/, '')
+              : src.slice(0, at)
+            ).replace(/\s+$/, '').replace(/[×+\u00f7*\/≡<>~-]+$/, '').trim();
             const leadAt = k => {
               if (!leadSrc) return null;
+              /* `≥`（进）就是「加一」：这一轮拿固定 1 去加「里面那遍」的数，
+                 单看左边的字面值读不出数来，直接写 1。 */
+              if (/^[≥进]$/.test(leadSrc.trim())) return 1;
               const t = substOne(substOne(leadSrc, '甲α', String(k)), '乙ω', String(k));
               try {
                 const r = draft.eval(prefix + engineCode(t));
@@ -1129,12 +1156,19 @@ window.AOC_STEP = (() => {
               k = nn;
             }
             if (levels.length < 2) return null;
+            /* 循 的每一层都得是算出来的数：只要有一层不是数（比如操作数没绑上，
+               引擎把整段函数原样还回来），就别硬画一条看着像的链。 */
+            if (isOp && nums.some(x => x === null)) return null;
             /* 这一轮到底在算几乘几：算子取这一句汉字写法里紧挨着「递」前面那个字（乘 / 加 / 减）。
                算出来的式子必须真等于这一轮的值，对不上就不写，绝不摆一个假的算式。 */
             const hzText = String(hz0 || '');
-            const di = hzText.lastIndexOf('递');
-            const opCh = di > 0 ? hzText.slice(0, di).slice(-1) : '';
-            const opHz = '乘加减除'.includes(opCh) ? opCh : '';
+            const di = isOp ? hzText.lastIndexOf('循') : hzText.lastIndexOf('递');
+            let opPre = di > 0 ? hzText.slice(0, di) : '';
+            /* 循 的写法是 `X 循 Y 参数`：紧贴着「循」的那个字是左操作数，先摘掉它再看运算符。 */
+            if (isOp) opPre = opPre.replace(/\s+$/, '').slice(0, -1);
+            const opCh = opPre.trim().slice(-1);
+            const opHz = '乘加减除'.includes(opCh) ? opCh
+              : (opCh === '≥' ? '加' : opCh === '≤' ? '减' : '');
             const calc = (a, b) => (opHz === '乘' ? a * b : opHz === '加' ? a + b : opHz === '减' ? a - b : opHz === '除' ? (b ? a / b : null) : null);
             const n = levels.length;
             levels.forEach((lv, i) => {
@@ -1156,7 +1190,15 @@ window.AOC_STEP = (() => {
               const wi = symB.indexOf('ω');
               if (wi >= 0 && hzB[wi]) pName = hzB[wi];
             }
-            return { levels, sym: String(sn0Hz || '').trim() || String(body).trim(), pName };
+            const lastCh = t => Array.from(String(t || '').trim()).slice(-1)[0] || '';
+            return {
+              levels,
+              sym: String(sn0Hz || '').trim() || String(body).trim(),
+              pName,
+              kind: isOp ? '循' : '递',
+              leftOp: isOp ? lastCh(hzText.slice(0, di)) : '',
+              rightOp: isOp ? (String(hzText.slice(di + 1)).trim()[0] || '') : '',
+            };
           };
           let sn0Hz = '';
           /* 跑一份体：是门就继续问门，是一串句就一句一句跑（末句的值就是交回的值）。 */
@@ -1246,7 +1288,8 @@ window.AOC_STEP = (() => {
             }];
             restoreRefs();
             const dfn = {
-              left: leftArg || '', right: rightArg || '',
+              left: String(leftArg || '').replace(/^[◇；;\s句]+/, '').trim(),
+              right: String(rightArg || '').replace(/^[◇；;\s句]+/, '').trim(),
               final: dv === undefined ? '' : (typeof dv === 'number' ? resultText(dv) : (gDisp || resultText(dv))),
               sentences: [{
                 hz: String(bodyHz).trim(), sym: String(body).trim(),
@@ -1475,7 +1518,9 @@ window.AOC_STEP = (() => {
            遍 的那句再带上每一遍的输入、交回值和被写的名字怎么走。 */
         const lastDisp = groups.length ? (groups[groups.length - 1].display || '') : '';
         const dfn = {
-          left: leftArg || '', right: rightArg || '',
+          /* 调用处的实参：`◇ +op 5` 里那个 ◇ 只是分句符，不该混进「实参」里。 */
+          left: String(leftArg || '').replace(/^[◇；;\s句]+/, '').trim(),
+          right: String(rightArg || '').replace(/^[◇；;\s句]+/, '').trim(),
           /* 末句的值就是整个函数的结果。数字直接写；不是数字（比如一串字符）时，
              优先用这一句真正的显示文本，别把 "small" 写成「5 个：[…]」。 */
           final: finalVal === undefined ? ''
@@ -1662,8 +1707,12 @@ window.AOC_STEP = (() => {
         /* 真正交给引擎的那段要还原成用户写的样子：
            lite 规划器用的是 ASCII 占位名/符号表，直接喂给引擎会「undefined name」。 */
         const ctRaw = rawOf([c.span[0], c.span[1]]);
+        /* 「出是」已经是上面单独摆出来的「先看看」那一步了。带着它算这一步，
+           引擎会先把左右两个操作数各印一遍、再印结果——数据就又混进结果里了
+           （左边数据在第 0 步、右边数据在第 1 步都看过了，第三步只要结果）。
+           所以交给引擎的这段先把打印记号抹成等长空格：位置一一对得上，值照样算。 */
         const candSym = closeOpen(ctSym), ran = bare(candSym);
-        const cand = closeOpen(fmt(ctRaw != null ? ctRaw : ctSym));
+        const cand = closeOpen(fmt(stripPrints(ctRaw != null ? ctRaw : ctSym)));
         try {
           const value = walk.eval(prefix + engineCode(cand));
           const display = displayOf(walk, cand, value);
@@ -2122,15 +2171,17 @@ window.AOC_STEP = (() => {
               const lastJ = j === sub.length - 1;
               push(base.concat(['v', lastJ ? 'end' : 'el']), sd.label, sd.val, sd.eq !== false);
             });
-            /* 自呼（∇）的那一支：一轮一轮往下，这一轮拿谁乘谁、乘出几，链上直接写算式。 */
+            /* 自呼的那一支：递（∇）一轮一轮往下；循（⍢）同样一轮一轮，只是操作数也重新给。
+               这一轮拿谁乘谁、乘出几，链上直接写算式。 */
             const rec = it.rec && it.rec.levels ? it.rec.levels : [];
             const pNm2 = (it.rec && it.rec.pName) || '乙';
+            const kd2 = (it.rec && it.rec.kind) || '递';
             rec.forEach((lv, j) => {
               const lastJ = j === rec.length - 1;
               /* 一轮比一轮深一格：自呼就是「往里再套一层」。 */
               const label = lastJ
-                ? `递 ${j + 1}　${pNm2} = ${lv.k}`
-                : `递 ${j + 1}　${pNm2} = ${lv.k}：${lv.mul || '这一轮'}`;
+                ? `${kd2} ${j + 1}　${pNm2} = ${lv.k}`
+                : `${kd2} ${j + 1}　${pNm2} = ${lv.k}：${lv.mul || '这一轮'}`;
               push(base.concat(Array(Math.min(j, 5)).fill('v'), [lastJ ? 'end' : 'el']),
                 label,
                 lv.v === '' ? '' : (lastJ ? `${lv.v}（不用再往里走）` : lv.v), false);
@@ -2250,6 +2301,14 @@ window.AOC_STEP = (() => {
         grid.append(col);
       }
       block.append(grid);
+      /* 这一次算出来的值：单独占一行放在树下面。引擎会把它粘在树尾（`└─ [2 7 1 8]$t $f …`），
+         上面已经把那段剪掉了，这里重新摆出来，别让结果和枝丫缠在一起。 */
+      const calcVal = out.assign && out.assign.value ? String(out.assign.value) : '';
+      if (calcVal) {
+        block.append(h('div', { class: 'stepTreeValue' },
+          h('span', { class: 'stepTreeValueTag' }, '结果'),
+          h('pre', { class: 'stepTreeValueText' }, calcVal)));
+      }
       if (out.cut) block.append(h('div', { class: 'stepTreeNote' }, `树太长，只画了前 32 行（一共 ${out.lines} 行）。`));
       /* 赋值那层是我们补上去的：引擎自己画树时会先把 ← 剥掉，只剩左边一小截。 */
       if (out.assign) {
@@ -2518,13 +2577,16 @@ window.AOC_STEP = (() => {
           if (sd.val) sub.append(h('span', { style: 'margin-left:auto;flex:0 0 auto;opacity:.72' }, `${sd.eq === false ? '' : '= '}${sd.val}`));
           box.append(sub);
         });
-        /* 这一支是「自呼」（∇）：一轮一轮往下走，每轮拿谁乘谁、乘出几，一行一轮摆清楚。 */
+        /* 这一支是「自呼」：递（∇）只换数；循（⍢）连操作数一起重新递进去。
+           一轮一轮往下走，每轮拿谁乘谁、乘出几，一行一轮摆清楚。 */
         if (it.rec && it.rec.levels && it.rec.levels.length) {
-          const rc = it.rec, pNm = rc.pName || '乙';
+          const rc = it.rec, pNm = rc.pName || '乙', kd = rc.kind || '递';
           box.append(h('div', { class: 'stepScanRow', style: 'padding:4px 0 2px 40px;font-size:12.5px;color:#4a4438;opacity:.9' },
-            h('span', { style: 'opacity:.72' }, `递：${rc.sym} 一轮一轮往下走`)));
+            h('span', { style: 'opacity:.72' }, `${kd}：${rc.sym} 一轮一轮往下走`)));
           box.append(h('div', { class: 'stepScanRow', style: 'padding:0 0 4px 52px;font-size:12px;color:#5b5449;opacity:.85;line-height:1.6' },
-            `每轮都拿这一轮的 ${pNm}，配上「再往里走一遍算完的数」算一次；往里喂的数一轮比一轮小，到 ${pNm} = 0 就不再往里走。`));
+            kd === '循'
+              ? `每轮不只用这一轮的 ${pNm}，还把操作数重新递给里面（${rc.leftOp || '左'} 和 ${rc.rightOp || '右'}）；递 只换数、操作数照旧，循 连操作数一起换——这是两者唯一的差别。往里喂的数一轮比一轮小，到 ${pNm} = 0 就不再往里走。`
+              : `每轮都拿这一轮的 ${pNm}，配上「再往里走一遍算完的数」算一次；往里喂的数一轮比一轮小，到 ${pNm} = 0 就不再往里走。`));
           rc.levels.forEach((lv, i) => {
             const lastOne = i === rc.levels.length - 1;
             const row = h('div', { class: 'stepScanRow', style: `display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:1px 0 1px ${52 + Math.min(i, 5) * 10}px;font-size:12.5px;color:#4a4438;opacity:.92` });

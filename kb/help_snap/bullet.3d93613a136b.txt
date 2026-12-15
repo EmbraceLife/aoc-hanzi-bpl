@@ -1,0 +1,13 @@
+# [`•`](/glyphs/bullet) — System
+
+System. Keys: `Alt-y`. Hanzi: `系`
+
+[`•`](/glyphs/bullet) starts a [system function](/system-functions) name. Names are case-insensitive.
+
+```bpl
+•c "AbC"           ⍝ "abc"
+```
+
+## See also
+
+Use [IO `⎕`](/glyphs/quad) for line input and explicit output.

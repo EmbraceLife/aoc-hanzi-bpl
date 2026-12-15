@@ -1,0 +1,27 @@
+# [`⊣`](/glyphs/left-tack) — Same left / Left
+
+Function. Keys: `Alt-;`. Hanzi: `左`. Ranks: [`∞`](/glyphs/infinity) monadic, `∞ ∞` dyadic
+
+`⊣Y` returns `Y`.
+
+```bpl
+⊣1 2               ⍝ 1 2
+```
+
+`X⊣Y` returns `X`. Both arguments are evaluated.
+
+```bpl
+1 2⊣3 4            ⍝ 1 2
+```
+
+## Inverse
+
+`⊣⁻` is [`⊣`](/glyphs/left-tack). `X⊣⁻Y` is `Y`, which must match `X`.
+
+```bpl
+3⊣⁻3   ⍝ 3
+```
+
+## See also
+
+In a [train](/glyphs/parentheses), [`⊣`](/glyphs/left-tack) selects the left argument and [Right `⊢`](/glyphs/right-tack) selects the right. Both return their argument on a monadic call.

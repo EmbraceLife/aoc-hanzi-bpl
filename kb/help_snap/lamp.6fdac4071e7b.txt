@@ -1,0 +1,20 @@
+# [`⍝`](/glyphs/lamp) — Comment
+
+Comment. Keys: `Alt-o c`. Hanzi: `注`
+
+[`⍝`](/glyphs/lamp) comments to end of line.
+
+```text
+v←ι10ₓ    ⍝ first ten integers
++/v       ⍝ sum
+```
+
+Inside character and string literals it is an ordinary character.
+
+```bpl
+≢"a⍝b"             ⍝ 3ₓ
+```
+
+## See also
+
+A [token in quotes](/glyphs/quote) can contain [`⍝`](/glyphs/lamp) as text. A [separator `◇`](/glyphs/diamond) cannot restart code after [`⍝`](/glyphs/lamp) on the same line.

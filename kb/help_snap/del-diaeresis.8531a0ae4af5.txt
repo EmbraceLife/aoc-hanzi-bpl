@@ -1,0 +1,13 @@
+# [`⍢`](/glyphs/del-diaeresis) — Operator recursion
+
+Argument. Keys: `Alt-1 g`. Hanzi: `循`
+
+Inside an operator [dfn](/dfns), [`⍢`](/glyphs/del-diaeresis) is the operator itself. Apply [`⍢`](/glyphs/del-diaeresis) to operands to derive the recursive function; [`∇`](/glyphs/del) keeps the current operands.
+
+```bpl
+op←{ω=0?0;≥⍶⍢≤ω} ◇ +op 3 ⍝ 3
+```
+
+## See also
+
+[Recursion `∇`](/glyphs/del) calls the derived function again with its current operands. Use [`⍢`](/glyphs/del-diaeresis) to supply different operands.

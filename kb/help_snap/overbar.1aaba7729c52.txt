@@ -1,0 +1,18 @@
+# [`¯`](/glyphs/overbar) — Negative
+
+Literal. Keys: `Alt-Minus`. Hanzi: `负` (`負`)
+
+[`¯`](/glyphs/overbar) belongs to the number, including exponents and complex components. [`-`](/glyphs/minus) is a function.
+
+```bpl
+¯2+5               ⍝ 3
+1E¯3               ⍝ 0.001
+2j¯3               ⍝ 2j¯3
+¯1r2               ⍝ ¯1r2
+```
+
+[Numbers](/numbers) covers how numbers are written.
+
+## See also
+
+[Negate `-`](/glyphs/minus) changes the sign of an expression. Use [`¯`](/glyphs/overbar) to write a negative number directly.

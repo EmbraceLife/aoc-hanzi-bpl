@@ -1,0 +1,21 @@
+# [`≢`](/glyphs/equal-underbar-slash) — Tally / Not match
+
+Function. Keys: `Alt-?`. Hanzi: `数/异` (`數/異`). Ranks: [`∞`](/glyphs/infinity) monadic, `∞ ∞` dyadic
+
+`≢Y` counts major cells: first-axis length, or 1 for a unit.
+
+```bpl
+≢2 3ρ0             ⍝ 2ₓ
+≢42                ⍝ 1ₓ
+≢⍬                 ⍝ 0ₓ
+```
+
+`X≢Y` negates [Match](/glyphs/equal-underbar).
+
+```bpl
+1≢,1               ⍝ $t
+```
+
+## See also
+
+[Shape `ρ`](/glyphs/rho) gives every axis length rather than just the first. [Match `≡`](/glyphs/equal-underbar) reverses the whole-array test. [Not equal `≠`](/glyphs/not-equals) compares item by item.

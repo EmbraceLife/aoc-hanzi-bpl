@@ -1058,6 +1058,26 @@
     border-radius:8px;overflow:auto;white-space:pre;font-size:.62em;line-height:1.6}
   .qPartBody.qRendered .qPre code{background:none;padding:0;font-size:1em}
   .qPartBody .qEmptyLine{color:var(--muted);font-size:15px;margin:0}
+  /* `]help` 查出来的手册页：和题面/总结同一套排版，只是住在结果卡里 */
+  .mdDoc{white-space:normal;font-size:13px;line-height:1.62;color:#3a332a}
+  .mdDoc p{margin:0 0 .7em}
+  .mdDoc p:last-child{margin-bottom:0}
+  .mdDoc h1,.mdDoc h2,.mdDoc h3,.mdDoc h4,.mdDoc h5,.mdDoc h6{margin:.9em 0 .45em;line-height:1.4;font-weight:700;color:#2f2a22}
+  .mdDoc h1{font-size:1.08em}
+  .mdDoc h2{font-size:1em;color:var(--accent)}
+  .mdDoc h3{font-size:.96em}
+  .mdDoc ol,.mdDoc ul{margin:.2em 0 .8em;padding-left:1.25em}
+  .mdDoc li{margin:.15em 0}
+  .mdDoc pre{margin:.5em 0 .9em;padding:10px 12px;background:#f6f1e4;border:1px solid #e6dbc4;
+    border-radius:8px;overflow:auto;white-space:pre;font:12px/1.55 'SAX2B',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .mdDoc pre code{background:none;padding:0;font-size:1em}
+  .mdDoc code{background:#f2ead9;border-radius:4px;padding:.06em .3em;font:12px 'SAX2B',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .mdDoc table{border-collapse:collapse;margin:.4em 0 .9em;font-size:.92em}
+  .mdDoc th,.mdDoc td{border:1px solid #ddd2be;padding:4px 9px;text-align:left;vertical-align:top}
+  .mdDoc th{background:#f7f1e4;font-weight:700;white-space:nowrap}
+  .mdDoc a{color:#a4522a}
+  .mdDoc blockquote{margin:.5em 0 .8em;padding:.3em .8em;border-left:3px solid #d9b28d;background:#fbf6ea}
+  .mdDoc hr{border:0;border-top:1px solid #e6dbc4;margin:1em 0}
   .qPartBody.qRendered:focus{background:#fffdf6;box-shadow:inset 0 0 0 2px rgba(196,90,42,.16)}
   .problemDataStrip{display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
   .problemDataStrip span{border:1px solid #ded5c2;border-radius:999px;background:#fbf7ed;padding:4px 8px}
@@ -1361,6 +1381,9 @@
   .tvOpenHead{font-size:.76rem;color:#8a7f6d;margin:2px 0 5px 0}
   .tvOpenSrc{white-space:pre-wrap;font-size:.74rem;line-height:1.6;color:#5b5347;margin:5px 0 0 0;background:rgba(0,0,0,.02);border-radius:5px;padding:5px 7px}
   .stepTreeNote{font-size:.76rem;line-height:1.5;color:#8d806b;margin-top:5px}
+  .stepTreeValue{display:flex;gap:8px;align-items:baseline;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(120,104,78,.35)}
+  .stepTreeValueTag{flex:0 0 auto;font-size:.74rem;letter-spacing:.08em;color:#8d806b}
+  .stepTreeValueText{margin:0;font-family:'SAX2B',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86rem;line-height:1.55;color:#2f2a22;white-space:pre-wrap;word-break:break-all}
   /* 试算树：{ … } 函数拿一小段样值跑一次，让引擎画「这次怎么算的」。 */
   .stepProbe{margin-top:9px;padding-top:7px;border-top:1px dotted #e6ddcc}
   .stepProbeHead{font-size:.72rem;font-weight:600;letter-spacing:.08em;color:var(--step-faint);margin-bottom:5px}
@@ -1549,8 +1572,8 @@
   };
 </script>
 <script defer src="vendor/tex-svg.js"></script>
-<script defer src="vendor/marked.min.js"></script>
-<script defer src="vendor/purify.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
 </head>
 <body>
 <aside class="studyToc" id="studyToc" aria-label="Study 目录" aria-hidden="true">
@@ -2150,8 +2173,9 @@
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.146"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
-<script src="kb/step_panel.js?v=0.1.249"></script>
-<script src="kb/tree_view.js?v=0.1.244"></script>
+<script src="kb/step_panel.js?v=0.1.253"></script>
+<script src="kb/help_zh.js?v=0.1.254"></script>
+<script src="kb/tree_view.js?v=0.1.245"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
@@ -2176,6 +2200,17 @@
 <script type="module">
 const $ = s => document.querySelector(s);
 const PREF = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇ ';
+/* `]help` / `]clear` / `]help?` 这些是「用户命令」，引擎只认**行首**是 `]` 的行。
+   前缀要是和代码挤在同一行，`]help for` 就成了 `•prefs … ◇ ]help for`，
+   整行不是命令，也不是表达式，于是什么都不发生（连报错都不给）。
+   所以代码里有这种命令行时，前缀自己站一行。 */
+const PREF_CMD = '•prefs ["hanzi_aliases":$t "notation":"simplified"] ◇\n';
+function bplHasCommandLine(code){
+  return /^[ \t]*\]/.test(String(code || '')) || /\n[ \t]*\]/.test(String(code || ''));
+}
+function bplFullCode(code){
+  return (bplHasCommandLine(code) ? PREF_CMD : PREF) + code;
+}
 
 /* ── Phase 6：界面中英文切换（只翻 UI，不翻用户内容） ─────────
    ?lang=en / ?lang=zh 可覆盖；用户手动切换后写 localStorage。
@@ -3248,7 +3283,63 @@ async function runBPLChunks(code, trace, stop){
     /* 每行之间让出一次主线程：单行最长也就两三秒，页面不会攒成十几秒的假死，
        而且中间你能看见进度，而不是一个冻住的“正在算…”。 */
     await new Promise(r => setTimeout(r, 0));
-    const full = PREF + c.text;
+    const full = bplFullCode(c.text);
+    /* 带 `]help` 这类用户命令的一段：命令只在 run 这条路里被认出来（eval 直接把输出丢掉），
+       所以不能走下面「没有打印就走 eval」的老路，否则查文档永远查不到。 */
+    if(bplHasCommandLine(c.text)){
+      /* `]help` 在中文界面下先查我们自己译的手册（kb/help_zh）：查到了就显示中文页，
+         查不到才回落引擎的英文原文（前面挂一句“这页还没翻”）。命令之外的代码行照旧交给引擎。 */
+      const HZ = window.AOC_HELP;
+      if(HZ){ try{ await HZ.ready(); }catch(e){} }
+      const zhMode = I18N_LOCALE === 'zh';
+      const docs = [], rest = [];
+      /* `]help en 表` / `]help 表 en` 要英文原文，`cn` 要中文页：语言开关只认“最前”或“最后”那一个词，
+         中间的名字原样留给查询，不改变 `]help rho` 这种老用法。 */
+      const L_EN = /^(?:en|eng|english|英文)$/i, L_CN = /^(?:cn|zh|chinese|中文)$/i;
+      for(const line of String(c.text).split('\n')){
+        const hm = line.match(/^\s*\]help\??\s*(.*)$/);
+        if(!(HZ && hm)){ rest.push(line); continue; }
+        let q = hm[1].trim(), lang = '', toks = q ? q.split(/\s+/) : [];
+        if(toks.length > 1){
+          if(L_EN.test(toks[0])) lang = 'en';
+          else if(L_EN.test(toks[toks.length-1])) lang = 'en';
+          if(lang === 'en') q = (toks[0] && L_EN.test(toks[0])) ? toks.slice(1).join(' ') : toks.slice(0, -1).join(' ');
+          else if(L_CN.test(toks[0])) lang = 'cn';
+          else if(L_CN.test(toks[toks.length-1])) lang = 'cn';
+          if(lang === 'cn') q = (L_CN.test(toks[0])) ? toks.slice(1).join(' ') : toks.slice(0, -1).join(' ');
+        }
+        /* 要英文（或本来就在英文界面）时，把语言开关摘掉，只把 `]help 名字` 还给引擎； */
+        if(lang === 'en' || (!zhMode && lang !== 'cn')){
+          rest.push(']help' + (q ? ' ' + q : ''));
+          continue;
+        }
+        if(!q){ docs.push(HZ.indexMd()); continue; }
+        const hit = HZ.lookup(q);
+        if(hit && hit.zh){
+          const head = (hit.seed ? '> ○ 简版：这一页自动整理成了汉字（名字、目数、例子），正文还没逐句精译。\n\n' : '');
+          const stale = hit.stale ? '> ⚠ 上游这一页改过了，中文版还停在旧一版；下面照旧能看，回头补译一次就对上。\n\n' : '';
+          docs.push(head + stale + hit.zh);
+          continue;
+        }
+        if(hit) docs.push(HZ.englishNotice(hit));
+        rest.push(line);
+      }
+      let rg = { events:[], err:null }, ms = 0;
+      if(rest.length){
+        const t0c = performance.now();
+        rg = bplRunRaw(bplFullCode(rest.join('\n')));
+        ms = Math.round(performance.now() - t0c);
+      }
+      const tv = { ms, cmd:true };
+      if(rg.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(rg.err) }); rec(c, Object.assign({ err:bplErrText(rg.err) }, tv)); continue; }
+      const texts = (rg.events || []).map(x => x && x.data && x.data['text/plain']).filter(x => x != null).map(String);
+      const mds = (rg.events || []).map(x => x && x.data && x.data['text/markdown']).filter(x => x != null).map(String);
+      const md = docs.concat(mds).join('\n\n');
+      if(md) items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'doc', md, text:texts.join('\n') } });
+      else items.push({ start:c.start, end:c.end, code:c.text, payload:{ kind:'noout', label: texts.length ? '命令' : '命令 · 已执行' } });
+      rec(c, Object.assign({ ...traceText(texts.join('\n')) }, tv));
+      continue;
+    }
     const hasPrint = /[⎕□]←|出是/.test(c.text);
     const def = bplDefinition(c.text);
     const asg = def ? null : bplAssignment(c.text);
@@ -8278,8 +8369,8 @@ async function loadSharedFromQuery(){
    本地/阿里云上先取站点静态目录 user_levels/；取不到（比如 GitHub Pages 没带关卡内容）
    再回落公开学习仓库的 raw 文件。路径白名单只认这两个文件夹。 */
 const JOURNEY_RAW_BASE = 'https://raw.githubusercontent.com/EmbraceLife/bpl-learning-journey/main/';
-const JOURNEY_REL_RE = /^user_levels\/(bpl_experiments|bpl_repo_exp|bpl_hanzi_advantages)\/[^/]+\.exp\.md$/i;
-const JOURNEY_LABELS = { bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例', bpl_hanzi_advantages:'汉字优势' };
+const JOURNEY_REL_RE = /^user_levels\/(bpl_experiments|bpl_repo_exp|bpl_hanzi_advantages|Iverson_arithmetic)\/[^/]+\.exp\.md$/i;
+const JOURNEY_LABELS = { bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例', bpl_hanzi_advantages:'汉字优势', Iverson_arithmetic:'算术课本' };
 
 function journeyRelSafe(rel){
   const r = String(rel || '').trim();
@@ -11512,6 +11603,11 @@ function bplValuePayload(v, bplText){
 
 /* ── 结果渲染 ─────────────────────────────────────────────────── */
 // 长结果只画前 5 和后 5 行/项，避免一次性塞几千个 DOM 结点；完整值仍留在 BPL 会话里。
+/* `]help` 回来的是一页 Markdown：标题就取第一个 `# 一级标题`，给结果卡挂个名字。 */
+function bplDocTitle(md){
+  const m = String(md || '').match(/^#\s+(.+)$/m);
+  return m ? m[1].replace(/`/g, '').replace(/\*\*/g, '').trim() : '';
+}
 function payloadSummary(p){
   if(!p) return '结果';
   const box = p.boxed ? '包着 · ' : '';
@@ -11532,6 +11628,7 @@ function payloadSummary(p){
   if(p.kind === 'text') return box + (p.quote ? '字符串' : '文字');
   if(p.kind === 'lines') return `${box}多行 · ${(p.lines || []).length} 段`;
   if(p.kind === 'noout') return p.label || '无输出';
+  if(p.kind === 'doc'){ const t = bplDocTitle(p.md); return box + ('文档' + (t ? ' · ' + t : '')); }
   if(p.kind === 'fnval') return p.label || '函数';
   return '结果';
 }
@@ -11579,6 +11676,15 @@ function renderPayloadCore(p, meta){
   if(!p) return '<div class="placeholder">没有结果。</div>';
   if(p.error) return `<div class="errBox">${escapeHtml(p.error)}${errHintHTML(p.error, p.code || '')}</div>`;
   if(p.kind === 'definition' || p.kind === 'fnval') return `<div class="diagWrap">${renderDefinitionItem({ start:1, end:1, code:p.code || '', payload:p }, meta)}</div>`;
+  /* 手册页：文字本身就是 Markdown（`# 标题`、`` `汉字` ``、```bpl 例子```），
+     按题面/总结那套渲染走一遍，别把反引号原样丢掉。 */
+  if(p.kind === 'doc'){
+    let html = '';
+    try{ html = richMarkdownHtml(p.md || p.text || ''); }catch(e){ html = ''; }
+    if(!html) html = `<pre class="mathFallback">${escapeHtml(p.md || p.text || '')}</pre>`;
+    const dt = bplDocTitle(p.md || p.text || '');
+    return `<div class="statLine">文档 · ${escapeHtml(dt || 'BPL 手册')}</div><div class="mdDoc">${html}</div>`;
+  }
   if(p.kind === 'diag'){
     const items = p.items || [];
     const hasLong = items.some(it => {
@@ -15189,7 +15295,9 @@ async function runCardNow(rec, quiet, my, reportMode){
     const chunks = splitCodeChunks(code);
       // 一格里有多个打印行时，逐行跑：每行按自己的类型渲染成表格 / 数列，
       // 不再把四行结果拼成一段原始文本。
-      if(chunks.length > 1){
+      /* 单个 `]help` 行也必须走 runBPLChunks：命令只在 run 这条路上被认出来，
+         走下面的 PREF+code 快路会把它当普通代码，直接报 SYNTAX。 */
+      if(chunks.length > 1 || bplHasCommandLine(code)){
         const trace = [];
         const tRun = performance.now();
         payload = await runBPLChunks(code, trace, stop);
