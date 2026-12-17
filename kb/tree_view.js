@@ -1117,7 +1117,26 @@ window.AOC_TREE = (() => {
     if (literal && call) {
       return { name, kind: 'source', hz: '', apl: '', cut: false, lines: 0, args, call };
     }
-    if (!name && !bare) return null;
+    /* 兜底认出来的普通算式：没花括号、没起名字、不是赋值、不带读屏/命令、只有一句。
+       这种行整行算出来是个数，也能拿整行去 `]dissect` 摊 call 调用树。 */
+    const PRINT_RE = /^\s*(?:出是|⎕\s*←|□\s*←)\s*/;
+    let plainExpr = null;
+    if (!literal && !call && !name && !asg) {
+      const t = src.replace(PRINT_RE, '').trim();
+      if (t && !/^[]•]/.test(t)) {
+        let depth = 0, q = null, multi = false;
+        for (let i = 0; i < t.length; i++) {
+          const ch = t[i];
+          if (q) { if (ch === q) q = null; continue; }
+          if (ch === '"' || ch === "'") { q = ch; continue; }
+          if (ch === '{' || ch === '(') depth++;
+          else if (ch === '}' || ch === ')') depth = Math.max(0, depth - 1);
+          else if (!depth && (ch === '◇' || ch === '句')) { multi = true; break; }
+        }
+        if (!multi) plainExpr = t;
+      }
+    }
+    if (!name && !bare && !plainExpr) return null;
     /* 有名字就显示名字；没名字就把整行括起来显示——括号保证「承 加」这种
        两个词的组合不会被当成并列的两项。 */
     const expr = name ? name : '(' + (literal || src) + ')';
@@ -1163,6 +1182,19 @@ window.AOC_TREE = (() => {
       if (!hz && !apl) {
         apl = run(sess, P + 'apl" "trees":$t] ◇ ' + expr).text;
         hz  = retitle(run(sess, P + 'simplified" "trees":$t] ◇ ' + expr).text, rename);
+      }
+      /* 兜底：普通算式（`除承(数 a) 2 8`）整行算出个数，老路子只印结果不出树；
+         拿整行去 `]dissect`，引擎照样摊出 call 调用树，和花括号那一行同款。 */
+      if (plainExpr && !TREE_MARK.test(apl) && !TREE_MARK.test(hz)) {
+        run(sess, P + 'simplified" "trees":$f]');
+        const vRun = run(sess, plainExpr);
+        const valTxt = vRun.err ? '' : String(vRun.text || '').trim();
+        const dA = dissect(sess, prefix, 'apl', plainExpr);
+        if (!dA.err && TREE_MARK.test(dA.text)) {
+          const dZ = dissect(sess, prefix, 'simplified', plainExpr);
+          apl = stripTail(dA.text, valTxt);
+          hz = (!dZ.err && TREE_MARK.test(dZ.text)) ? retitle(stripTail(dZ.text, valTxt), rename) : '';
+        }
       }
     } finally {
       /* 一定要还回去：trees 和 notation 都恢复成进来时的样子。

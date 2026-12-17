@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>关于 · Kenny 深度碎片</title>
+<style>
+  :root{
+    --bg:#f6f3ec; --fg:#1b1a17; --dim:#78726a;
+    --line:#ddd5c7; --accent:#b4522a; --accent-soft:#fff6ea;
+  }
+  body{margin:0; background:var(--bg); color:var(--fg);
+    font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    display:block; overflow:auto; padding:0;}
+  .wrap{max-width:700px; margin:0 auto; padding:26px 22px 64px;}
+  .topline{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:26px;}
+  .back{font-size:13px; color:var(--dim); text-decoration:none;}
+  .back:hover{color:var(--fg);}
+  .hd{font-size:12.5px; color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:5px 11px; text-decoration:none;}
+  .hd:hover{background:var(--accent-soft);}
+  h1{font-size:28px; line-height:1.2; margin:0 0 18px;}
+  .slogan{font-size:21px; line-height:1.6; color:var(--fg); letter-spacing:.01em;
+          border-left:3px solid var(--accent); padding:3px 0 3px 15px; margin:0 0 10px;}
+  .slogan-en{font-family:Georgia,"Iowan Old Style",serif; font-style:italic; font-size:13.5px; line-height:1.7;
+             color:var(--dim); padding-left:18px; margin:0 0 30px;}
+  h3{font-size:13px; font-weight:600; color:var(--dim); letter-spacing:.06em; margin:22px 0 4px;}
+  h2{font-size:14px; font-weight:600; letter-spacing:.08em; color:var(--accent); margin:32px 0 8px;}
+  p{font-size:15px; line-height:1.75; margin:0 0 10px;}
+  a{color:var(--accent);}
+  .list{margin:0 0 6px; padding-left:18px; font-size:14.5px; line-height:1.8; color:var(--dim);}
+  .list a{color:var(--fg); text-decoration:none; border-bottom:1px solid var(--line);}
+  .list a:hover{color:var(--accent); border-color:var(--accent);}
+  .rule{height:1px; background:var(--line); margin:26px 0;}
+  .links{display:flex; flex-wrap:wrap; gap:10px; margin-top:22px;}
+  .links a{font-size:13px; text-decoration:none; color:var(--fg); border:1px solid var(--line);
+           border-radius:999px; padding:7px 13px;}
+  .links a:hover{background:var(--accent-soft); border-color:var(--accent);}
+  .note{font-size:12.5px; color:var(--dim); line-height:1.7;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topline">
+    <a class="back" href="progress.html">← 回到进展日志</a>
+  </div>
+
+  <h1>Kenny · 深度碎片</h1>
+
+  <p class="slogan">与 AI 搭伙建 web apps：不为工具，为理解、成长与探索。</p>
+  <p class="slogan-en">Build web apps with AI — not for the tool, but for understanding, growth and discovery.</p>
+
+  <h2>Working Philosophy</h2>
+  <ul class="list">
+    <li>做工具是为了学懂东西：汉字 BPL 那个站是为了学 BPL，EchoRead 是为了英语学得更好一点。工具不是目的，学懂才是。</li>
+    <li>工具是路，不是终点。我学到哪一步、想学什么，它就长成什么样；不够用了，再加。</li>
+    <li>不必做成 production 级。自己用的工具，顺手、够我学下去就够了。</li>
+    <li>和 AI 一起，是让它陪我把它想明白——它动手，我拍板。You can't outsource understanding：理解这件事，谁也外包不出去。</li>
+    <li>守住三件事就好：<a href="https://www.fast.ai/posts/2026-12-15-ai-miserable/" target="_blank" rel="noopener">mastery（掌握）、autonomy（自主）、connection（连接）</a>——找到一样真想吃透的东西，自己决定怎么啃，再把自己的学习历程分享出去。</li>
+  </ul>
+
+  <h2>North Star</h2>
+  <ul class="list">
+    <li>Heroes：Jeremy Howard、Rachel Thomas，还有那些在前面带路的人。</li>
+    <li>Communities：<a href="https://forums.fast.ai/" target="_blank" rel="noopener">fast.ai 论坛</a>、<a href="https://solve.it.com/" target="_blank" rel="noopener">SolveIt Discord</a>。</li>
+  </ul>
+
+  <h2>做过的 web apps</h2>
+  <h3>正在成长的</h3>
+  <ul class="list" id="grow">
+    <li><a href="https://embracelife.github.io/echo-read/" target="_blank" rel="noopener">echo-read</a> —— 有声书精读器。</li>
+    <li><a href="https://hanzibpl.com/progress.html" target="_blank" rel="noopener">汉字 BPL</a> —— 学习使用汉字 BPL。</li>
+  </ul>
+
+  <h3>已经完成的</h3>
+  <ul class="list">
+    <li><a href="http://dot.hanziBPL.com" target="_blank" rel="noopener">点阵花园</a> —— 一行 BPL 画出整幅点阵图：涟漪、素数、干涉、螺旋，点开一层层看每个符号在干嘛。</li>
+    <li><a href="http://anki.hanziBPL.com" target="_blank" rel="noopener">汉字字形卡</a> —— 像 Anki 一样一天十张，认汉字 BPL 的一百个字形；一个点是单目、两个点是双目，答对往上加一格。</li>
+    <li><a href="http://3d.hanziBPL.com" target="_blank" rel="noopener">Array Forge · 数组熔炉</a> —— 3D 解谜：数组是发光的塔，字形是你的工具，写一行真的 BPL 把它填满，一百零一个符号一关一关来。</li>
+    <li><a href="http://studio.hanziBPL.com" target="_blank" rel="noopener">BPL 汉字工作室</a> —— 在线工作台：直接画字形、摆弄数组表达式，带三态拼音键盘，写一行就看见结果。</li>
+  </ul>
+  <div class="links">
+    <a href="https://github.com/EmbraceLife/echo-read" target="_blank" rel="noopener">项目仓库</a>
+    <a href="https://github.com/EmbraceLife" target="_blank" rel="noopener">我的 GitHub</a>
+    <a href="https://solve.it.com/" target="_blank" rel="noopener">SolveIt Discord</a>
+    <a href="progress.html">回到进展日志</a>
+  </div>
+
+</div>
+</body>
+</html>

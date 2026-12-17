@@ -34,8 +34,12 @@ window.AOC_STEP = (() => {
      ② 这一句是 遍 就一遍一遍重放，把被写的名字逐遍的值写出来（s：1 → 3 → 6），
      不再只给一句“3 个 [1, 2, 3]”让人自己猜。
      0.1.252 起自呼的链也认 循（⍢）：递 一轮只换乙，循 连操作数一起重新递进去，
-     链上一样一轮一行写清「乙 = 几：几 乘 几 = 几」，两种自呼共用一张结构树。 */
-  const VER = '0.1.253';
+     链上一样一轮一行写清「乙 = 几：几 乘 几 = 几」，两种自呼共用一张结构树。
+     0.1.254 起只写了函数、没跟调用的那一行，骨架尾巴直说为什么没有「每轮」，
+     并给出写法：调用跟定义同一行、中间隔一个 ◇，再整行展开就有链。
+     0.1.255 起没名字的花括号函数也认「左操作数在外头」（`加{…} 3`）：每轮要重算的
+     那句话拿「左操作数 + 花括号」拼出来，跟起了名字的写法一样出全链。 */
+  const VER = '0.1.255';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -1108,8 +1112,15 @@ window.AOC_STEP = (() => {
             if (isOp) {
               const call = argTxt.replace(/^[◇；;\s句]+/, '').replace(/[◇；;\s句]+$/, '').trim();
               const cm = call.match(/^([\s\S]*?)\s*(-?\d+(?:\.\d+)?)$/);
-              if (!cm || !cm[1].trim()) return null;
-              callHead = cm[1].trim();
+              if (cm && cm[1].trim()) callHead = cm[1].trim();
+              else if (leftArg) {
+                /* 函数没有名字、左操作数挂在花括号外面（`加{…} 3`）：
+                   每轮重算的那句话就是「左操作数 + 花括号 + 这一轮的数」。
+                   以前只认函数名，这里拼不出调用头就整条链放弃，于是明明能算出的行
+                   也只给骨架——跟有名的那种写法长得不一样，正是这个原因。 */
+                callHead = String(leftArg).trim() + cps.slice(0, dfnClose + 1).join('');
+              }
+              if (!callHead) return null;
             }
             let cur = (isOp ? (argTxt.match(/-?\d+(?:\.\d+)?/g) || []).slice(-1)[0] : argTxt.replace(/负/g, '-').trim()) || '';
             if (!/^-?\d+(?:\.\d+)?$/.test(cur)) return null;
@@ -1168,7 +1179,8 @@ window.AOC_STEP = (() => {
             if (isOp) opPre = opPre.replace(/\s+$/, '').slice(0, -1);
             const opCh = opPre.trim().slice(-1);
             const opHz = '乘加减除'.includes(opCh) ? opCh
-              : (opCh === '≥' ? '加' : opCh === '≤' ? '减' : '');
+              : (opCh === '≥' || opCh === '进') ? '加'
+                : (opCh === '≤' || opCh === '限' || opCh === '退') ? '减' : '';
             const calc = (a, b) => (opHz === '乘' ? a * b : opHz === '加' ? a + b : opHz === '减' ? a - b : opHz === '除' ? (b ? a / b : null) : null);
             const n = levels.length;
             levels.forEach((lv, i) => {
@@ -2404,6 +2416,25 @@ window.AOC_STEP = (() => {
         flowWrap.append(h('div', { class: 'stepTreeNote' }, probes
           ? '骨架只摆门、回头、出口这几件事；盒子里的算式怎么套，看上面那张树。'
           : '骨架只摆门、回头、出口这几件事；这一行没有树，盒子里的算式就是源码原样。'));
+        /* 自呼（循 / 递）只写了函数、后面没跟调用：门和回头画得出，
+           一轮一轮的账却算不出——不知道拿谁开始算。把原因和写法直说，
+           免得人以为面板漏了「每轮」那一段。 */
+        try {
+          const hzRaw = String(raw || '');
+          const isOr = /[循⍢]/.test(hzRaw);
+          const isNab = !isOr && /[递∇]/.test(hzRaw);
+          if ((isOr || isNab) && (!dt || (!dt.right && !dt.left))) {
+            const nm = (hzRaw.trim().match(/^(\S+?)\s*(?:是|←)/) || [])[1] || '';
+            const kind = isOr ? '循' : '递';
+            const sample = isOr
+              ? (nm ? `${nm}是{…} ◇ 加${nm} 3` : '{…} ◇ 加 3')
+              : (nm ? `${nm}是{…} 3` : '{…} 3');
+            flowWrap.append(h('div', { class: 'stepTreeNote' },
+              `${kind} 要一轮一轮摆出来，得先知道「拿谁算」；这一行只写了定义、后面没跟调用，`
+              + `所以只画到门和回头。把调用写在同一行、整行一起展开，链就出来了：`
+              + `${sample}（里面的数换成你要算的）。`));
+          }
+        } catch (e) {}
       };
 
       /* 试算树这一块：头一行就是样值的输入槽 + 两个按钮，底下才是树。

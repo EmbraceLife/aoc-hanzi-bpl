@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Advent of Code · 汉字 BPL</title>
+<title>汉字 BPL</title>
 <style>
   :root{
     --bg:#f3efe5;
@@ -1588,7 +1588,7 @@
   <div class="chrome">
   <header class="top">
     <div>
-      <h1>Advent of Code · 汉字 BPL</h1>
+      <h1>汉字 BPL</h1>
     </div>
     <div class="headRight">
       <button type="button" class="searchOpen" id="searchOpen" aria-keyshortcuts="/" aria-label="搜索" aria-controls="searchWrap" aria-expanded="false" title="搜索关卡（快捷键 /）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.4 15.4 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>搜索</span></button>
@@ -1606,9 +1606,9 @@
   </header>
 
   <div class="navLine">
-    <nav class="viewswitch" role="group" aria-label="Advent of Code">
-      <button type="button" class="vbtn on" aria-current="page" title="Advent of Code · 原始输入与汉字 BPL"><b>AoC 解题</b></button>
-      <!-- 快速实验：一键落到「只有 Experiment 代码框」的状态（面板全收，键 X） -->
+    <nav class="viewswitch" role="group" aria-label="汉字 BPL">
+      <!-- 快速实验：一键落到「只有 Experiment 代码框」的状态（面板全收，键 X）；
+           打开网站默认就站在这里，所以它现在是最左边的第一个按钮。 -->
       <button type="button" class="vbtn quickLab" id="quickLabBtn" title="一键开一篇全新的 Experiment：题目、数据、Study 面板全收起，直接写代码（快捷键 X）"><b>快速实验</b></button>
       <a class="vbtn" id="progressLink" href="progress.html" title="从 BPL Series 工作区到独立站的构建日志"><b><span class="lblFull">进展日志</span><span class="lblShort" data-i18n-ignore>日志</span></b></a>
       <!-- 读态专用：回到分享库网页（share.html）。手机上那个打开本地分享库的按钮在读态里没有意义，
@@ -1675,7 +1675,7 @@
 
   <section class="quickStartEn" id="quickStartEn" hidden>
     <div class="qsHead"><h2>English quick start</h2><button type="button" class="qsClose" id="quickStartClose" title="隐藏快速开始（快捷键 Q）" aria-label="隐藏快速开始">×</button></div>
-    <p>This is a personal Advent of Code notebook. The buttons and hints are English; problem text, samples, code and your notes stay exactly as you wrote them.</p>
+    <p>This is a personal 汉字 BPL notebook. The buttons and hints are English; problem text, samples, code and your notes stay exactly as you wrote them.</p>
     <ol>
       <li>Click <b>New level</b>, or choose a folder, to start your own level.</li>
       <li>Write or paste your problem, sample and input; use pure-symbol BPL in the code cells.</li>
@@ -1704,11 +1704,11 @@
 
   <section class="panel" id="problemPanel">
     <div class="panelhead">
-      <div class="panelTabs" role="tablist" aria-label="AOC / Experiment" data-i18n-ignore>
-        <button type="button" class="panelTab on" id="paneTabAoc" role="tab" aria-selected="true" title="AoC 关卡：题目、样例 s、完整输入 d、Study 代码格">AOC</button>
-        <button type="button" class="panelTab" id="paneTabExp" role="tab" aria-selected="false" title="自由实验：只有 Experiment 代码框，没有题目、数据格、Study 格">Experiment</button>
+      <div class="panelTabs" role="tablist" aria-label="Experiment / AOC" data-i18n-ignore>
+        <button type="button" class="panelTab on" id="paneTabExp" role="tab" aria-selected="true" title="自由实验：只有 Experiment 代码框，没有题目、数据格、Study 格">Experiment</button>
+        <button type="button" class="panelTab" id="paneTabAoc" role="tab" aria-selected="false" title="AoC 关卡：题目、样例 s、完整输入 d、Study 代码格">AOC</button>
       </div>
-      <span class="hint" id="paneHint">URL 只记来源 · 中文题面 / 样例 / 完整输入都只存本机</span>
+      <span class="hint" id="paneHint">只有 Experiment 代码框 · 没有题目 / 数据 / Study</span>
     </div>
     <div class="dataBody problemBody" id="paneAoc">
       <!-- 题目库那一行已经撤掉：建关卡只走下面「我的关卡」＋「文件夹」，
@@ -1784,6 +1784,7 @@
         <button type="button" class="miniBtn" id="expFolderSave" disabled title="把当前 Experiment 写成 .exp.md 放进文件夹">写入文件夹</button>
         <button type="button" class="miniBtn" id="expFolderScan" disabled title="扫描文件夹里的 .exp.md，读进 Experiment 列表">扫描 .exp.md</button>
         <button type="button" class="miniBtn" id="expDiskCheck" disabled title="只比当前这一篇：文件夹里的 .exp.md 变了就问你载不载入；按 ⌘R 刷新后也会自动比一次">比对磁盘</button>
+        <button type="button" class="miniBtn" id="expFolderLoadAll" disabled title="把扫到的所有 .exp.md 一次性并排加载进页面，几篇就并排几格">全部加载</button>
         <span class="docFolderStatus" id="expFolderStatus">文件夹未绑定</span>
       </div>
       <div class="problemBar docBar storageBar">
@@ -1864,7 +1865,7 @@
     <span class="qlbSpacer"></span>
     <button type="button" id="quickLabSave" title="把这一篇存进浏览器草稿（写的时候也会自动存，这一下是手动确认）">保存草稿</button>
     <button type="button" id="quickLabWorkbench" title="把 AOC / Experiment 工作台展开（题目、文件夹、导出都在那里）">展开工作台</button>
-    <button type="button" id="quickLabExit" title="收起这条横幅，回到 AoC 解题的界面">回 AoC 解题</button>
+    <button type="button" id="quickLabExit" title="收起这条横幅，回到 AOC 工作台的界面">退出快速实验</button>
   </div>
 
   <div class="labhead" id="aocDataHead" hidden>
@@ -1951,7 +1952,7 @@
 <div class="modal" id="aocModal" aria-hidden="true">
   <div class="modalBox aocModalBox" role="dialog" aria-modal="true" aria-labelledby="aocTitle">
     <div class="modalHead">
-      <h3 id="aocTitle">Advent of Code 原始输入</h3>
+      <h3 id="aocTitle">题目原始输入</h3>
       <button type="button" id="aocClose" aria-label="关闭">×</button>
     </div>
     <div class="modalBody">
@@ -2171,11 +2172,11 @@
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
 <script src="kb/kb.js?v=0.1.223"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
-<script src="kb/step_lang.js?v=0.1.146"></script>
+<script src="kb/step_lang.js?v=0.1.147"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
-<script src="kb/step_panel.js?v=0.1.253"></script>
+<script src="kb/step_panel.js?v=0.1.255"></script>
 <script src="kb/help_zh.js?v=0.1.254"></script>
-<script src="kb/tree_view.js?v=0.1.245"></script>
+<script src="kb/tree_view.js?v=0.1.247"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
@@ -2430,7 +2431,7 @@ function applyI18n(root = document.body){
   }
   translateAttrsAll();
   if(window.DVKB && window.DVKB.paint) window.DVKB.paint();
-  document.title = I18N_LOCALE === 'en' ? 'Advent of Code · BPL' : 'Advent of Code · 汉字 BPL';
+  document.title = '汉字 BPL';
 }
 function scheduleI18n(){
   if(I18N_LOCALE !== 'en') return;
@@ -3481,7 +3482,7 @@ async function loadCatalog(){
   const res = await fetch('data_analysis/catalog.json', { cache:'no-store' });
   if(!res.ok) throw new Error('取不到 data_analysis/catalog.json');
   S.catalog = await res.json();
-  if($('#catalogSub') && S.catalog.subtitle) $('#catalogSub').textContent = '· Advent of Code · ' + S.catalog.subtitle;
+  if($('#catalogSub') && S.catalog.subtitle) $('#catalogSub').textContent = '· 汉字 BPL · ' + S.catalog.subtitle;
   renderTypes();
 }
 function dataPath(group, item){
@@ -4033,6 +4034,8 @@ function renderExpDocList(){
   ['expDocSave','expDocRename','expDocExport','expDocDelete'].forEach(id => { const b = $('#' + id); if(b) b.disabled = !cur; });
   const saveBtn = $('#expFolderSave');
   if(saveBtn) saveBtn.disabled = !cur || !S.folderHandle || S.demoActive;
+  const loadAllBtn = $('#expFolderLoadAll');
+  if(loadAllBtn) loadAllBtn.disabled = !docs.length || S.demoActive;
   const status = $('#expDocStatus');
   if(status){
     if(cur){
@@ -4164,6 +4167,40 @@ async function stackExperimentDoc(doc, opts = {}){
     toast(`已接上第 ${rows.length} 格（${doc.title}）；这是一篇新的「${title}」，原来那几篇一个字都没动。`, false);
   }
   return true;
+}
+/* 一次性把列表里所有 Experiment 并排接进页面：第一篇打开，其余依次接在后面。
+   走的是和下拉逐篇选同一套拼装逻辑；每篇原来的文件一个字都不动。 */
+async function loadAllExperiments(){
+  const docs = expDocs();
+  if(!docs.length){ toast('还没有 Experiment；先扫描 .exp.md 或导入一篇。', true); return; }
+  const full = [];
+  for(const d of docs){
+    const doc = await readUserDocAsync(d.id);
+    if(doc && doc.expOnly) full.push(doc);
+  }
+  if(!full.length) return;
+  const pageIsExp = !!(S.problem && S.problem.isExperiment) && !S.demoActive;
+  const liveRows = (S.rows || []).filter(r => !r.study);
+  const blankPage = liveRows.length <= 1
+    && !liveRows.some(r => String((typeof fullCode === 'function' ? fullCode(r, 'zh') : '') || '').trim());
+  if(!pageIsExp && S.currentDocId && !S.demoActive && !confirmLeaveCurrentDoc()) return;
+
+  const liveUids = new Set((S.rows || []).filter(r => !r.study && r.expUid).map(r => String(r.expUid)));
+  const pending = full.filter(doc => !liveUids.has(String(doc.id))
+    && !(doc.rows || []).some(r => liveUids.has(String(r.expUid || ''))));
+  if(!pending.length){ toast('这些 Experiment 已经都在页面上了。', false); return; }
+
+  if(pageIsExp && liveRows.length > 0 && !blankPage){
+    for(const doc of pending){ await stackExperimentDoc(doc, { quiet:true }); }
+  }else{
+    await openUserDoc(pending[0]);
+    for(const doc of pending.slice(1)){ await stackExperimentDoc(doc, { quiet:true }); }
+  }
+  setPaneTab('exp');
+  renderExpDocList();
+  renderDocList();
+  const n = (S.rows || []).filter(r => !r.study).length;
+  toast(`已全部加载 ${pending.length} 篇，页面上并排 ${n} 格。`, false);
 }
 async function renameExperimentDoc(){
   if(!S.currentDocId) return false;
@@ -6611,6 +6648,13 @@ function setQuickLab(on){
     QUICK_LAB_DISPLAY = null;
   }
   S.quickLab = onNow;
+  /* 顶栏那个「快速实验」按钮也要跟着亮：顶栏现在没有「AoC 解题」按钮了，
+     亮着的这个就是「你现在站在哪」，不亮就等于没告诉你状态。 */
+  const qb = $('#quickLabBtn');
+  if(qb){
+    qb.classList.toggle('on', onNow);
+    if(onNow) qb.setAttribute('aria-current', 'page'); else qb.removeAttribute('aria-current');
+  }
 }
 function quickLabEditorRec(){
   const rows = (S.rows || []).filter(r => r && r.row && r.row.isConnected && !r.study
@@ -6644,7 +6688,7 @@ async function openQuickLab(opts = {}){
   if(!reuse) await createExperimentDoc({ quick:true, quiet:true, title:quickLabTitle() });
   setPaneTab('exp');
   setQuickLab(true);
-  if(!reuse){
+  if(!reuse && !opts.silent){
     toast('新实验开好了：其他面板都收起，直接写代码。', false);
   }
   requestAnimationFrame(focusQuickLabEditor);
@@ -6653,7 +6697,7 @@ async function openQuickLab(opts = {}){
 function exitQuickLab(){
   setQuickLab(false);
   setPaneTab('aoc');
-  try{ toast('已回到 AoC 解题。', false); }catch(e){}
+  try{ toast('已退出快速实验。', false); }catch(e){}
 }
 async function openQuickLabFromLocation(){
   let quick = false;
@@ -6667,6 +6711,24 @@ async function openQuickLabFromLocation(){
   /* 把 ?quick=1 从地址栏抹掉：刷新页面时回到普通站点（接着看刚才那篇），
      不会因为地址里还挂着 quick=1 又生一篇空的。 */
   try{ history.replaceState(null, '', location.pathname); }catch(e){}
+}
+/* ── 打开网站就站在「快速实验」上 ──────────────────────────────
+   顶栏现在只剩「快速实验 / 进展日志」两个按钮，快速实验就是默认视图。
+   当前已经站在一篇 Experiment 上就接着用它（刷新不会把你切走），
+   否则复用 / 新建一篇空白实验。只读分享页和各种带 hash 的入口不抢。 */
+async function enterQuickLabByDefault(){
+  try{
+    if(document.body.classList.contains('readonly-deck')) return;
+    if(location.hash && location.hash.length > 1) return;
+    const cur = S.currentDocId ? (S.userDocs || []).find(d => d.id === S.currentDocId) : null;
+    if(cur && cur.expOnly){
+      setPaneTab('exp');
+      setQuickLab(true);
+      requestAnimationFrame(focusQuickLabEditor);
+      return;
+    }
+    await openQuickLab({ silent:true });
+  }catch(e){ try{ console.warn('enterQuickLabByDefault failed', e); }catch(_){} }
 }
 async function openUserDoc(doc, opts = {}){
   if(!doc || !doc.problem) throw new Error('关卡文件缺少题目。');
@@ -15732,9 +15794,11 @@ async function boot(){
   });
   const expScan = $('#expFolderScan');
   if(expScan) expScan.addEventListener('click', () => scanFolderExperiments());
+  const expLoadAll = $('#expFolderLoadAll');
+  if(expLoadAll) expLoadAll.addEventListener('click', () => loadAllExperiments().catch(err => toast('全部加载失败：' + (err.message || err), true)));
   const expClean = $('#expCleanup');
   if(expClean) expClean.addEventListener('click', () => clearExpDrafts().catch(e => toast('清空实验草稿失败：' + (e.message || e), true)));
-  setPaneTab('aoc');
+  setPaneTab('exp');
   $('#docShare').addEventListener('click', openShareModal);
   $('#docHistory').addEventListener('click', openShareHistory);
   $('#shareHistoryInline').addEventListener('click', openShareHistory);
@@ -16242,7 +16306,7 @@ async function importExperimentFromHash(){
   try{ history.replaceState(null, '', viaQuick ? location.pathname : location.pathname + location.search); }catch(e){}
 }
 
-boot().then(importExperimentFromHash).then(openQuickLabFromLocation).catch(() => {});
+boot().then(importExperimentFromHash).then(openQuickLabFromLocation).then(enterQuickLabByDefault).catch(() => {});
 </script>
 <div class="searchWrap" id="searchWrap" role="dialog" aria-label="搜索关卡" aria-hidden="true" hidden>
   <div class="searchHead">
@@ -16398,5 +16462,8 @@ boot().then(importExperimentFromHash).then(openQuickLabFromLocation).catch(() =>
   else boot();
 })();
 </script>
+<footer class="siteIcp" style="position:relative;z-index:5;text-align:center;padding:22px 16px 30px;font-size:13px;line-height:1.9;color:#7c7568;background:#f3efe5;border-top:1px solid #d8d0bf">
+  <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" style="color:#7c7568;text-decoration:none;border-bottom:1px solid #c9c1b0">京ICP备2026085851号</a>
+</footer>
 </body>
 </html>

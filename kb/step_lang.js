@@ -4,7 +4,8 @@ window.AOC_BILINGUAL = (() => {
   'use strict';
   const HZM = (typeof HZMAP !== 'undefined' ? HZMAP : null) || window.HZMAP || {};
   const HZB = (typeof HZBOOK !== 'undefined' ? HZBOOK : null) || window.HZBOOK || {};
-  const PHRASES = { '倒置': '⌽₀', '倒': '⌽₀', '纵': '⌽₀', '縱': '⌽₀', '单': 'ˢ', '單': 'ˢ' };
+  // ⌽₀ 的官方汉字是「转₀」；倒/倒置/纵/縱 是早先自造的别名，已删掉，倒字留作自定义函数名
+  const PHRASES = { '单': 'ˢ', '單': 'ˢ' };
   const HZ_KEYS = Object.keys(HZM).filter(k => k.length > 1).sort((a, b) => b.length - a.length);
   const SYM_KEYS = Object.keys(HZB).filter(k => k.length > 1).sort((a, b) => b.length - a.length);
 
