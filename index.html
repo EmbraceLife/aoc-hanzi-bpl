@@ -49,6 +49,10 @@
     flex:0 0 auto}
   .ghLink:hover{color:#fff;background:var(--ink);border-color:var(--ink);text-decoration:none}
   .ghLink svg{width:16px;height:16px;display:block}
+  .aboutLink{display:inline-flex;align-items:center;justify-content:center;height:29px;padding:0 11px;
+    border:1px solid var(--line);border-radius:999px;color:var(--ink);background:rgba(255,255,255,.72);
+    flex:0 0 auto;font-size:12px;white-space:nowrap}
+  .aboutLink:hover{color:#fff;background:var(--ink);border-color:var(--ink);text-decoration:none}
   .quickStartEn{background:#fffdf8;border:1px solid var(--line);border-left:4px solid var(--accent);
     border-radius:12px;padding:14px 18px;margin:0 0 16px;font-size:13.5px;line-height:1.65;color:#4f4a43}
   .quickStartEn h2{font-size:16px;margin:0 0 6px;color:var(--ink)}
@@ -695,10 +699,18 @@
   .codePane[data-lang="zh"] .paneHead{background:#2a2319}
   .paneName{font:11px/1 var(--mono);letter-spacing:.08em;color:#e4d8c2;white-space:nowrap}
   .bplColorPick{position:relative;display:inline-flex;align-items:center;vertical-align:-2px;margin:0 2px}
-  .bplColorSel{appearance:none;-webkit-appearance:none;border:1px solid #5c5241;border-radius:999px;background:#332c22;
-    color:var(--bpl-zh);font:10px/1.4 var(--mono);padding:2px 19px 2px 7px;cursor:pointer;outline:none;max-width:92px}
+  .bplColorSel{display:inline-flex;align-items:center;gap:5px;border:1px solid #5c5241;border-radius:999px;background:#332c22;
+    color:var(--bpl-zh);font:10px/1.4 var(--mono);padding:2px 9px 2px 7px;cursor:pointer;outline:none;max-width:96px}
   .bplColorSel:hover,.bplColorSel:focus{border-color:#8a7656;background:#3d3427}
-  .bplColorCaret{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:9px;color:#bfae93;pointer-events:none}
+  .bplSwatch{width:10px;height:10px;border-radius:50%;flex:0 0 auto;display:inline-block;border:1px solid rgba(255,255,255,.18)}
+  .bplColorCaret{font-size:9px;color:#bfae93;pointer-events:none}
+  .bplColorMenu{position:fixed;z-index:60;margin:0;padding:4px;list-style:none;min-width:124px;
+    background:#2b251c;border:1px solid #5c5241;border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.45)}
+  .bplColorMenu[hidden]{display:none}
+  .bplColorMenu li{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:7px;cursor:pointer;color:#f0e6d2;font:11px/1.3 var(--mono)}
+  .bplColorMenu li:hover{background:#3d3427}
+  .bplColorMenu li[aria-selected="true"]{background:#4a3d28}
+  .bplColorMenu li .bplSwatch{width:11px;height:11px}
   .codePane[data-lang="zh"] .paneName{color:#f0d9a8}
   .paneHint{font-size:10px;line-height:1.35;color:#9c927f;white-space:nowrap;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
   .paneHint::-webkit-scrollbar{display:none}
@@ -1602,6 +1614,7 @@
       <span class="pill" id="bplState"><span class="dot"></span>BPL 引擎准备中</span>
       <span class="pill kbver" id="kbState" title="界面脚本版本（kb/*.js）：对不上就是浏览器在用旧缓存">kb …</span>
       <a class="ghLink" href="https://github.com/EmbraceLife/aoc-hanzi-bpl" target="_blank" rel="noopener noreferrer" title="GitHub · EmbraceLife/aoc-hanzi-bpl" aria-label="GitHub public repository"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.08-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.32.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.9 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <a class="aboutLink" href="about.html" title="关于我 · Kenny 深度碎片">关于</a>
     </div>
   </header>
 
@@ -2641,7 +2654,17 @@ function bplColorById(id){
   return BPL_COLORS.find(c => c.id === id) || BPL_COLORS[0];
 }
 function bplColorSelectHtml(){
-  return `<span class="bplColorPick"><select class="bplColorSel" aria-label="选择 BPL 符号颜色" title="选一个颜色：BPL 符号换色，自定义函数自动换成配套色">${BPL_COLORS.map(c => `<option value="${c.id}" style="color:${c.hex}"${c.id === BPL_COLOR ? ' selected' : ''}>● ${c.label}</option>`).join('')}</select><span class="bplColorCaret">▾</span></span>`;
+  const cur = bplColorById(BPL_COLOR);
+  const items = BPL_COLORS.map(c => `
+    <li role="option" data-id="${c.id}" aria-selected="${c.id === cur.id}">
+      <span class="bplSwatch" style="background:${c.hex}"></span><span class="bplColorOptLabel">${c.label}</span>
+    </li>`).join('');
+  return `<span class="bplColorPick" data-color="${cur.id}">
+    <button type="button" class="bplColorSel" aria-haspopup="listbox" aria-label="选择 BPL 符号颜色" title="选一个颜色：BPL 符号换色，自定义函数自动换成配套色">
+      <span class="bplSwatch" style="background:${cur.hex}"></span><span class="bplColorLabel">${cur.label}</span><span class="bplColorCaret">▾</span>
+    </button>
+    <ul class="bplColorMenu" role="listbox" hidden>${items}</ul>
+  </span>`;
 }
 function readBplColor(){
   try{ return bplColorById(localStorage.getItem(BPL_COLOR_KEY) || '').id; }catch(e){ return 'rose'; }
@@ -2651,19 +2674,61 @@ function applyBplColor(id, opts = {}){
   BPL_COLOR = c.id;
   document.documentElement.style.setProperty('--bpl-zh', c.hex);
   document.documentElement.style.setProperty('--bpl-fn', c.fn);
-  document.querySelectorAll('.bplColorSel').forEach(sel => {
-    sel.value = c.id;
-    sel.style.color = c.hex;
-    sel.title = `BPL 符号颜色：${c.label}；自定义函数：${c.fnLabel}（点一下换色）`;
+  document.querySelectorAll('.bplColorPick').forEach(pick => {
+    const sw = pick.querySelector('.bplColorSel .bplSwatch');
+    if(sw) sw.style.background = c.hex;
+    const lab = pick.querySelector('.bplColorLabel');
+    if(lab) lab.textContent = c.label;
+    pick.title = `BPL 符号颜色：${c.label}；自定义函数：${c.fnLabel}（点一下换色）`;
+  });
+  document.querySelectorAll('.bplColorMenu li').forEach(li => {
+    li.setAttribute('aria-selected', String(li.dataset.id === c.id));
   });
   if(opts.save !== false){
     try{ localStorage.setItem(BPL_COLOR_KEY, c.id); }catch(e){}
   }
   return c;
 }
+function closeBplColorMenus(){
+  document.querySelectorAll('.bplColorMenu').forEach(m => { m.hidden = true; });
+}
+function placeBplMenu(trigger, menu){
+  const r = trigger.getBoundingClientRect();
+  const mw = menu.offsetWidth || 124;
+  const mh = menu.offsetHeight || 150;
+  let left = r.left;
+  if(left + mw > window.innerWidth - 8) left = Math.max(8, window.innerWidth - mw - 8);
+  let top = r.bottom + 4;
+  if(top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+  document.body.appendChild(menu);
+}
+function wireBplColorPick(pick){
+  const trigger = pick.querySelector('.bplColorSel');
+  const menu = pick.querySelector('.bplColorMenu');
+  if(trigger && menu){
+    trigger.addEventListener('click', e => {
+      e.stopPropagation();
+      const wasOpen = !menu.hidden;
+      closeBplColorMenus();
+      if(!wasOpen){ placeBplMenu(trigger, menu); menu.hidden = false; }
+    });
+  }
+  pick.querySelectorAll('.bplColorMenu li').forEach(li => {
+    li.addEventListener('click', e => {
+      e.stopPropagation();
+      applyBplColor(li.dataset.id);
+      closeBplColorMenus();
+    });
+  });
+}
+window.addEventListener('scroll', closeBplColorMenus, true);
+window.addEventListener('resize', closeBplColorMenus);
 applyBplColor(readBplColor(), { save:false });
-document.addEventListener('change', e => {
-  if(e.target && e.target.matches && e.target.matches('.bplColorSel')) applyBplColor(e.target.value);
+document.addEventListener('click', e => {
+  if(e.target && e.target.closest && e.target.closest('.bplColorPick')) return;
+  closeBplColorMenus();
 });
 
 
@@ -8431,12 +8496,12 @@ async function loadSharedFromQuery(){
    本地/阿里云上先取站点静态目录 user_levels/；取不到（比如 GitHub Pages 没带关卡内容）
    再回落公开学习仓库的 raw 文件。路径白名单只认这两个文件夹。 */
 const JOURNEY_RAW_BASE = 'https://raw.githubusercontent.com/EmbraceLife/bpl-learning-journey/main/';
-const JOURNEY_REL_RE = /^user_levels\/(bpl_experiments|bpl_repo_exp|bpl_hanzi_advantages|Iverson_arithmetic)\/[^/]+\.exp\.md$/i;
-const JOURNEY_LABELS = { bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例', bpl_hanzi_advantages:'汉字优势', Iverson_arithmetic:'算术课本' };
+const JOURNEY_REL_RE = /^user_levels\/[^/]+\/[^/]+\.exp\.md$/i;
+const JOURNEY_LABELS = { '01-learn-from-public-bpl-repo':'从官方 BPL 仓库学', bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例', bpl_hanzi_advantages:'汉字优势', Iverson_arithmetic:'算术课本' };
 
 function journeyRelSafe(rel){
   const r = String(rel || '').trim();
-  if(!JOURNEY_REL_RE.test(r)) throw new Error('笔记路径不合法：' + r);
+  if(!JOURNEY_REL_RE.test(r) || r.includes('..')) throw new Error('笔记路径不合法：' + r);
   return r;
 }
 
@@ -8482,7 +8547,7 @@ async function loadJourneyFolder(folder, files){
     rows.push(...journeyRowsFromExp(exp));
   }
   if(!rows.length) throw new Error('这个文件夹里没有可读的代码格。');
-  const label = JOURNEY_LABELS[folder] || folder;
+  const label = JOURNEY_LABELS[folder] || folder.replace(/^\d+[-_]/, '');
   const title = `${label} · ${rows.length} 格`;
   const doc = {
     v:1, id:(lastExp && lastExp.id) || newUserDocId(), no:nextUserDocNo(),
@@ -13032,9 +13097,9 @@ function addRow(opts = {}){
   rec.ta = rec.tas.bpl;
   Object.values(rec.tas).forEach(ta => { ta._lineRec = rec; });
   wireHoverResultCard(row.querySelector('.resCard'));
-  row.querySelectorAll('.bplColorSel').forEach(sel => {
-    sel.addEventListener('pointerdown', e => e.stopPropagation());
-    sel.addEventListener('click', e => e.stopPropagation());
+  row.querySelectorAll('.bplColorPick').forEach(pick => {
+    pick.addEventListener('pointerdown', e => e.stopPropagation());
+    wireBplColorPick(pick);
   });
   Object.keys(rec.tas).forEach(l => {
     rec.comments[l] = topComments[l];

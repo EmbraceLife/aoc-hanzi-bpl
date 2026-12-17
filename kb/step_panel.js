@@ -1647,6 +1647,23 @@ window.AOC_STEP = (() => {
       // 赋值行里可能有多个「出是」（⎕← / □←）。它们是打印副作用，不是值；
       // 逐步求值前必须抹掉，否则 call 片段会变成“+\⎕←每步距离”，整段 eval 失败。
       const fmt = s => String(s).replace(/[⎕□]←/g, ' ');
+      /* 取一个节点在用户原始写法里的那段源码（汉字/符号原样保留）。 */
+      const armSrc = nd => (rawOf(nd.span) || cps.slice(nd.span[0], nd.span[1]).join('')).trim();
+      /* 胳膊（裸动词碎片）单独成一步：拼上整句实参喂给引擎；啃不动就兜底隐藏。
+         fork 的左右支、承（atop）的内层都走这一条。 */
+      const pushArmStep = (arm, side, args) => {
+        if (!arm || !arm.span) return;
+        const armCand = closeOpen(fmt(stripPrints(armSrc(arm) + (args ? ' ' + args : ''))));
+        try {
+          const value = walk.eval(prefix + engineCode(armCand));
+          const display = displayOf(walk, armCand, value);
+          steps.push({ node: arm, arm: side, value, display, ran: bare(armCand), span: arm.span });
+        } catch (e) {
+          const text2 = displayViaRun(walk, armCand);
+          if (text2) steps.push({ node: arm, arm: side, value: undefined, display: text2, ran: bare(armCand), span: arm.span });
+          else steps.push({ node: arm, arm: side, hide: true, span: arm.span });
+        }
+      };
       const exprText = fmt(cps.slice(exprSpan[0], exprSpan[1]).join(''));
       const rawText = rawOf([st, en]) || text;
       const rawExprText = rawOf(exprSpan) ? fmt(rawOf(exprSpan)) : exprText;
@@ -1725,6 +1742,22 @@ window.AOC_STEP = (() => {
            所以交给引擎的这段先把打印记号抹成等长空格：位置一一对得上，值照样算。 */
         const candSym = closeOpen(ctSym), ran = bare(candSym);
         const cand = closeOpen(fmt(stripPrints(ctRaw != null ? ctRaw : ctSym)));
+        /* 分叉（fork）：先把左、右两支胳膊各自喂上实盘算出来，再交给中间算子合。 */
+        const fork = (c.fn && c.fn.k === 'fork') ? c.fn : null;
+        if (fork) {
+          const args = c.right ? armSrc(c.right) : '';
+          pushArmStep(fork.l, 'l', args);
+          pushArmStep(fork.r, 'r', args);
+        }
+        /* 承（∘ 流水线）：先做内层右胳膊（数ₐ），再由外层整步出最终结果。
+           规划器里它可能记成 derived(∘) 用 R 装内层，也可能记成 atop 用 g 装内层。 */
+        let atopInner = null;
+        if (c.fn && c.fn.k === 'derived' && c.fn.op === '∘') atopInner = c.fn.R;
+        else if (c.fn && c.fn.k === 'atop') atopInner = c.fn.g;
+        if (atopInner) {
+          const args = c.right ? armSrc(c.right) : '';
+          pushArmStep(atopInner, 'in', args);
+        }
         try {
           const value = walk.eval(prefix + engineCode(cand));
           const display = displayOf(walk, cand, value);
@@ -2647,13 +2680,15 @@ window.AOC_STEP = (() => {
       const join = !!s.join;
       const fnText = (!join && n && n.fn && n.fn.span) ? cps.slice(n.fn.span[0], n.fn.span[1]).join('') : '';
       const gl = join ? '' : gloss(n, cps);
+      /* 分叉胳膊 / 承内层单独成步：左支 / 右支 / 内层。 */
+      const armLabel = s.arm === 'l' ? '左支' : s.arm === 'r' ? '右支' : s.arm === 'in' ? '内层' : null;
       const b = box || s.span;
       const symSpan = [b[0] - noff, b[1] - noff];
       const span = sameLen ? symSpan : null;
       parent.append(stepRow(
         codeCells(hzStr, span), codeCells(symStr, symSpan),
         (join || gl === fnText) ? '' : fnText,
-        join ? '把这几项并成一个数列' : `${gl} · ${n.left ? '双目' : '单目'}`,
+        join ? '把这几项并成一个数列' : (armLabel ? `${armLabel} · ${gl}` : `${gl} · ${n.left ? '双目' : '单目'}`),
         cv, meta, Array.from(hzStr).length, Array.from(symStr).length));
     };
 

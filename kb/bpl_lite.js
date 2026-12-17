@@ -1443,6 +1443,9 @@ const PRIMFN = {}; for (const g of FNGLYPHS) PRIMFN[g] = primFn(g);
 
 // ---------- tokenizer ----------
 const SUBS = '₀₁₂₃₄₅₆₇₈₉', SUPS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/* 动词后面的字母下标（ₐ 小数个数、ₓ 整数个数…）是动词修饰记号，不是变量名。
+   规划器只借它认形状，真正求值仍交真引擎；这里把它吸进前一个动词，不另立节点。 */
+const LETTER_SUBS = 'ₐₓᵣⱼₑₛₕₚ';
 /* 0.1.87 起官方换了写法：⌽₀ 取代 ⊖，ι/ρ/α/ω/⊛ 取代 ⍳/⍴/⍺/⍵/⍟。逐步面板内部仍用老写法，
    读进来时换名，span 的长度不变，红框才能对得准。 */
 const GLYPH_ALIAS = { 'ι': '⍳', 'ρ': '⍴', 'α': '⍺', 'ω': '⍵', '⊛': '⍟', '◇': '⋄' };
@@ -1547,6 +1550,11 @@ function tokenize(cps, i0, close) {
     if (LENIENT && PLAN_MOPS.includes(c)) { push({ type: 'mop', v: c, s, e: i + 1 }); i++; continue; }
     if (LENIENT && PLAN_DOPS.includes(c)) { push({ type: 'dop', v: c, s, e: i + 1 }); i++; continue; }
     if (UNSUP_GLYPHS[c]) err('UNSUPPORTED', `${UNSUP_GLYPHS[c]} isn't covered by this explainer yet`);
+    if (LETTER_SUBS.includes(c)) {
+      /* 动词修饰下标：跟在动词/算子后面，规划器不当成名字。 */
+      push({ type: 'mod', v: c, s, e: i + 1 });
+      i++; continue;
+    }
     if (isLetter(c)) {
       let j = i, name = '';
       while (j < cps.length) {
@@ -1650,6 +1658,12 @@ function runNode(toks, env, P) {
       continue;
     }
     if (t.type === 'dop' && t.v === '.' && items.length && items[items.length - 1].kind === 'S' && toks[ti + 1] && toks[ti + 1].type === 'name') err('UNSUPPORTED', "record fields (T.name) aren't covered by this explainer yet");
+    if (t.type === 'mod') {
+      /* 动词修饰下标吸进前一个节点，跨度一并拉长，红框才对得准。 */
+      const prev = items[items.length - 1];
+      if (prev) prev.span[1] = t.e;
+      continue;
+    }
     if (t.type === 'sub' || t.type === 'sup') {
       const prev = items[items.length - 1];
       if (!prev) err('SYNTAX', 'a script needs something before it');
