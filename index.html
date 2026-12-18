@@ -808,7 +808,7 @@
   .codePane[data-lang="bpl"] .codePaint{display:block}
   /* 代码区不折行：一条逻辑行永远只占一条视觉行，超宽就横向滚动。
      绘制层必须和 textarea 一样“不折”，否则两层字会错位。 */
-  .codePaintInner{display:block;box-sizing:border-box;width:100%;padding:10px 14px 11px 76px;
+  .codePaintInner{display:block;box-sizing:border-box;width:100%;padding:10px 14px 11px 100px;
     font:18px/1.75 var(--mono);tab-size:2;white-space:pre;overflow-wrap:normal;word-break:normal;color:var(--codeink);will-change:transform}
   .codePaint .bplzh{color:var(--bpl-zh);text-shadow:0 0 8px color-mix(in srgb, var(--bpl-zh) 34%, transparent)}
   .codePaint .bplfn{color:var(--bpl-fn);text-shadow:0 0 6px color-mix(in srgb, var(--bpl-fn) 22%, transparent)}
@@ -836,13 +836,13 @@
   .bpl3dBtn .b3Label{display:block;width:100%;color:#d8cbb7;font-size:11px;line-height:1.35;white-space:normal;text-align:left}
   /* 不透明底：代码横向滚动时，文字会从行号列底下经过，这里必须挡住，
      否则数字和滑动中的字会叠在一起。颜色仍然是原来那层 16% 黑的观感。 */
-  .lineNums{position:absolute;left:0;top:0;bottom:0;width:64px;overflow:hidden;pointer-events:none;z-index:2;
+  .lineNums{position:absolute;left:0;top:0;bottom:0;width:86px;overflow:hidden;pointer-events:none;z-index:2;
     background:linear-gradient(rgba(0,0,0,.16),rgba(0,0,0,.16)),var(--code);border-right:1px solid rgba(255,255,255,.055);
     /* 行号列 64px，代码从 76px 起；中间这 12px 也要挡一下，别让横滚的字露出来。 */
     box-shadow:12px 0 0 var(--code)}
   .codePane[data-lang="zh"] .lineNums{background:linear-gradient(rgba(0,0,0,.16),rgba(0,0,0,.16)),#241f17;box-shadow:12px 0 0 #241f17}
   .lineNumsInner{padding:10px 0 11px;will-change:transform}
-  .lineNumsInner span{display:grid;grid-template-columns:22px 1fr;align-items:start;height:31.5px;line-height:31.5px;text-align:right;padding-right:9px;
+  .lineNumsInner span{display:grid;grid-template-columns:22px 22px 1fr;align-items:start;height:31.5px;line-height:31.5px;text-align:right;padding-right:9px;
     font:11px/31.5px var(--mono);color:#796f5f;font-variant-numeric:tabular-nums}
   .lineNumber{font:11px/31.5px var(--mono);font-style:normal;text-align:right}
   .codePane[data-lang="zh"] .lineNumsInner span{color:#8b7b62}
@@ -850,6 +850,11 @@
     width:19px;height:31.5px;padding:0;margin:0;cursor:pointer;font:12px/31.5px var(--mono);text-align:left}
   .lineCommentMark:hover,.lineCommentMark:focus{opacity:1;color:#ffb07a;outline:none}
   .lineCommentMark.has{opacity:1;color:#e8b34b}
+  .cardSlot{width:22px}
+  .cardLineMark{pointer-events:auto;border:0;background:transparent;color:#8b7b62;opacity:.5;
+    width:22px;height:31.5px;padding:0;margin:0;cursor:pointer;font:12px/31.5px var(--mono);text-align:center}
+  .cardLineMark:hover,.cardLineMark:focus{opacity:1;color:#ffb07a;outline:none}
+  .cardLineMark.on{opacity:1;color:#e8b34b}
   .lineCommentPop{position:fixed;left:0;top:0;width:420px;height:154px;min-height:112px;z-index:60;display:flex;flex-direction:column;
     background:#2b2721;border:1px solid #fffdf8;border-radius:10px;box-shadow:0 18px 44px rgba(0,0,0,.58);overflow:hidden}
   .lineCommentResize{position:absolute;right:2px;bottom:2px;width:20px;height:20px;z-index:18;cursor:ns-resize;touch-action:none}
@@ -890,7 +895,7 @@
   .lineCommentPreview hr{border:0;border-top:1px solid #4b3f2f;margin:.9em 0}
   .lineCommentPreview del{opacity:.72}
   textarea.code{position:relative;z-index:1;display:block;width:100%;box-sizing:border-box;border:0;outline:none;resize:none;background:var(--code);color:var(--codeink);
-    font:18px/1.75 var(--mono);padding:10px 14px 11px 76px;min-height:112px;tab-size:2;white-space:pre;overflow-wrap:normal;word-break:normal;overflow-x:auto;overflow-y:auto;scrollbar-width:thin}
+    font:18px/1.75 var(--mono);padding:10px 14px 11px 100px;min-height:112px;tab-size:2;white-space:pre;overflow-wrap:normal;word-break:normal;overflow-x:auto;overflow-y:auto;scrollbar-width:thin}
   textarea.code::-webkit-scrollbar{height:8px;width:8px}
   textarea.code::-webkit-scrollbar-thumb{background:#4c463b;border-radius:6px}
   textarea.code::-webkit-scrollbar-track{background:transparent}
@@ -1562,6 +1567,7 @@
   .readonly-deck .codeFoot,
   .readonly-deck .studyNote,
   .readonly-deck .lineCommentMark{display:none!important}
+  .readonly-deck .cardLineMark{display:none!important}
   .readonly-deck .lineNumsInner span{grid-template-columns:0 minmax(0,1fr)}
   .readonly-deck .lineNums{width:52px}
   .readonly-deck .lineNumsInner{padding-right:0}
@@ -1624,6 +1630,7 @@
            打开网站默认就站在这里，所以它现在是最左边的第一个按钮。 -->
       <button type="button" class="vbtn quickLab" id="quickLabBtn" title="一键开一篇全新的 Experiment：题目、数据、Study 面板全收起，直接写代码（快捷键 X）"><b>快速实验</b></button>
       <a class="vbtn" id="progressLink" href="progress.html" title="从 BPL Series 工作区到独立站的构建日志"><b><span class="lblFull">进展日志</span><span class="lblShort" data-i18n-ignore>日志</span></b></a>
+      <a class="vbtn" id="reviewLink" href="review.html" title="复习卡片：把标过的知识点翻成卡片，按熟程度自评"><b><span class="lblFull">复习</span><span class="lblShort" data-i18n-ignore>复习</span></b></a>
       <!-- 读态专用：回到分享库网页（share.html）。手机上那个打开本地分享库的按钮在读态里没有意义，
            读者看完一篇想回清单，需要的是这个链接。桌面不显示。 -->
       <a class="vbtn readOnlyLink" id="sharePageLink" href="share.html" data-i18n-ignore><b id="sharePageLabel">分享页</b></a>
@@ -4634,6 +4641,7 @@ async function loadUserDocs(){
   await initDocStore();
   await initAnimStore();
   S.userDocs = readUserDocIndex();
+  await refreshCardIndex();
   renderDocList();
 }
 function renderDocList(){
@@ -4775,11 +4783,12 @@ function writeCurrentDocKey(id){
    Chrome/Edge 的 File System Access API 支持把目录句柄存进 IndexedDB。
    Safari/Firefox 不支持时，退回“批量导出 + 导入”，不假装能自动同步。 */
 const AOC_IDB_NAME = 'aoc-v1';
-const AOC_IDB_VERSION = 4;
+const AOC_IDB_VERSION = 5;
 const AOC_IDB_STORE = 'handles';
 const AOC_IDB_DOC_STORE = 'docs';
 const AOC_IDB_ANIM_STORE = 'anims';
 const AOC_IDB_GIST_STORE = 'gists';
+const AOC_IDB_CARD_STORE = 'cards';
 const AOC_FOLDER_HANDLE_KEY = 'folder';
 const AOC_SUMMARY_INDEX_KEY = 'folderSummaryIndex';
 
@@ -4793,6 +4802,7 @@ function aocIdbOpen(){
       if(!db.objectStoreNames.contains(AOC_IDB_DOC_STORE)) db.createObjectStore(AOC_IDB_DOC_STORE, { keyPath:'id' });
       if(!db.objectStoreNames.contains(AOC_IDB_ANIM_STORE)) db.createObjectStore(AOC_IDB_ANIM_STORE, { keyPath:'id' });
       if(!db.objectStoreNames.contains(AOC_IDB_GIST_STORE)) db.createObjectStore(AOC_IDB_GIST_STORE, { keyPath:'key' });
+      if(!db.objectStoreNames.contains(AOC_IDB_CARD_STORE)) db.createObjectStore(AOC_IDB_CARD_STORE, { keyPath:'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error('IndexedDB 打开失败。'));
@@ -4853,6 +4863,59 @@ async function aocDocGetAll(){
     req.onsuccess = () => resolve(req.result || []);
     req.onerror = () => reject(req.error || new Error('IndexedDB 文档读取失败。'));
     tx.oncomplete = () => db.close();
+  });
+}
+/* ── Anki 复习卡片（M1）：本地 IndexedDB，卡片身份是稳定 id，
+   代码内容只是挂在 id 下的字段；改代码只更新快照，卡片不断裂。
+   hash 只用来判断“快照和当前源码是否一致”和防同一行重复建卡，不判失效。 */
+const CARD_GRADES = ['忘了', '生疏', '眼熟', '记住'];
+const CARD_PRESET_TAGS = ['新学', '易忘', '有点难', '好句子', '已熟'];
+function newCardId(){
+  return 'card-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+}
+function cardContentHash(card){
+  return quickHash(JSON.stringify({
+    question:String(card.question || ''),
+    code:Array.isArray(card.codeLines) ? card.codeLines : [],
+    comments:Array.isArray(card.comments) ? card.comments : [],
+  }));
+}
+async function aocCardGet(id){
+  const db = await aocIdbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AOC_IDB_CARD_STORE, 'readonly');
+    const req = tx.objectStore(AOC_IDB_CARD_STORE).get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error || new Error('IndexedDB 卡片读取失败。'));
+    tx.oncomplete = () => db.close();
+  });
+}
+async function aocCardPut(card){
+  const db = await aocIdbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AOC_IDB_CARD_STORE, 'readwrite');
+    tx.objectStore(AOC_IDB_CARD_STORE).put(card);
+    tx.oncomplete = () => { db.close(); resolve(true); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB 卡片写入失败。')); };
+  });
+}
+async function aocCardGetAll(){
+  const db = await aocIdbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AOC_IDB_CARD_STORE, 'readonly');
+    const req = tx.objectStore(AOC_IDB_CARD_STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error || new Error('IndexedDB 卡片读取失败。'));
+    tx.oncomplete = () => db.close();
+  });
+}
+async function aocCardDelete(id){
+  const db = await aocIdbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AOC_IDB_CARD_STORE, 'readwrite');
+    tx.objectStore(AOC_IDB_CARD_STORE).delete(id);
+    tx.oncomplete = () => { db.close(); resolve(true); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB 卡片删除失败。')); };
   });
 }
 /* ── 我的动画（Phase 7）：用户上传的 .aoc-anim.html ─────────────
@@ -14729,7 +14792,13 @@ function refreshLineNums(ta){
   }
   const map = lineCommentMap(rec, lang);
   const hasLines = Object.keys(map).filter(k => String(map[k] || '').trim()).sort((a,b) => Number(a) - Number(b));
-  const markKey = String(count) + '|' + lang + '|' + hasLines.join(',');
+  const lines = String(ta.value || '').split('\n');
+  const rowIndex = S.rows ? S.rows.indexOf(rec) : -1;
+  const docId = S.currentDocId || '';
+  const qSet = new Set();
+  lines.forEach((ln, i) => { if(questionPrompt(ln) != null) qSet.add(i + 1); });
+  const activeSet = new Set([...qSet].filter(n => cardIndex.has(`${docId}|${rowIndex}|${n}`)));
+  const markKey = String(count) + '|' + lang + '|' + hasLines.join(',') + '|' + [...qSet].join(',') + '|' + [...activeSet].join(',');
   if(inner.dataset.count !== String(count) || inner.dataset.markKey !== markKey){
     inner.dataset.count = String(count);
     inner.dataset.markKey = markKey;
@@ -14740,7 +14809,12 @@ function refreshLineNums(ta){
       const has = set.has(String(i));
       const glyph = has ? meta.comment : '＋';
       const title = has ? `第 ${i} 行有注释；移上来看，点一下编辑` : `给第 ${i} 行加一条注释`;
-      html += `<span class="lineNumRow"><button type="button" class="lineCommentMark${has ? ' has' : ''}" data-line="${i}" title="${title}">${glyph}</button><em class="lineNumber">${i}</em></span>`;
+      const isQ = qSet.has(i);
+      const active = activeSet.has(i);
+      const cardBtn = isQ
+        ? `<button type="button" class="cardLineMark${active ? ' on' : ''}" data-line="${i}" title="${active ? '这一块已存成卡片；再点一下取消' : '把这个「问 ：」小块存成复习卡片'}">${active ? '★' : '☆'}</button>`
+        : `<span class="cardSlot"></span>`;
+      html += `<span class="lineNumRow"><button type="button" class="lineCommentMark${has ? ' has' : ''}" data-line="${i}" title="${title}">${glyph}</button>${cardBtn}<em class="lineNumber">${i}</em></span>`;
     }
     inner.innerHTML = html;
   }
@@ -14768,7 +14842,7 @@ function positionLineComment(rec, lang, n){
   const popH = pop.offsetHeight || 154;
   // 宽度不小于 240px，并允许跨出代码卡片的边界；别窄成一条。
   const cardRect = rec.row.getBoundingClientRect();
-  const left = Math.max(6, taRect.left + 64);
+  const left = Math.max(6, taRect.left + 86);
   const width = Math.max(240, Math.min(cardRect.width - 76, window.innerWidth - left - 12));
   pop.style.left = left.toFixed(1) + 'px';
   pop.style.width = width.toFixed(1) + 'px';
@@ -15060,6 +15134,13 @@ function wireLineComments(rec, l){
     scheduleLineCommentClose(rec, l);
   });
   gutter.addEventListener('click', e => {
+    const cardBtn = e.target.closest && e.target.closest('.cardLineMark');
+    if(cardBtn){
+      e.preventDefault();
+      e.stopPropagation();
+      toggleCardAtLine(rec, Number(cardBtn.dataset.line));
+      return;
+    }
     const b = e.target.closest && e.target.closest('.lineCommentMark');
     if(!b) return;
     clearHoverTimer();
@@ -15273,6 +15354,168 @@ function scheduleAutoRun(rec, force){
   }, 280);
 }
 
+/* ── 复习卡片（M1） ─────────────────────────────────────────────
+   一个 exp.md 在页面里是一大块代码，里面用空行隔成一个个小块。
+   小块里含「注 问 ：…」的注释行就是一张候选卡；点 gutter 里的小按钮点亮成卡。
+   正面 = 提问 + 汉字代码；背面 = 代码 + 注释 + 当前结果快照（逐步/结果/结构树）。只存汉字版。 */
+const QUESTION_RE = /^(?:注|⍝|#)\s*问\s*[:：]\s*/;
+function cleanCommentLine(line){
+  return String(line || '').trim().replace(/^(注|⍝|#)\s*/, '').trim();
+}
+function questionPrompt(line){
+  const m = String(line || '').match(/^(?:注|⍝|#)\s*问\s*[:：]\s*(.*)$/);
+  return m ? m[1].trim() : null;
+}
+function blockRange(lines, qIdx){
+  let s = qIdx, e = qIdx;
+  while(s > 0 && lines[s - 1].trim() !== '') s--;
+  while(e < lines.length - 1 && lines[e + 1].trim() !== '') e++;
+  return [s, e];
+}
+function docTitleById(id){
+  if(!id) return '';
+  const hit = (S.userDocs || []).find(d => d.id === id);
+  return hit ? String(hit.title || '') : '';
+}
+let cardIndex = new Map();
+function cardKeyOf(source){
+  return `${source.docId}|${source.rowIndex}|${source.qLineNo}`;
+}
+async function refreshCardIndex(){
+  const all = await aocCardGetAll().catch(() => []);
+  cardIndex = new Map();
+  all.forEach(c => cardIndex.set(cardKeyOf(c.source || {}), c));
+}
+function parseBlock(blockLines){
+  const codeLines = [], comments = [], block = [];
+  let question = '';
+  for(let raw of blockLines){
+    const t = raw.trim();
+    if(!t) continue;
+    if(t.startsWith('•prefs')) continue;
+    if(isCommentOnly(t)){
+      const q = questionPrompt(raw);
+      if(q != null && !question) question = q;
+      const cleaned = cleanCommentLine(raw);
+      comments.push(cleaned);
+      block.push({ type:'comment', text:cleaned, isQuestion:q != null });
+    }else{
+      const code = raw.replace(/\s+$/, '');
+      codeLines.push(code);
+      block.push({ type:'code', text:code });
+    }
+  }
+  return { codeLines, comments, question, block };
+}
+/* 结果快照：优先取这一格已经存下来的结果（zh 先，再 bpl），
+   避免结果框被切回占位符时把占位符存进卡片；都没有再退到当前结果框内容。 */
+function pickResultSnapshot(rec){
+  const isPlaceholder = body => /class="placeholder"|点右侧|还没有结果|正在算|排队中/.test(body || '');
+  for(const l of ['zh','bpl']){
+    const r = rec.results && rec.results[l];
+    if(r && r.body && !isPlaceholder(r.body)){
+      return { finalDisplay: r.body, title:r.title || '', count:r.count || '' };
+    }
+  }
+  const snap = captureResult(rec);
+  return { finalDisplay: snap.body || '', title:snap.title || '', count:snap.count || '' };
+}
+/* 整格结果里属于本代码块的那几条才抽出来：按源码行号区间重叠匹配。
+   一整格可能有十几行结果，卡片只背本块这几条，别把别人的结果也搬过来。 */
+function scopeBodyToBlock(bodyHtml, startLine, endLine){
+  if(!bodyHtml || !bodyHtml.trim()) return bodyHtml || '';
+  const tpl = document.createElement('template');
+  tpl.innerHTML = bodyHtml;
+  const items = [...tpl.content.querySelectorAll('.diagItem[data-line-start]')];
+  if(!items.length) return bodyHtml;
+  const kept = items.filter(it => {
+    const a = Number(it.dataset.lineStart);
+    const b = Number(it.dataset.lineEnd || a);
+    return !isNaN(a) && b >= startLine && a <= endLine;
+  });
+  if(!kept.length) return bodyHtml;
+  const wrap = document.createElement('div');
+  kept.forEach(it => wrap.appendChild(it));
+  return wrap.innerHTML;
+}
+/* 存卡前先在当前结果框里把本块对应行的逐步面板水合出来：分步过程和结构树都是
+   点开后引擎现场画进 DOM 的，不先水合，静态快照只会抓到“正在展开”的占位。
+   水合完从活 DOM 克隆这几条进快照；结果框还是占位符时再退回已存快照。 */
+async function captureBlockSnapshot(rec, source){
+  const start = source.blockStart, end = source.blockEnd;
+  const placeholder = html => /class="placeholder"|点右侧|还没有结果|正在算|排队中|已打断/.test(html || '');
+  const liveItems = rec.resBody ? [...rec.resBody.querySelectorAll('.diagItem[data-line-start]')] : [];
+  const matched = liveItems.filter(it => {
+    const a = Number(it.dataset.lineStart), b = Number(it.dataset.lineEnd || a);
+    return !isNaN(a) && b >= start && a <= end;
+  });
+  const liveHtml = rec.resBody ? rec.resBody.innerHTML : '';
+  if(matched.length && !placeholder(liveHtml)){
+    const jobs = [];
+    matched.forEach(it => {
+      it.open = true;
+      it.querySelectorAll('.stepHost').forEach(host => {
+        if(window.AOC_STEP && host.dataset.stepLoaded !== '1') jobs.push(AOC_STEP.loadHost(host));
+      });
+    });
+    // loadHost 只在分步面板把每步结果值写进 DOM 后才 resolve（引擎侧已等待 meta 填充帧），
+    // 这里 await 完即可克隆，不需要再靠猜帧等待。
+    await Promise.all(jobs);
+    const wrap = document.createElement('div');
+    matched.forEach(it => {
+      const clone = it.cloneNode(true);
+      // 卡片不存分步缩略图（canvas 现场画、克隆带不走，还白占内存）；直接把画布去掉。
+      clone.querySelectorAll('canvas').forEach(c => c.remove());
+      wrap.appendChild(clone);
+    });
+    const base = captureResult(rec);
+    return { finalDisplay: wrap.innerHTML, title: base.title || '', count: base.count || '' };
+  }
+  const snap = pickResultSnapshot(rec);
+  snap.finalDisplay = scopeBodyToBlock(snap.finalDisplay, start, end);
+  return snap;
+}
+async function toggleCardAtLine(rec, qLineNo){
+  const idx = S.rows ? S.rows.indexOf(rec) : -1;
+  const docId = S.currentDocId || '';
+  const ta = rec.tas && rec.tas.zh;
+  const lines = String(ta ? ta.value : fullCode(rec, 'zh')).split('\n');
+  const qi = qLineNo - 1;
+  if(qi < 0 || qi >= lines.length) return;
+  if(questionPrompt(lines[qi]) == null){ toast('这一行不是「问 ：」提问注释。', true); return; }
+  const [s, e] = blockRange(lines, qi);
+  const parsed = parseBlock(lines.slice(s, e + 1));
+  const source = {
+    docId, docTitle: docTitleById(docId) || (S.problem && S.problem.title) || '',
+    rowIndex: idx, qLineNo, blockStart: s + 1, blockEnd: e + 1,
+    tag: String(rec.tag || ''), section: String(rec.section || ''),
+  };
+  const key = cardKeyOf(source);
+  const existing = cardIndex.get(key);
+  if(existing){
+    await aocCardDelete(existing.id);
+    cardIndex.delete(key);
+    toast('已取消这张复习卡片。', false);
+  }else{
+    const snap = await captureBlockSnapshot(rec, source);
+    const base = { question: parsed.question, codeLines: parsed.codeLines, comments: parsed.comments };
+    const card = {
+      id: newCardId(),
+      createdAt: Date.now(), updatedAt: Date.now(),
+      source, question: parsed.question,
+      codeLines: parsed.codeLines, comments: parsed.comments,
+      block: parsed.block,
+      snapshot:{ finalDisplay: snap.finalDisplay, title: snap.title, count: snap.count },
+      hash: cardContentHash(base),
+      tags: [], rating:{ grade:'', history:[] },
+      stale:false, located:true,
+    };
+    await aocCardPut(card);
+    cardIndex.set(key, card);
+    toast('已存成复习卡片，去「复习」页查看。', false);
+  }
+  if(ta) refreshLineNums(ta);
+}
 /* ── 运行 ───────────────────────────────────────────────────── */
 function captureResult(rec){
   return {

@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="index,follow">
+<title>复习卡片 · Review — 汉字 BPL</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f6f3ec'/%3E%3Crect x='6' y='8' width='20' height='16' rx='3' stroke='%23b4522a' stroke-width='2' fill='none'/%3E%3Cpath d='M10 14h12M10 18h8' stroke='%231b1a17' stroke-width='1.6' opacity='.5'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f6f3ec; --card:#fffdf8; --ink:#1b1a17; --muted:#78726a;
+    --line:#ddd5c7; --accent:#b4522a; --green:#2e7d63; --red:#a8402f;
+    --mono:"SF Mono","Cascadia Mono","Menlo","Consolas",monospace;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink)}
+  body{font-family:var(--sans);font-size:15px;line-height:1.8;
+    background-image:radial-gradient(760px 420px at 18% -10%,rgba(180,82,42,.10),transparent 62%),
+                     radial-gradient(700px 380px at 92% 2%,rgba(46,125,99,.07),transparent 64%);
+    background-attachment:fixed;min-height:100vh}
+  a{color:var(--accent);text-decoration:none;text-decoration-color:rgba(180,82,42,.35);text-underline-offset:3px}
+  .wrap{max-width:820px;margin:0 auto;padding:30px 22px 90px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px;flex-wrap:wrap}
+  .top .title{font-family:var(--mono);font-size:13px;letter-spacing:.14em;color:var(--muted)}
+  .back{padding:7px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:rgba(255,255,255,.72)}
+  .back:hover{color:var(--ink);border-color:rgba(180,82,42,.5);text-decoration:none}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+  .chip{border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.7);color:var(--muted);
+    padding:5px 12px;font:12px/1.2 var(--mono);cursor:pointer}
+  .chip.on{background:var(--accent);color:#fff7ed;border-color:var(--accent)}
+  .stage{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 26px 22px;
+    box-shadow:0 10px 30px rgba(60,40,20,.08)}
+  .meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;
+    font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .source{color:var(--muted);font-size:12px}
+  .question{font-size:19px;font-weight:600;margin:0 0 16px;line-height:1.6}
+  .question .qlabel{color:var(--accent);font-family:var(--mono);margin-right:6px}
+  .codeblock{font-family:var(--mono);font-size:14px;background:#f2ece0;border:1px solid #e7dece;border-radius:10px;
+    padding:14px 16px;white-space:pre-wrap;word-break:break-word;color:#2d2924;line-height:1.9;margin:0 0 16px}
+  .comments{margin:0 0 16px;padding:0;list-style:none}
+  .comments li{color:#5b554b;font-size:14px;padding:6px 0;border-top:1px dashed var(--line)}
+  .comments li:first-child{border-top:0}
+  .resultbox{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fbf7ef;margin:0 0 16px}
+  .resultbox .rtitle{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--muted);margin:0 0 8px}
+  .resultbox pre{font-family:var(--mono);font-size:13px;white-space:pre-wrap;word-break:break-word;margin:0}
+  .empty{text-align:center;color:var(--muted);padding:70px 20px}
+  .empty h2{font-size:20px;margin:0 0 10px;color:var(--ink)}
+  .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .btn{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.8);color:var(--ink);
+    padding:9px 15px;font:13px/1.2 var(--sans);cursor:pointer}
+  .btn:hover{border-color:rgba(180,82,42,.5)}
+  .btn.primary{background:var(--accent);color:#fff7ed;border-color:var(--accent)}
+  .grade{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .grade button{flex:1 1 120px;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:14px/1.2 var(--sans);
+    cursor:pointer;background:rgba(255,255,255,.8)}
+  .grade button.g-forgot{color:var(--red);border-color:rgba(168,64,47,.4)}
+  .grade button.g-weak{color:#b46a2a;border-color:rgba(180,106,42,.4)}
+  .grade button.g-faint{color:var(--accent);border-color:rgba(180,82,42,.4)}
+  .grade button.g-known{color:var(--green);border-color:rgba(46,125,99,.4)}
+  .grade button:hover{background:#fff}
+  .tagrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .tagrow .chip{cursor:pointer}
+  .del{margin-left:auto;color:var(--muted);border-color:transparent;background:transparent}
+  .del:hover{color:var(--red);border-color:rgba(168,64,47,.3)}
+  .progress{font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .sectionLabel{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--muted);margin:16px 0 8px}
+  .blkComment{color:#5b554b;font-size:14px;padding:4px 0;line-height:1.7}
+  .blkComment.question{color:var(--accent)}
+  .blkCode{font-family:var(--mono);font-size:14px;color:#2d2924;padding:4px 0;white-space:pre-wrap;word-break:break-word;line-height:1.8}
+  /* 改动提示：代码更新过（琥珀）/ 源码找不到了（红）。 */
+  .badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font:11px/1.5 var(--mono);border:1px solid}
+  .badge.edit{color:#b46a2a;background:#fdf3e3;border-color:rgba(180,106,42,.35)}
+  .badge.gone{color:var(--red);background:#fbeceb;border-color:rgba(168,64,47,.35)}
+  .staleNote{margin:0 0 14px;padding:9px 12px;border:1px dashed rgba(180,106,42,.45);border-radius:10px;color:#8a5a1f;font-size:13px;background:#fdf6ea}
+  .staleNote.gone{border-color:rgba(168,64,47,.4);color:var(--red);background:#fbeceb}
+  /* 快照里的外层容器一律块级铺满结果框，不允许 flex/grid 把内容挤到面板外面；
+     树和分步行自己的内部 grid 保持原样，不在此列。 */
+  #cardResult .diagWrap,#cardResult .diagVal,#cardResult .resSections,#cardResult .resSectionPane,
+  #cardResult .stepHost,#cardResult .stepBody,#cardResult .stepStruct,#cardResult .stepList,
+  #cardResult .stepGroup,#cardResult .stepPanel{
+    display:block;width:100%;max-width:100%}
+  #cardResult details{display:block}
+  /* 结构树两棵并排：汉字一列、符号一列，同一水平横向对比。 */
+  #cardResult .stepTreeGrid{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,max-content);gap:4px 30px;align-items:start;justify-content:start}
+  #cardResult .tvCol{min-width:0}
+  /* 分步行：缩略图已去掉，整行就是算式和说明，本地兜底，不靠实验台注入样式。 */
+  #cardResult .stepRow{display:block;margin:0 0 7px;list-style:none}
+  #cardResult .stepRight{min-width:0}
+  #cardResult .stepSrc,#cardResult .stepSym{font-size:14px;line-height:1.3;color:#2d2924;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:auto;overflow-y:hidden}
+  #cardResult .stepSym{margin-top:1px}
+  #cardResult .stepGl{font-size:.8rem;line-height:1.45;color:#6f6452}
+  #cardResult .stepGl b{color:#2d2924;font-weight:600}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <span class="title">复习卡片 · REVIEW</span>
+    <a class="back" href="index.html">← 回实验台</a>
+  </div>
+
+  <div class="filters" id="filters"></div>
+
+  <div class="stage" id="stage">
+    <div class="empty" id="empty">
+      <h2>还没有复习卡片</h2>
+      <p>在实验台里给觉得重要、容易忘的格子点「标成卡片」，它们会出现在这里。</p>
+    </div>
+
+    <div id="cardView" class="hidden">
+      <div class="meta">
+        <span class="source" id="cardSource"></span>
+        <span class="badge hidden" id="cardBadge"></span>
+        <span class="progress" id="cardProgress"></span>
+      </div>
+
+      <div id="frontPane">
+        <p class="question"><span class="qlabel">问：</span><span id="cardQuestion"></span></p>
+        <div class="codeblock" id="cardCode"></div>
+      </div>
+
+      <div id="backPane" class="hidden">
+        <div class="sectionLabel">代码与注释</div>
+        <div class="codeblock" id="cardBlock"></div>
+        <div class="staleNote hidden" id="staleNote"></div>
+        <div class="sectionLabel">结果</div>
+        <div class="resultbox" id="cardResult"></div>
+        <div class="tagrow" id="cardTags"></div>
+      </div>
+
+      <div class="actions" id="actionBar">
+        <button class="btn primary" id="flipBtn">看答案 ▾</button>
+        <button class="btn" id="syncBtn">重新核对源码</button>
+        <button class="btn del" id="delBtn">删掉这张卡</button>
+      </div>
+
+      <div class="grade hidden" id="gradeBar">
+        <button class="g-forgot" data-grade="忘了">忘了</button>
+        <button class="g-weak" data-grade="生疏">生疏</button>
+        <button class="g-faint" data-grade="眼熟">眼熟</button>
+        <button class="g-known" data-grade="记住">记住</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DB_NAME = 'aoc-v1';
+const DB_VERSION = 5;
+const CARD_STORE = 'cards';
+const DOC_STORE = 'docs';
+const GRADES = ['忘了', '生疏', '眼熟', '记住'];
+const PRESET_TAGS = ['新学', '易忘', '有点难', '好句子', '已熟'];
+
+let cards = [];
+let queue = [];
+let idx = 0;
+let filterTag = '';
+let flipped = false;
+
+function openDB(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if(!db.objectStoreNames.contains(CARD_STORE)) db.createObjectStore(CARD_STORE, { keyPath:'id' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB 打开失败。'));
+  });
+}
+async function cardGetAll(){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CARD_STORE, 'readonly');
+    const r = tx.objectStore(CARD_STORE).getAll();
+    r.onsuccess = () => resolve(r.result || []);
+    r.onerror = () => reject(r.error || new Error('卡片读取失败。'));
+    tx.oncomplete = () => db.close();
+  });
+}
+async function cardPut(card){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CARD_STORE, 'readwrite');
+    tx.objectStore(CARD_STORE).put(card);
+    tx.oncomplete = () => { db.close(); resolve(true); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('卡片写入失败。')); };
+  });
+}
+async function cardDelete(id){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CARD_STORE, 'readwrite');
+    tx.objectStore(CARD_STORE).delete(id);
+    tx.oncomplete = () => { db.close(); resolve(true); };
+    tx.onerror = () => { db.close(); reject(tx.error || new Error('卡片删除失败。')); };
+  });
+}
+async function docGetAll(){
+  const db = await openDB();
+  return new Promise((resolve) => {
+    if(!db.objectStoreNames.contains(DOC_STORE)){ db.close(); resolve([]); return; }
+    const tx = db.transaction(DOC_STORE, 'readonly');
+    const r = tx.objectStore(DOC_STORE).getAll();
+    r.onsuccess = () => resolve(r.result || []);
+    r.onerror = () => resolve([]);
+    tx.oncomplete = () => db.close();
+  });
+}
+/* 实验台文档可能存在 IndexedDB，也可能在 localStorage（同 origin 两边都能读）。
+   合并成 docId → doc 的表，给卡片核对源码用。 */
+async function loadDocMap(){
+  const map = new Map();
+  const docs = await docGetAll();
+  docs.forEach(d => { if(d && d.id) map.set(d.id, d); });
+  try{
+    for(let i = 0; i < localStorage.length; i++){
+      const k = localStorage.key(i);
+      if(!k || !k.startsWith('aoc:v1:doc:')) continue;
+      try{
+        const doc = JSON.parse(localStorage.getItem(k));
+        if(doc && doc.id) map.set(doc.id, doc);
+      }catch(e){}
+    }
+  }catch(e){}
+  return map;
+}
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ── 源码核对：和实验台一致的轻量解析，用来判断卡片存的代码跟现在的源码是否一致。 */
+function questionPrompt(line){
+  const m = String(line || '').match(/^(?:注|⍝|#)\s*问\s*[:：]\s*(.*)$/);
+  return m ? m[1].trim() : null;
+}
+function cleanCommentLine(line){
+  return String(line || '').trim().replace(/^(注|⍝|#)\s*/, '').trim();
+}
+function isCommentOnly(code){
+  const t = String(code || '').split('\n').map(x => x.trim()).filter(Boolean);
+  return !t.length || t.every(x => x.startsWith('⍝') || x.startsWith('注 ') || /^#(?:\s|$)/.test(x));
+}
+function parseBlock(blockLines){
+  const codeLines = [], comments = [], block = [];
+  let question = '';
+  for(const raw of blockLines){
+    const t = raw.trim();
+    if(!t) continue;
+    if(t.startsWith('•prefs')) continue;
+    if(isCommentOnly(t)){
+      const q = questionPrompt(raw);
+      if(q != null && !question) question = q;
+      const cleaned = cleanCommentLine(raw);
+      comments.push(cleaned);
+      block.push({ type:'comment', text:cleaned, isQuestion:q != null });
+    }else{
+      const code = raw.replace(/\s+$/, '');
+      codeLines.push(code);
+      block.push({ type:'code', text:code });
+    }
+  }
+  return { codeLines, comments, question, block };
+}
+function quickHash(text){
+  let h = 2166136261;
+  const s = String(text || '');
+  for(let i = 0; i < s.length; i++){
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+function cardContentHash(card){
+  return quickHash(JSON.stringify({
+    question:String(card.question || ''),
+    code:Array.isArray(card.codeLines) ? card.codeLines : [],
+    comments:Array.isArray(card.comments) ? card.comments : [],
+  }));
+}
+function blockRange(lines, qIdx){
+  let s = qIdx, e = qIdx;
+  while(s > 0 && lines[s - 1].trim() !== '') s--;
+  while(e < lines.length - 1 && lines[e + 1].trim() !== '') e++;
+  return [s, e];
+}
+function rowBlockFromLines(lines, qLineNo, question){
+  // 优先按提问行文字定位，避免保存时数据格被过滤导致行号错位；找不到再退回存的行号。
+  let qi = (qLineNo || 1) - 1;
+  if(question){
+    const hit = lines.findIndex(l => questionPrompt(l) === question);
+    if(hit >= 0) qi = hit;
+  }
+  if(qi < 0 || qi >= lines.length) return null;
+  const [s, e] = blockRange(lines, qi);
+  return parseBlock(lines.slice(s, e + 1));
+}
+/* 按卡片存的位置回到源码里把这一块重新解析出来：
+   - 源码/格子找不到：located=false，标红；
+   - 内容跟存卡时一致：fresh；
+   - 不一致：stale，正面提问/注释/代码自动跟随当前源码，结果快照仍留上次存的。
+   返回这张卡有没有被改动。 */
+function applySource(c, docMap){
+  const src = c.source || {};
+  const doc = docMap.get(src.docId);
+  if(!doc){ c.located = false; c.stale = true; c.reason = '源码已删除'; return true; }
+  const rows = doc.rows || [];
+  let matchedIdx = -1;
+  if(c.question){
+    rows.forEach((row, i) => {
+      if(matchedIdx >= 0) return;
+      const lines = String((row.code && row.code.zh) || '').split('\n');
+      if(lines.some(l => questionPrompt(l) === c.question)) matchedIdx = i;
+    });
+  }
+  if(matchedIdx < 0) matchedIdx = src.rowIndex;
+  const row = rows[matchedIdx];
+  if(!row){ c.located = false; c.stale = true; c.reason = '这一格已删除'; return true; }
+  const lines = String((row.code && row.code.zh) || '').split('\n');
+  const parsed = rowBlockFromLines(lines, src.qLineNo, c.question);
+  if(!parsed){ c.located = false; c.stale = true; c.reason = '这一格已删除'; return true; }
+  const hash = cardContentHash(parsed);
+  c.located = true;
+  if(hash === c.hash){ c.stale = false; c.reason = ''; return false; }
+  c.stale = true; c.reason = '代码已更新';
+  c.question = parsed.question;
+  c.codeLines = parsed.codeLines;
+  c.comments = parsed.comments;
+  c.block = parsed.block;
+  c.hash = hash;
+  return true;
+}
+
+function allTags(){
+  const set = new Set(PRESET_TAGS);
+  cards.forEach(c => (c.tags || []).forEach(t => set.add(t)));
+  return [...set];
+}
+
+function rebuildQueue(){
+  queue = cards.filter(c => !filterTag || (c.tags || []).includes(filterTag));
+  idx = 0;
+  flipped = false;
+}
+
+function renderFilters(){
+  const box = document.getElementById('filters');
+  const tags = allTags();
+  box.innerHTML = '';
+  const all = document.createElement('button');
+  all.className = 'chip' + (filterTag === '' ? ' on' : '');
+  all.textContent = '全部 · ' + cards.length;
+  all.onclick = () => { filterTag = ''; rebuildQueue(); renderFilters(); renderCard(); };
+  box.appendChild(all);
+  tags.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (filterTag === t ? ' on' : '');
+    b.textContent = t;
+    b.onclick = () => { filterTag = (filterTag === t ? '' : t); rebuildQueue(); renderFilters(); renderCard(); };
+    box.appendChild(b);
+  });
+}
+
+/* 复习页没有实验台那套切换面板的 JS，快照落地时先把排版理顺：
+   撤掉用不了的切换按钮，结果与输出直接展开；逐步执行若是没水合的占位 stub 整条拿掉；
+   空面板一并撤掉，别留一句“正在展开”。 */
+function normalizeSnapshot(root){
+  // 实验台里的行对齐/悬浮浮层 class 和内联定位会把结果钉在屏幕左侧，
+  // 复习页不需要这套：清掉浮层 class，把定位复位成普通流式，让内容乖乖待在结果框里。
+  root.querySelectorAll('*').forEach(el => {
+    el.classList.remove('peekItem','lineAligned','hasScroll','allExpand','flowOpen');
+    el.style.position = 'static';
+    el.style.top = 'auto'; el.style.left = 'auto'; el.style.right = 'auto'; el.style.bottom = 'auto';
+  });
+  root.querySelectorAll('.resSectionNav').forEach(n => n.remove());
+  // 旧快照里残留的空 canvas 是空黑框，直接去掉；新卡已把缩略图存成图片。
+  root.querySelectorAll('canvas').forEach(c => c.remove());
+  root.querySelectorAll('.outPane').forEach(p => p.removeAttribute('hidden'));
+  root.querySelectorAll('.stepHost').forEach(host => {
+    const body = host.querySelector('.stepBody');
+    const real = body ? [...body.children].filter(x => !x.classList.contains('stepNote')) : [];
+    if(real.length === 0) host.remove();
+  });
+  root.querySelectorAll('.resSectionPane').forEach(p => {
+    const real = [...p.children].filter(x => !x.classList.contains('stepNote') && x.innerHTML.trim());
+    if(real.length === 0) p.remove();
+  });
+}
+/* 快照用的是实验台结果面板那套 class，复习页原本没有这些样式。
+   启动时从 index.html 的内联样式里把与结果/分步/结构树相关的规则挑出来补上，
+   只挑这些选择器，不动复习页自己的布局规则。 */
+async function injectSnapshotStyles(){
+  try{
+    const r = await fetch('index.html', {cache:'no-store'});
+    const html = await r.text();
+    const m = html.match(/<style>([\s\S]*?)<\/style>/);
+    if(!m) return;
+    const keep = /\.(diag|stepHost|stepInline|stepBody|stepNote|stepGroup|stepSub|stepList|stepRow|stepRight|stepSrc|stepSym|stepGl|stepMeta|stepExpand|stepStruct|stepTree|tvCol|tvRow|tvTick|stepTreeTag|resSection|resSecToggle|scalar|statLine|plain|linesWrap|lineItem|series|table|errBox|mdDoc|svgWrap|chartHost|chartWrap|resCard|resBody|stepPanel|stepIntro|stepFold|stepToggle|hl)/;
+    const rules = m[1].split(/\}/).map(rule => rule.trim()).filter(rule => {
+      const sel = rule.split('{')[0];
+      return keep.test(sel);
+    });
+    if(!rules.length) return;
+    const s = document.createElement('style');
+    s.textContent = rules.join('}\n') + '}';
+    document.head.appendChild(s);
+  }catch(e){ /* 拿不到就用复习页自带的朴素样式 */ }
+}
+function renderCard(){
+  const empty = document.getElementById('empty');
+  const view = document.getElementById('cardView');
+  if(!queue.length){
+    empty.classList.remove('hidden');
+    view.classList.add('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  view.classList.remove('hidden');
+  const c = queue[idx];
+  document.getElementById('cardProgress').textContent = (idx + 1) + ' / ' + queue.length;
+  const src = c.source || {};
+  document.getElementById('cardSource').textContent = [src.docTitle, src.tag].filter(Boolean).join(' · ');
+
+  const badge = document.getElementById('cardBadge');
+  if(c.stale){
+    badge.textContent = c.located ? '代码已更新 · 结果为旧快照' : (c.reason || '源码已删除');
+    badge.className = 'badge ' + (c.located ? 'edit' : 'gone');
+  }else{
+    badge.className = 'badge hidden';
+  }
+  const note = document.getElementById('staleNote');
+  if(c.stale){
+    if(c.located){
+      note.textContent = '这格代码改过了，下面结果还是上次存的快照；想刷新结果就回实验台重跑这格，再点亮一次。';
+      note.className = 'staleNote';
+    }else{
+      note.textContent = '对应的源码已经找不到了，这张卡可以删掉。';
+      note.className = 'staleNote gone';
+    }
+    note.classList.remove('hidden');
+  }else{
+    note.classList.add('hidden');
+  }
+
+  document.getElementById('cardQuestion').textContent = c.question || '（这张卡没有写提问）';
+  const code = (c.codeLines || []).join('\n');
+  document.getElementById('cardCode').textContent = code;
+
+  // 反面第一段：按原顺序放注释和代码（新卡存了 block；旧卡退回 注释在上、代码在下）。
+  const block = Array.isArray(c.block) && c.block.length
+    ? c.block
+    : [
+        ...(c.comments || []).map(t => ({ type:'comment', text:t, isQuestion:false })),
+        ...(c.codeLines || []).map(t => ({ type:'code', text:t })),
+      ];
+  const blk = document.getElementById('cardBlock');
+  blk.innerHTML = '';
+  block.forEach(line => {
+    const div = document.createElement('div');
+    if(line.type === 'comment'){
+      div.className = 'blkComment' + (line.isQuestion ? ' question' : '');
+      div.textContent = '注 ' + line.text;
+    }else{
+      div.className = 'blkCode';
+      div.textContent = line.text;
+    }
+    blk.appendChild(div);
+  });
+
+  const res = document.getElementById('cardResult');
+  const snap = c.snapshot || {};
+  const body = String(snap.finalDisplay || '');
+  const noResult = !body.trim() || /class="placeholder"|点右侧|还没有结果|正在算|排队中|已打断/.test(body);
+  res.innerHTML = '';
+  if(!noResult){
+    const title = document.createElement('div');
+    title.className = 'rtitle';
+    title.textContent = snap.title || '结果';
+    const bodyEl = document.createElement('div');
+    bodyEl.innerHTML = body;
+    normalizeSnapshot(bodyEl);
+    res.appendChild(title);
+    res.appendChild(bodyEl);
+  }else{
+    res.innerHTML = '<div class="rtitle">结果</div><pre>（存卡的时候这格还没跑出结果；回实验台运行一下，再重新点亮这张卡。）</pre>';
+  }
+
+  renderTags(c);
+  showFront();
+}
+
+function renderTags(c){
+  const box = document.getElementById('cardTags');
+  box.innerHTML = '';
+  const present = new Set(c.tags || []);
+  allTags().forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (present.has(t) ? ' on' : '');
+    b.textContent = t;
+    b.onclick = async () => {
+      if(present.has(t)){ present.delete(t); } else { present.add(t); }
+      c.tags = [...present];
+      c.updatedAt = Date.now();
+      await cardPut(c);
+      renderTags(c);
+      renderFilters();
+    };
+    box.appendChild(b);
+  });
+}
+
+function showFront(){
+  flipped = false;
+  document.getElementById('frontPane').classList.remove('hidden');
+  document.getElementById('backPane').classList.add('hidden');
+  document.getElementById('flipBtn').classList.remove('hidden');
+  document.getElementById('gradeBar').classList.add('hidden');
+}
+function showBack(){
+  flipped = true;
+  document.getElementById('frontPane').classList.add('hidden');
+  document.getElementById('backPane').classList.remove('hidden');
+  document.getElementById('flipBtn').classList.add('hidden');
+  document.getElementById('gradeBar').classList.remove('hidden');
+}
+
+async function grade(g){
+  const c = queue[idx];
+  if(!c) return;
+  c.rating = c.rating || { grade:'', history:[] };
+  c.rating.grade = g;
+  c.rating.history.push({ at: Date.now(), grade: g });
+  c.updatedAt = Date.now();
+  await cardPut(c);
+  nextCard();
+}
+function nextCard(){
+  if(idx < queue.length - 1){ idx++; showFront(); renderCard(); }
+  else {
+    idx = 0;
+    showFront();
+    renderCard();
+  }
+}
+
+document.getElementById('flipBtn').onclick = showBack;
+document.getElementById('syncBtn').onclick = async () => {
+  const c = queue[idx];
+  if(!c) return;
+  const docMap = await loadDocMap();
+  if(applySource(c, docMap)){
+    c.updatedAt = Date.now();
+    await cardPut(c).catch(() => {});
+  }
+  renderCard();
+};
+document.getElementById('delBtn').onclick = async () => {
+  const c = queue[idx];
+  if(!c) return;
+  if(!confirm('删掉这张卡片？（源码和其他卡片都不受影响）')) return;
+  await cardDelete(c.id);
+  cards = cards.filter(x => x.id !== c.id);
+  rebuildQueue();
+  renderFilters();
+  renderCard();
+};
+document.querySelectorAll('#gradeBar button').forEach(b => {
+  b.onclick = () => grade(b.dataset.grade);
+});
+
+(async function init(){
+  await injectSnapshotStyles();
+  try{
+    cards = await cardGetAll();
+  }catch(e){
+    cards = [];
+  }
+  // 启动时对照当前源码核对每张卡：一致就保持原样；改过的正面自动跟随，结果留旧快照；
+  // 找不到源码就标红。核对出变化的卡才写回 IDB。
+  const docMap = await loadDocMap();
+  const dirty = [];
+  for(const c of cards){
+    if(applySource(c, docMap)){
+      c.updatedAt = Date.now();
+      dirty.push(c);
+    }
+  }
+  if(dirty.length) await Promise.all(dirty.map(c => cardPut(c).catch(() => {})));
+  cards.sort((a,b) => (a.createdAt || 0) - (b.createdAt || 0));
+  rebuildQueue();
+  renderFilters();
+  renderCard();
+})();
+</script>
+</body>
+</html>

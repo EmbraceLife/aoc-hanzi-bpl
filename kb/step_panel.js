@@ -1649,19 +1649,31 @@ window.AOC_STEP = (() => {
       const fmt = s => String(s).replace(/[⎕□]←/g, ' ');
       /* 取一个节点在用户原始写法里的那段源码（汉字/符号原样保留）。 */
       const armSrc = nd => (rawOf(nd.span) || cps.slice(nd.span[0], nd.span[1]).join('')).trim();
+      /* 取出一个调用里该先单独成步的胳膊：fork 左右支、承（atop）内层。 */
+      const innerArms = call => {
+        const out = [];
+        const fn = call.fn;
+        if (!fn) return out;
+        if (fn.k === 'fork') out.push([fn.l, 'l'], [fn.r, 'r']);
+        else if (fn.k === 'derived' && fn.op === '∘') out.push([fn.R, 'in']);
+        else if (fn.k === 'atop') out.push([fn.g, 'in']);
+        return out;
+      };
       /* 胳膊（裸动词碎片）单独成一步：拼上整句实参喂给引擎；啃不动就兜底隐藏。
-         fork 的左右支、承（atop）的内层都走这一条。 */
-      const pushArmStep = (arm, side, args) => {
+         fork 的左右支、承的内层、花括号体内层都走这一条。
+         srcOf 可换成本地源码解析器（花括号体内的节点坐标不在外层源码上）。 */
+      const pushArmStep = (arm, side, args, srcOf, spanOverride) => {
         if (!arm || !arm.span) return;
-        const armCand = closeOpen(fmt(stripPrints(armSrc(arm) + (args ? ' ' + args : ''))));
+        const resolver = srcOf || armSrc;
+        const armCand = closeOpen(fmt(stripPrints(resolver(arm) + (args ? ' ' + args : ''))));
         try {
           const value = walk.eval(prefix + engineCode(armCand));
           const display = displayOf(walk, armCand, value);
-          steps.push({ node: arm, arm: side, value, display, ran: bare(armCand), span: arm.span });
+          steps.push({ node: arm, arm: side, value, display, ran: bare(armCand), span: spanOverride || arm.span });
         } catch (e) {
           const text2 = displayViaRun(walk, armCand);
-          if (text2) steps.push({ node: arm, arm: side, value: undefined, display: text2, ran: bare(armCand), span: arm.span });
-          else steps.push({ node: arm, arm: side, hide: true, span: arm.span });
+          if (text2) steps.push({ node: arm, arm: side, value: undefined, display: text2, ran: bare(armCand), span: spanOverride || arm.span });
+          else steps.push({ node: arm, arm: side, hide: true, span: spanOverride || arm.span });
         }
       };
       const exprText = fmt(cps.slice(exprSpan[0], exprSpan[1]).join(''));
@@ -1742,21 +1754,46 @@ window.AOC_STEP = (() => {
            所以交给引擎的这段先把打印记号抹成等长空格：位置一一对得上，值照样算。 */
         const candSym = closeOpen(ctSym), ran = bare(candSym);
         const cand = closeOpen(fmt(stripPrints(ctRaw != null ? ctRaw : ctSym)));
-        /* 分叉（fork）：先把左、右两支胳膊各自喂上实盘算出来，再交给中间算子合。 */
-        const fork = (c.fn && c.fn.k === 'fork') ? c.fn : null;
-        if (fork) {
+        /* 分叉（fork）、承（∘ 流水线）：先把各胳膊喂上实盘算出来，再交给外层合。
+           规划器里承可能记成 derived(∘) 用 R 装内层，也可能记成 atop 用 g 装内层。 */
+        for (const [arm, side] of innerArms(c)) {
           const args = c.right ? armSrc(c.right) : '';
-          pushArmStep(fork.l, 'l', args);
-          pushArmStep(fork.r, 'r', args);
+          pushArmStep(arm, side, args);
         }
-        /* 承（∘ 流水线）：先做内层右胳膊（数ₐ），再由外层整步出最终结果。
-           规划器里它可能记成 derived(∘) 用 R 装内层，也可能记成 atop 用 g 装内层。 */
-        let atopInner = null;
-        if (c.fn && c.fn.k === 'derived' && c.fn.op === '∘') atopInner = c.fn.R;
-        else if (c.fn && c.fn.k === 'atop') atopInner = c.fn.g;
-        if (atopInner) {
-          const args = c.right ? armSrc(c.right) : '';
-          pushArmStep(atopInner, 'in', args);
+        /* 花括号函数（dfn）：体是单句普通表达式时，参数换成实参后重走一遍规划器，
+           把体内的 fork/承内层也拆出来。体里的节点坐标不在外层源码上，源码按本地体解析，
+           高亮退回整把调用框；复杂体（赋值/门链/自呼）规划不出来就不拆，照旧整步显示。 */
+        if (c.fn && c.fn.k === 'dfn') {
+          const o0 = c.fn.span[0], o1 = c.fn.span[1];
+          const bodySym = cps.slice(o0 + 1, o1 - 1).join('');
+          const bodyHzRaw = rawOf([o0 + 1, o1 - 1]);
+          const rightArgs = c.right ? armSrc(c.right) : '';
+          const leftArgs = c.left ? armSrc(c.left) : '';
+          const subSym = bodySym.replace(/ω/g, rightArgs ? ' ' + rightArgs : '').replace(/α/g, leftArgs ? ' ' + leftArgs : '');
+          const subHz = (bodyHzRaw || bodySym).replace(/乙/g, rightArgs ? ' ' + rightArgs : '').replace(/甲/g, leftArgs ? ' ' + leftArgs : '');
+          const bodyPlan = B.planProgram(subSym, [], []);
+          if (!bodyPlan.error) {
+            const bCalls = B.planCalls(bodyPlan);
+            const bSymArr = Array.from(subSym), bHzArr = Array.from(subHz);
+            const bSrc = nd => {
+              const useHz = bHzArr.length === bSymArr.length;
+              return (useHz ? bHzArr : bSymArr).slice(nd.span[0], nd.span[1]).join('').trim();
+            };
+            /* 体内胳膊的坐标是替换后体串上的：参数之前的片段没移位，按花括号内偏移
+               映射回外层行坐标；跨到替换参数块上的片段对不齐，退回整把调用框。
+               paren:true 的胳膊 span 把外层括号也算进去了，高亮往里收一格，只框动词本身。 */
+            const paramIdx = Math.max(bodySym.indexOf('ω'), bodySym.indexOf('α'));
+            const mapOuter = arm => {
+              let a = arm.span[0], b = arm.span[1];
+              if (arm.paren) { a += 1; b -= 1; }
+              if (paramIdx < 0 || b <= paramIdx) return [o0 + 1 + a, o0 + 1 + b];
+              return c.span;
+            };
+            for (const bc of bCalls) {
+              const bArgs = bc.right ? bSrc(bc.right) : '';
+              for (const [arm, side] of innerArms(bc)) pushArmStep(arm, side, bArgs, bSrc, mapOuter(arm));
+            }
+          }
         }
         try {
           const value = walk.eval(prefix + engineCode(cand));
@@ -2072,7 +2109,7 @@ window.AOC_STEP = (() => {
     let plan = (!force && planCache.get(key)) || null;
     if (plan && structCache.has(key)) {
       /* 代码一个字没改：结果和结构都原样搬回来，一处都不重算（不重放、不探测）。 */
-      drawPlan(plan, host, info, raw, symCode);
+      await drawPlan(plan, host, info, raw, symCode);
       addStructure(host, raw, info && info.bare, key);
       return;
     }
@@ -2133,7 +2170,7 @@ window.AOC_STEP = (() => {
     /* 这个会话是「这一行 + 这段前文」的，认个门牌号，别拿别人的会话去探结构。 */
     if (structSess) structKey = key;
     if (!plan.fromTrace) rememberPlan(key, plan);
-    drawPlan(plan, host, info, raw, symCode);
+    await drawPlan(plan, host, info, raw, symCode);
     addStructure(host, raw, info && info.bare, key);
   }
 
@@ -2599,7 +2636,7 @@ window.AOC_STEP = (() => {
     body.append(block);
   }
 
-  function drawPlan(plan, host, info, raw, symCode) {
+  async function drawPlan(plan, host, info, raw, symCode) {
     const body = host && host.querySelector('.stepBody');
     if (!body) return;
     const { groups, verified, total, truncated } = plan;
@@ -2862,7 +2899,10 @@ window.AOC_STEP = (() => {
 
     root.append(list);
     body.replaceChildren(root);
-    requestAnimationFrame(() => {
+    /* 每一步的结果值在这一帧才写进 .stepMeta；把这一帧包成可 await 的 Promise，
+       drawPlan/loadHost 只有等结果值都落进 DOM 后才 resolve，调用方不会在值还没写时就克隆。 */
+    await new Promise(resolve => {
+      requestAnimationFrame(() => {
       list.querySelectorAll('.stepSrc, .stepSym').forEach(fitCodeRow);
       const body = host.closest('.resBody');
       // 鼠标正 hover 着、那一条飘在外面时，结果框的滚动量是和代码行对齐的基准，
@@ -2913,14 +2953,16 @@ window.AOC_STEP = (() => {
         if (!st.flat) appendExpanded(meta, st.value);
         fitMeta(meta, shown);
       });
+        resolve();
+      });
     });
   }
 
   /* ── 结果卡里的入口：details.toggle 时懒加载 ───────────────── */
   function loadHost(host) {
-    if (!host || host.dataset.stepLoaded === '1') return;
+    if (!host || host.dataset.stepLoaded === '1') return Promise.resolve();
     host.dataset.stepLoaded = '1';
-    render(host, {
+    return render(host, {
       row: Number(host.dataset.row || -1),
       code: host.dataset.code || '',
       lang: host.dataset.lang || 'zh',
