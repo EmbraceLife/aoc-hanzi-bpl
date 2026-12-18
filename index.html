@@ -6970,6 +6970,113 @@ async function restoreCurrentUserDoc(){
     return false;
   }
 }
+/* 草稿被清空后，靠绑定文件夹里的本地文件把原 .exp.md / .aoc.md 找回来。
+   身份优先：文件名 → 前置 id/uid → 标题；找到后解析重建文档并写回草稿库。 */
+async function reloadSourceFromFolder(p){
+  if(!S.folderHandle || !folderSupported()) return null;
+  if(!await ensureFolderPermission('read')) return null;
+  const want = { id:p.docId, uid:p.uid, title:p.title, file:p.fileName };
+  let matched = null;
+  for await (const [name, handle] of S.folderHandle.entries()){
+    if(handle.kind !== 'file') continue;
+    const isExp = /\.exp\.md$/i.test(name);
+    if(!isExp && !/\.aoc\.md$/i.test(name)) continue;
+    if(want.file && name !== want.file) continue;
+    let text = '';
+    try{
+      const f = await handle.getFile();
+      if(f.size > USER_DOC_LIMIT) continue;
+      text = await f.text();
+    }catch(e){ continue; }
+    const fm = text.match(/^---\n([\s\S]*?)\n---\n/);
+    const meta = {};
+    if(fm){
+      for(const line of fm[1].split('\n')){
+        const i = line.indexOf(':');
+        if(i >= 0) meta[line.slice(0, i).trim()] = docFrontValue(line.slice(i + 1));
+      }
+    }
+    const fmTitle = String(meta.title || '').trim();
+    const fmId = String(meta.id || '').trim();
+    const fmUid = String(meta.uid || '').trim();
+    const titleHit = want.title && (fmTitle === want.title || text.includes('# ' + want.title));
+    const idHit = want.id && fmId === want.id;
+    const uidHit = want.uid && fmUid === want.uid;
+    if(want.file || idHit || uidHit || titleHit){ matched = { name, text, isExp }; break; }
+  }
+  if(!matched) return null;
+  let doc;
+  try{
+    if(matched.isExp){
+      const exp = parseExperimentDoc(matched.text);
+      doc = experimentDocFromParsed(exp);
+      doc.folderName = matched.name;
+    }else{
+      doc = parseUserDoc(matched.text);
+      doc.folderName = matched.name;
+    }
+  }catch(e){ console.warn('从本地文件重建来源失败：', e); return null; }
+  persistUserDoc(doc);
+  upsertUserDocIndex(doc);
+  return doc;
+}
+/* 复习卡片「打开来源」深链：?doc=&title=&fileName=&uid=&tag=&row=&line=&q=
+   先在本地草稿找；草稿被清空了，再去绑定文件夹读本地文件；最后打开并定位到原来那一格。 */
+async function deepLinkCardSource(){
+  const q = new URLSearchParams(location.search);
+  const docId = (q.get('doc') || '').trim();
+  const title = (q.get('title') || '').trim();
+  const fileName = (q.get('fileName') || '').trim();
+  const uid = (q.get('uid') || '').trim();
+  if(!docId && !title && !fileName && !uid) return false;
+  let doc = null;
+  if(docId){ doc = await readUserDocAsync(docId).catch(() => null); }
+  if(!doc && title){
+    const idx = readUserDocIndex();
+    const entry = idx.find(d => d.title === title) || idx.find(d => String(d.title || '').includes(title));
+    if(entry) doc = await readUserDocAsync(entry.id).catch(() => null);
+  }
+  if(!doc) doc = await reloadSourceFromFolder({ docId, title, fileName, uid });
+  if(!doc){
+    toast(`本地草稿和绑定文件夹里都没找到「${title || fileName || docId || uid}」；卡片上记的原行号可对照。`, true);
+    return false;
+  }
+  await openUserDoc(doc, { restore:true, autoRun:false });
+  // 定位目标格：优先行号（数据格被过滤后可能错位），再按提问文字，最后按标签。
+  const rowNum = Number(q.get('row'));
+  const lineNum = Number(q.get('line') || 0);
+  const question = (q.get('q') || '').trim();
+  const tag = (q.get('tag') || '').trim();
+  let rec = null;
+  const rows = S.rows || [];
+  if(!isNaN(rowNum) && rows[rowNum]) rec = rows[rowNum];
+  if(!rec && question){
+    rec = rows.find(r => {
+      const lines = String((r.code && r.code.zh) || '').split('\n');
+      return lines.some(l => questionPrompt(l) === question);
+    }) || null;
+  }
+  if(!rec && tag){
+    rec = rows.find(r => String(r.tag || '').trim() === tag) || null;
+  }
+  if(rec){
+    rec.row.scrollIntoView({ block:'center' });
+    flashRow(rec);
+    const ta = rec.tas && rec.tas.zh;
+    if(ta && lineNum > 0){
+      ta.focus();
+      const lines = ta.value.split('\n');
+      if(lineNum <= lines.length){
+        const pos = lines.slice(0, lineNum - 1).join('\n').length + (lineNum > 1 ? 1 : 0);
+        ta.setSelectionRange(pos, pos);
+      }
+    }
+    toast('已定位到卡片来源；若代码改过，回实验台重跑后重新点亮这格。', false);
+  }else{
+    toast('关卡已打开，但没对上原来那一格；请按卡片记的原行号找。', true);
+  }
+  return true;
+}
 /* ── Phase 8：公开 Gist 分享 ────────────────────────────────────
    只做三件事：
    1. 当前关卡 + 总结 + 动画 → 一个 public gist；
@@ -15485,10 +15592,15 @@ async function toggleCardAtLine(rec, qLineNo){
   if(questionPrompt(lines[qi]) == null){ toast('这一行不是「问 ：」提问注释。', true); return; }
   const [s, e] = blockRange(lines, qi);
   const parsed = parseBlock(lines.slice(s, e + 1));
+  const srcDoc = (S.userDocs || []).find(d => d.id === docId) || null;
   const source = {
     docId, docTitle: docTitleById(docId) || (S.problem && S.problem.title) || '',
     rowIndex: idx, qLineNo, blockStart: s + 1, blockEnd: e + 1,
     tag: String(rec.tag || ''), section: String(rec.section || ''),
+    // 磁盘身份：草稿清空后，靠文件名 / expUid 在绑定文件夹里把原 .exp.md 找回来。
+    fileName: srcDoc ? String(srcDoc.folderName || '') : '',
+    expUid: String(rec.expUid || ''),
+    folder: S.folderHandle ? String(S.folderHandle.name || '') : '',
   };
   const key = cardKeyOf(source);
   const existing = cardIndex.get(key);
@@ -16502,7 +16614,8 @@ async function boot(){
       toast('学习笔记载入失败：' + (e && (e.message || e) || '未知错误'), true);
     }
   }
-  const openedFromQuery = sharedLoaded || journeyLoaded;
+  const cardSourceLinked = await deepLinkCardSource();
+  const openedFromQuery = sharedLoaded || journeyLoaded || cardSourceLinked;
   let restoredUserDoc = false;
   if(!openedFromQuery){
     try{

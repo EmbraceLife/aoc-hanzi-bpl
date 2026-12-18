@@ -34,6 +34,7 @@
   .meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;
     font-family:var(--mono);font-size:12px;color:var(--muted)}
   .source{color:var(--muted);font-size:12px}
+  .origin{font-family:var(--mono);font-size:11px;color:var(--muted);margin:-8px 0 14px}
   .question{font-size:19px;font-weight:600;margin:0 0 16px;line-height:1.6}
   .question .qlabel{color:var(--accent);font-family:var(--mono);margin-right:6px}
   .codeblock{font-family:var(--mono);font-size:14px;background:#f2ece0;border:1px solid #e7dece;border-radius:10px;
@@ -115,6 +116,7 @@
         <span class="badge hidden" id="cardBadge"></span>
         <span class="progress" id="cardProgress"></span>
       </div>
+      <div class="origin" id="cardOrigin"></div>
 
       <div id="frontPane">
         <p class="question"><span class="qlabel">问：</span><span id="cardQuestion"></span></p>
@@ -132,6 +134,7 @@
 
       <div class="actions" id="actionBar">
         <button class="btn primary" id="flipBtn">看答案 ▾</button>
+        <button class="btn" id="openSrcBtn">打开来源</button>
         <button class="btn" id="syncBtn">重新核对源码</button>
         <button class="btn del" id="delBtn">删掉这张卡</button>
       </div>
@@ -228,6 +231,22 @@ async function loadDocMap(){
   }catch(e){}
   return map;
 }
+/* 关卡索引（localStorage）只存 id → 标题，没有正文。
+   用来在 docId 对不上时按标题兜底，判断这篇关卡到底还在不在本地。 */
+function loadDocIndex(){
+  try{
+    const x = JSON.parse(localStorage.getItem('aoc:v1:index') || '[]');
+    return Array.isArray(x) ? x.filter(d => d && d.id) : [];
+  }catch(e){ return []; }
+}
+/* 在整张文档表里找一篇标题对得上的：先全等，再宽松包含。 */
+function findDocByTitle(map, title){
+  const t = String(title || '').trim();
+  if(!t) return null;
+  const docs = [...map.values()];
+  return docs.find(d => String(d.title || '').trim() === t)
+      || docs.find(d => String(d.title || '').includes(t));
+}
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -298,14 +317,30 @@ function rowBlockFromLines(lines, qLineNo, question){
   return parseBlock(lines.slice(s, e + 1));
 }
 /* 按卡片存的位置回到源码里把这一块重新解析出来：
-   - 源码/格子找不到：located=false，标红；
+   - 整份关卡找不到：located=false，标红「来源关卡已不在本地」；
+   - 关卡在、但这一格/这一块对不上：located=false，标红「这一格在文档里找不到」；
    - 内容跟存卡时一致：fresh；
    - 不一致：stale，正面提问/注释/代码自动跟随当前源码，结果快照仍留上次存的。
    返回这张卡有没有被改动。 */
-function applySource(c, docMap){
+function applySource(c, docMap, docIndex){
   const src = c.source || {};
-  const doc = docMap.get(src.docId);
-  if(!doc){ c.located = false; c.stale = true; c.reason = '源码已删除'; return true; }
+  let doc = src.docId ? docMap.get(src.docId) : null;
+  // docId 对不上时，按存卡时记下的标题再找一遍：文档可能被重新导入换了 id，
+  // 也可能当时是没存成草稿的格子（docId 为空），标题是唯一还对得上的锚点。
+  let rebound = null;
+  if(!doc) rebound = findDocByTitle(docMap, src.docTitle);
+  if(rebound){
+    doc = rebound;
+    src.docId = rebound.id;   // 回填，方便「打开来源」直接按 id 打开
+    c.source = src;
+    c.sourceRebound = true;
+  }
+  if(!doc){
+    c.located = false; c.stale = true;
+    const titleHit = (docIndex || []).some(d => String(d.title || '') === String(src.docTitle || '').trim());
+    c.reason = src.docTitle ? (titleHit ? '来源关卡正文已不在本地' : '来源关卡已不在本地') : '这张卡没有记录来源';
+    return true;
+  }
   const rows = doc.rows || [];
   let matchedIdx = -1;
   if(c.question){
@@ -317,12 +352,13 @@ function applySource(c, docMap){
   }
   if(matchedIdx < 0) matchedIdx = src.rowIndex;
   const row = rows[matchedIdx];
-  if(!row){ c.located = false; c.stale = true; c.reason = '这一格已删除'; return true; }
+  if(!row){ c.located = false; c.stale = true; c.reason = '这一格在文档里找不到'; return true; }
   const lines = String((row.code && row.code.zh) || '').split('\n');
   const parsed = rowBlockFromLines(lines, src.qLineNo, c.question);
-  if(!parsed){ c.located = false; c.stale = true; c.reason = '这一格已删除'; return true; }
+  if(!parsed){ c.located = false; c.stale = true; c.reason = '这一格在文档里找不到'; return true; }
   const hash = cardContentHash(parsed);
   c.located = true;
+  c.sourceRebound = !!c.sourceRebound;
   if(hash === c.hash){ c.stale = false; c.reason = ''; return false; }
   c.stale = true; c.reason = '代码已更新';
   c.question = parsed.question;
@@ -422,11 +458,26 @@ function renderCard(){
   document.getElementById('cardProgress').textContent = (idx + 1) + ' / ' + queue.length;
   const src = c.source || {};
   document.getElementById('cardSource').textContent = [src.docTitle, src.tag].filter(Boolean).join(' · ');
+  // 记录下来的原始位置：原第 qLineNo 行、区块 blockStart–blockEnd；自动对不上时也留着，方便人工对照。
+  const originParts = [];
+  if(src.qLineNo) originParts.push('原第 ' + src.qLineNo + ' 行');
+  if(src.blockStart && src.blockEnd) originParts.push('区块 ' + src.blockStart + '–' + src.blockEnd + ' 行');
+  if(src.section) originParts.push(src.section);
+  document.getElementById('cardOrigin').textContent = originParts.join(' · ');
 
+  const recoverable = !!(src.docId || src.docTitle || src.fileName || src.expUid);
   const badge = document.getElementById('cardBadge');
   if(c.stale){
-    badge.textContent = c.located ? '代码已更新 · 结果为旧快照' : (c.reason || '源码已删除');
-    badge.className = 'badge ' + (c.located ? 'edit' : 'gone');
+    if(c.located){
+      badge.textContent = '代码已更新 · 结果为旧快照';
+      badge.className = 'badge edit';
+    }else if(recoverable){
+      badge.textContent = '草稿未在本地加载 · 可从本地文件打开';
+      badge.className = 'badge edit';
+    }else{
+      badge.textContent = '没有记录来源';
+      badge.className = 'badge gone';
+    }
   }else{
     badge.className = 'badge hidden';
   }
@@ -435,14 +486,21 @@ function renderCard(){
     if(c.located){
       note.textContent = '这格代码改过了，下面结果还是上次存的快照；想刷新结果就回实验台重跑这格，再点亮一次。';
       note.className = 'staleNote';
-    }else{
-      note.textContent = '对应的源码已经找不到了，这张卡可以删掉。';
+    }else if(!recoverable){
+      note.textContent = '这张卡是早期测试卡，没有记录来源，无法自动找回。';
       note.className = 'staleNote gone';
+    }else{
+      note.textContent = '草稿已清空或没加载；点「打开来源」会从本地文件把这格载回来，对照卡片记的原行号看改动。';
+      note.className = 'staleNote';
     }
     note.classList.remove('hidden');
   }else{
     note.classList.add('hidden');
   }
+
+  const openBtn = document.getElementById('openSrcBtn');
+  if(recoverable){ openBtn.classList.remove('hidden'); }
+  else{ openBtn.classList.add('hidden'); }
 
   document.getElementById('cardQuestion').textContent = c.question || '（这张卡没有写提问）';
   const code = (c.codeLines || []).join('\n');
@@ -546,11 +604,29 @@ function nextCard(){
 }
 
 document.getElementById('flipBtn').onclick = showBack;
+document.getElementById('openSrcBtn').onclick = () => {
+  const c = queue[idx];
+  if(!c) return;
+  const src = c.source || {};
+  if(!(src.docId || src.docTitle || src.fileName || src.expUid)){ toast('这张卡没有记录来源。', true); return; }
+  const qs = new URLSearchParams();
+  if(src.docId) qs.set('doc', src.docId);
+  if(src.docTitle) qs.set('title', src.docTitle);
+  if(src.fileName) qs.set('fileName', src.fileName);
+  if(src.expUid) qs.set('uid', src.expUid);
+  if(src.folder) qs.set('folder', src.folder);
+  if(src.tag) qs.set('tag', src.tag);
+  if(src.rowIndex != null) qs.set('row', String(src.rowIndex));
+  if(src.qLineNo) qs.set('line', String(src.qLineNo));
+  if(src.blockStart && src.blockEnd) qs.set('block', src.blockStart + '-' + src.blockEnd);
+  if(c.question) qs.set('q', c.question);
+  location.href = 'index.html?' + qs.toString();
+};
 document.getElementById('syncBtn').onclick = async () => {
   const c = queue[idx];
   if(!c) return;
   const docMap = await loadDocMap();
-  if(applySource(c, docMap)){
+  if(applySource(c, docMap, loadDocIndex())){
     c.updatedAt = Date.now();
     await cardPut(c).catch(() => {});
   }
@@ -580,9 +656,10 @@ document.querySelectorAll('#gradeBar button').forEach(b => {
   // 启动时对照当前源码核对每张卡：一致就保持原样；改过的正面自动跟随，结果留旧快照；
   // 找不到源码就标红。核对出变化的卡才写回 IDB。
   const docMap = await loadDocMap();
+  const docIndex = loadDocIndex();
   const dirty = [];
   for(const c of cards){
-    if(applySource(c, docMap)){
+    if(applySource(c, docMap, docIndex)){
       c.updatedAt = Date.now();
       dirty.push(c);
     }
