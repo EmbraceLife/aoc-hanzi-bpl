@@ -48,6 +48,7 @@
   .empty{text-align:center;color:var(--muted);padding:70px 20px}
   .empty h2{font-size:20px;margin:0 0 10px;color:var(--ink)}
   .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .navrow{display:flex;justify-content:center;gap:10px;margin-top:14px}
   .btn{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.8);color:var(--ink);
     padding:9px 15px;font:13px/1.2 var(--sans);cursor:pointer}
   .btn:hover{border-color:rgba(180,82,42,.5)}
@@ -127,7 +128,7 @@
         <div class="sectionLabel">代码与注释</div>
         <div class="codeblock" id="cardBlock"></div>
         <div class="staleNote hidden" id="staleNote"></div>
-        <div class="sectionLabel">结果</div>
+        <div class="sectionLabel" id="resultLabel">结果</div>
         <div class="resultbox" id="cardResult"></div>
         <div class="tagrow" id="cardTags"></div>
       </div>
@@ -137,6 +138,11 @@
         <button class="btn" id="openSrcBtn">打开来源</button>
         <button class="btn" id="syncBtn">重新核对源码</button>
         <button class="btn del" id="delBtn">删掉这张卡</button>
+      </div>
+
+      <div class="navrow" id="navRow">
+        <button class="btn" id="prevBtn">‹ 上一张</button>
+        <button class="btn" id="nextBtn">下一张 ›</button>
       </div>
 
       <div class="grade hidden" id="gradeBar">
@@ -405,9 +411,13 @@ function renderFilters(){
 function normalizeSnapshot(root){
   // 实验台里的行对齐/悬浮浮层 class 和内联定位会把结果钉在屏幕左侧，
   // 复习页不需要这套：清掉浮层 class，把定位复位成普通流式，让内容乖乖待在结果框里。
+  // 这些容器是绝对定位子元素（树连线伪元素、流程折线 SVG）的定位锚点，
+  // 不能跟着下面一起复位成 static，否则子元素脱锚画到页面边上，连线就不见了。
+  const anchorClasses = ['tvTick', 'flowWrap'];
   root.querySelectorAll('*').forEach(el => {
     el.classList.remove('peekItem','lineAligned','hasScroll','allExpand','flowOpen');
-    el.style.position = 'static';
+    const anchor = el.classList && anchorClasses.some(c => el.classList.contains(c));
+    el.style.position = anchor ? 'relative' : 'static';
     el.style.top = 'auto'; el.style.left = 'auto'; el.style.right = 'auto'; el.style.bottom = 'auto';
   });
   root.querySelectorAll('.resSectionNav').forEach(n => n.remove());
@@ -433,7 +443,7 @@ async function injectSnapshotStyles(){
     const html = await r.text();
     const m = html.match(/<style>([\s\S]*?)<\/style>/);
     if(!m) return;
-    const keep = /\.(diag|stepHost|stepInline|stepBody|stepNote|stepGroup|stepSub|stepList|stepRow|stepRight|stepSrc|stepSym|stepGl|stepMeta|stepExpand|stepStruct|stepTree|tvCol|tvRow|tvTick|stepTreeTag|resSection|resSecToggle|scalar|statLine|plain|linesWrap|lineItem|series|table|errBox|mdDoc|svgWrap|chartHost|chartWrap|resCard|resBody|stepPanel|stepIntro|stepFold|stepToggle|hl)/;
+    const keep = /\.(diag|stepHost|stepInline|stepBody|stepNote|stepGroup|stepSub|stepList|stepRow|stepRight|stepSrc|stepSym|stepGl|stepMeta|stepExpand|stepStruct|stepTree|tvCol|tvRow|tvTick|stepTreeTag|resSection|resSecToggle|scalar|statLine|plain|linesWrap|lineItem|series|table|errBox|mdDoc|svgWrap|chartHost|chartWrap|resCard|resBody|stepPanel|stepIntro|stepFold|stepToggle|flow[A-Za-z]*|hl)/;
     const rules = m[1].split(/\}/).map(rule => rule.trim()).filter(rule => {
       const sel = rule.split('{')[0];
       return keep.test(sel);
@@ -455,6 +465,8 @@ function renderCard(){
   empty.classList.add('hidden');
   view.classList.remove('hidden');
   const c = queue[idx];
+  // 这块有没有真正的代码行：纯注释卡不产生结果，正面空代码框和背面结果面板都不显示。
+  const hasCode = (c.codeLines || []).length > 0;
   document.getElementById('cardProgress').textContent = (idx + 1) + ' / ' + queue.length;
   const src = c.source || {};
   document.getElementById('cardSource').textContent = [src.docTitle, src.tag].filter(Boolean).join(' · ');
@@ -482,7 +494,8 @@ function renderCard(){
     badge.className = 'badge hidden';
   }
   const note = document.getElementById('staleNote');
-  if(c.stale){
+  // 纯注释卡没有结果可对照，结果相关的旧快照提示一并藏掉；来源状态仍由上面的徽章显示。
+  if(c.stale && hasCode){
     if(c.located){
       note.textContent = '这格代码改过了，下面结果还是上次存的快照；想刷新结果就回实验台重跑这格，再点亮一次。';
       note.className = 'staleNote';
@@ -504,7 +517,9 @@ function renderCard(){
 
   document.getElementById('cardQuestion').textContent = c.question || '（这张卡没有写提问）';
   const code = (c.codeLines || []).join('\n');
-  document.getElementById('cardCode').textContent = code;
+  const codeBox = document.getElementById('cardCode');
+  codeBox.textContent = code;
+  codeBox.classList.toggle('hidden', !hasCode);
 
   // 反面第一段：按原顺序放注释和代码（新卡存了 block；旧卡退回 注释在上、代码在下）。
   const block = Array.isArray(c.block) && c.block.length
@@ -528,21 +543,30 @@ function renderCard(){
   });
 
   const res = document.getElementById('cardResult');
-  const snap = c.snapshot || {};
-  const body = String(snap.finalDisplay || '');
-  const noResult = !body.trim() || /class="placeholder"|点右侧|还没有结果|正在算|排队中|已打断/.test(body);
+  const resultLabel = document.getElementById('resultLabel');
   res.innerHTML = '';
-  if(!noResult){
-    const title = document.createElement('div');
-    title.className = 'rtitle';
-    title.textContent = snap.title || '结果';
-    const bodyEl = document.createElement('div');
-    bodyEl.innerHTML = body;
-    normalizeSnapshot(bodyEl);
-    res.appendChild(title);
-    res.appendChild(bodyEl);
+  if(!hasCode){
+    // 纯注释卡：没有代码就不产生结果，结果小标题和结果框整体藏掉，也不留“还没跑出结果”的占位。
+    resultLabel.classList.add('hidden');
+    res.classList.add('hidden');
   }else{
-    res.innerHTML = '<div class="rtitle">结果</div><pre>（存卡的时候这格还没跑出结果；回实验台运行一下，再重新点亮这张卡。）</pre>';
+    resultLabel.classList.remove('hidden');
+    res.classList.remove('hidden');
+    const snap = c.snapshot || {};
+    const body = String(snap.finalDisplay || '');
+    const noResult = !body.trim() || /class="placeholder"|点右侧|还没有结果|正在算|排队中|已打断/.test(body);
+    if(!noResult){
+      const title = document.createElement('div');
+      title.className = 'rtitle';
+      title.textContent = snap.title || '结果';
+      const bodyEl = document.createElement('div');
+      bodyEl.innerHTML = body;
+      normalizeSnapshot(bodyEl);
+      res.appendChild(title);
+      res.appendChild(bodyEl);
+    }else{
+      res.innerHTML = '<div class="rtitle">结果</div><pre>（存卡的时候这格还没跑出结果；回实验台运行一下，再重新点亮这张卡。）</pre>';
+    }
   }
 
   renderTags(c);
@@ -594,14 +618,14 @@ async function grade(g){
   await cardPut(c);
   nextCard();
 }
-function nextCard(){
-  if(idx < queue.length - 1){ idx++; showFront(); renderCard(); }
-  else {
-    idx = 0;
-    showFront();
-    renderCard();
-  }
+// 不评分直接跳：delta=1 下一张，-1 上一张；到头来回绕，跳完回到正面，不偷看答案。
+function navCard(delta){
+  if(!queue.length) return;
+  idx = (idx + delta + queue.length) % queue.length;
+  showFront();
+  renderCard();
 }
+function nextCard(){ navCard(1); }
 
 document.getElementById('flipBtn').onclick = showBack;
 document.getElementById('openSrcBtn').onclick = () => {
@@ -645,6 +669,8 @@ document.getElementById('delBtn').onclick = async () => {
 document.querySelectorAll('#gradeBar button').forEach(b => {
   b.onclick = () => grade(b.dataset.grade);
 });
+document.getElementById('prevBtn').onclick = () => navCard(-1);
+document.getElementById('nextBtn').onclick = () => navCard(1);
 
 (async function init(){
   await injectSnapshotStyles();

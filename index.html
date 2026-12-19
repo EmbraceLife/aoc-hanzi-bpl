@@ -70,6 +70,13 @@
     padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);cursor:pointer;white-space:nowrap}
   .autoAll.on{background:#b4522a;border-color:#b4522a;color:#fff5e8}
   .autoAll.partial{border-color:#cd8f58;color:#9b5b24;background:#fbefdf}
+  /* 「逐步 · 点击 / 展开即挂载」小开关（快捷键 L）：沿用 autoAll 的外形，只有开的时候染色。 */
+  .stepAuto.on{background:#3b7d5a;border-color:#3b7d5a;color:#f3fff7}
+  /* 折叠行上的值预览：一行灰字，超长就省略号，鼠标停上去看全文（title）。 */
+  .diagPrev{flex:0 1 auto;min-width:0;max-width:min(46ch,42vw);overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;font-family:"SF Mono",Menlo,Consolas,monospace;font-size:10px;color:#a2907a;
+    padding:1px 6px;border-radius:4px;background:#f5efe2;border:1px solid #ece2cf}
+  .diagPrev:empty{display:none}
   .displayOnly{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;font-size:11px;
     display:inline-flex;align-items:center;gap:4px;
     padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:#7d715e;cursor:pointer;white-space:nowrap}
@@ -465,7 +472,8 @@
   .resAll[aria-pressed="true"] .knob{background:#cd8f58}
   .resAll[aria-pressed="true"] .knob:after{transform:translateX(7px)}
   .resBody{flex:1 1 auto;min-height:0;padding:11px 13px 14px;
-    overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:auto;scrollbar-width:thin}
+    /* 长值不裁：纵向照旧滚，横向也放开——一条很长的 JSON 往右拖就能看到尾巴 */
+    overflow:auto;overscroll-behavior-y:auto;scrollbar-width:thin}
   .resBody::-webkit-scrollbar{width:8px}
   .resBody::-webkit-scrollbar-thumb{background:#cdbb9e;border-radius:8px}
   .resBody::-webkit-scrollbar-track{background:transparent}
@@ -480,9 +488,15 @@
   .colType{display:block;font-size:10px;line-height:1.25;font-weight:500;color:#8a8171;letter-spacing:.02em}
   .vec{border:1px solid #ece4d4;border-radius:9px;background:#fffefb;overflow:hidden}
   .vecList{max-height:380px;overflow:auto;font:12px/1.55 var(--mono)}
-  .vecItem{display:grid;grid-template-columns:58px 1fr;gap:8px;padding:5px 10px;border-bottom:1px solid #f1ebdf}
+  /* 横向那根滚动条要看得见、抓得住：不让它跟着系统设置自动隐藏 */
+  .vecList::-webkit-scrollbar{height:9px;width:9px}
+  .vecList::-webkit-scrollbar-thumb{background:#cdbb9e;border-radius:8px}
+  .vecList::-webkit-scrollbar-track{background:transparent}
+  .vecItem{display:grid;grid-template-columns:58px minmax(0,1fr);box-sizing:border-box;gap:8px;padding:5px 10px;border-bottom:1px solid #f1ebdf}
   .vecItem span:first-child{color:#a69d8d;text-align:right}
-  .vecItem span:last-child{color:#2e2a24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* 长值换行，不横着跑：遇到边框就折到下一行，纵向读完整（比横向拖动稳，任何浏览器都不会打架）。
+     pre-wrap 保住 JSON 里的缩进和换行；anywhere 让没有空格的超长串也能断。 */
+  .vecItem span:last-child{color:#2e2a24;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow:visible;text-overflow:clip}
   .vecItem.vecGap{background:#fbf7ee;color:#9d9586;font-style:italic}
   .vecItem.vecGap span:last-child{color:#9d9586}
   table.result tr.ellipsisRow td{text-align:center;color:#9d9586;background:#fbf7ee;font-style:italic;letter-spacing:.04em}
@@ -506,7 +520,7 @@
   .chartWrap[hidden]{display:none}
   .chartNote{font-size:11px;color:#9a8f7c}
   .scalar{font-family:Georgia,serif;font-size:28px;color:var(--accent);padding:8px 3px 5px}
-  .plain{white-space:pre-wrap;font:12.5px/1.65 var(--mono);color:#3b352b;background:#fbf8ef;border:1px solid #ece4d4;border-radius:8px;padding:9px 11px}
+  .plain{white-space:pre-wrap;overflow-wrap:anywhere;font:12.5px/1.65 var(--mono);color:#3b352b;background:#fbf8ef;border:1px solid #ece4d4;border-radius:8px;padding:9px 11px}
   .linesWrap{display:flex;flex-direction:column;gap:8px}
   .lineItem{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start}
   .lineNo{font:10.5px/1.8 var(--mono);color:#a69d8d;text-align:right}
@@ -1321,6 +1335,8 @@
   .resSecToggle.open:before{content:'▾'}
   .resSecToggle:focus-visible{outline:2px solid #cd8f58;outline-offset:2px;border-radius:4px}
   .resSectionPane{margin-top:2px}
+  /* 长值不裁：这一段的正文横向可拖，一条很长的 JSON 拖到底就能看全（纵向照旧跟内容长） */
+  .resSectionBody{overflow-x:auto}
   .resSectionPane.stepPane .stepInlineHead{display:none}
   .resSectionPane.stepPane .stepHost.stepInline{margin-top:2px;border-top:0;padding-top:0}
   .stepFold>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
@@ -1612,6 +1628,7 @@
       <button type="button" class="searchOpen" id="searchOpen" aria-keyshortcuts="/" aria-label="搜索" aria-controls="searchWrap" aria-expanded="false" title="搜索关卡（快捷键 /）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.4 15.4 4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>搜索</span></button>
       <button type="button" class="displayOnly" id="displayOnly" aria-pressed="false" aria-keyshortcuts="F" title="关闭：所有代码块展开；打开后只展开标记为「展示」的代码块（F 筛全屏；H 开关鼠标所在那一格）"><span class="eyeGlyph"><svg class="eyeSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12c2.6-4.2 6-6.3 9.8-6.3s7.2 2.1 9.8 6.3c-2.6 4.2-6 6.3-9.8 6.3S4.8 16.2 2.2 12Z"/><circle cx="12" cy="12" r="3.15"/></svg></span><span>展示</span></button>
       <button type="button" class="autoAll" id="autoAll" aria-pressed="false" aria-keyshortcuts="A" title="一键打开或关闭所有代码块的边敲边运行（快捷键 A）"><span>边敲边运行</span></button>
+      <button type="button" class="autoAll stepAuto" id="stepAutoChip" data-on="0" aria-pressed="false" aria-keyshortcuts="L" title="逐步执行挂载方式：默认「点击」——只有点「逐步展开每一步」才现场算；按 L 切成「展开即挂载」，展开一行就自动挂载"><span>逐步 · 点击</span></button>
       <button type="button" class="kbcycle" id="kbCycle" title="键盘：无键盘。点击循环：无键盘 → 汉字 → 符号 → 无键盘" aria-label="键盘：无键盘。点击循环切换 无键盘、汉字、符号"><span class="kb-state">无键盘</span></button>
       <div class="langToggle" id="langToggle" role="group" aria-label="界面语言 / Interface language">
         <button type="button" data-lang="zh" class="on" aria-pressed="true">中文</button>
@@ -1674,6 +1691,7 @@
             <span class="keysK">N</span><span>当前格 不运行 / 恢复</span>
             <span class="keysK">E</span><span>当前格结果 全部展开 / 收起</span>
             <span class="keysK">⇧E</span><span>整页结果 一起展开 / 收起</span>
+            <span class="keysK">L</span><span>逐步执行：点击才挂载 ↔ 展开即挂载</span>
             <span class="keysK">A</span><span>边敲边运行</span>
             <span class="keysK">R</span><span>整页重跑</span>
             <span class="keysK">P</span><span>AOC / Experiment 工作台</span>
@@ -1811,6 +1829,14 @@
         <span class="problemPick">存储</span>
         <span class="docFolderStatus" id="expStoreStatus">正在读取 IndexedDB…</span>
         <button type="button" class="miniBtn" id="expCleanup" disabled title="清空浏览器里的全部 Experiment 草稿">清空全部草稿</button>
+      </div>
+      <div class="problemBar docBar keyBar">
+        <span class="problemPick">钥匙</span>
+        <button type="button" class="miniBtn" id="bllmKeyBtn" title="把 OpenRouter 的 API Key 只存在这台电脑的这个浏览器里（localStorage），不写进任何文件、不上传">🔑 填入 API Key</button>
+        <input type="password" id="bllmKeyInput" placeholder="sk-or-v1-…（只存本机，敲完就清空输入框）" spellcheck="false" autocomplete="off" hidden style="min-width:260px;padding:3px 8px;border:1px solid #c9c1b0;border-radius:6px;font-size:12px">
+        <button type="button" class="miniBtn" id="bllmKeySave" hidden>保存</button>
+        <button type="button" class="miniBtn" id="bllmKeyClear" hidden>清除</button>
+        <span class="docFolderStatus" id="bllmKeyStatus">未保存</span>
       </div>
       <div class="problemMeta" id="expMeta">自由实验页：只有 Experiment 代码框。没有题目、没有样例 / 完整输入的数据格，也没有 Study 格，随便试。下拉里再选一篇会接在已有格子后面（原来那几篇不动），选几篇就并排几格。</div>
     </div>
@@ -2190,13 +2216,13 @@
 <script src="kb/hanzi_data.js?v=0.1.146"></script>
 <script src="kb/hanzi_detail.js?v=0.1.98n"></script>
 <script src="kb/bpl_3d_map.js?v=0.1.98"></script>
-<script src="kb/kb.js?v=0.1.223"></script>
+<script src="kb/kb.js?v=0.1.224"></script>
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.147"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
 <script src="kb/step_panel.js?v=0.1.255"></script>
 <script src="kb/help_zh.js?v=0.1.254"></script>
-<script src="kb/tree_view.js?v=0.1.247"></script>
+<script src="kb/tree_view.js?v=0.1.248"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
 <script>
 /* kb 版本徽章：从自己加载的 <script src> 里读，数字永远跟实际加载的文件一致。 */
@@ -2850,8 +2876,65 @@ function togglePanel(name){
   if(panel) setPanelOpen(name, panel.hidden, true);
 }
 
+/* ── 逐步执行的挂载方式：默认「点击才算」，L 切「展开即挂载」 ─────────
+   默认：展开一行只给结果值，逐步执行要点「逐步展开每一步」才现场算。
+   适合贵的行（比如联网调模型，重放一次就是一秒钟外加一次请求）。
+   L 点亮：展开一行就自动挂载逐步执行 + 结构树，适合学习普通函数的内核。
+   选择存在 localStorage，刷新、换篇都记得。 */
+const STEP_AUTO_KEY = 'aoc:stepAuto';
+function stepAutoOn(){ return window.AOC_STEP_AUTO === true; }
+function applyStepAutoChip(){
+  const chip = $('#stepAutoChip');
+  if(!chip) return;
+  const on = stepAutoOn();
+  chip.dataset.on = on ? '1' : '0';
+  chip.classList.toggle('on', on);
+  chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+  const label = chip.querySelector('span') || chip;
+  label.textContent = on ? '逐步 · 展开即挂载' : '逐步 · 点击';
+  chip.title = on
+    ? '当前：展开一行就自动挂载逐步执行（快捷键 L 切回「点击才挂载」）'
+    : '当前：逐步执行要点「逐步展开每一步」才现场算（快捷键 L 切成「展开即挂载」）';
+}
+function setStepAuto(on, quiet){
+  window.AOC_STEP_AUTO = !!on;
+  try{ localStorage.setItem(STEP_AUTO_KEY, on ? '1' : '0'); }catch(_){}
+  applyStepAutoChip();
+  if(!quiet) toast(on
+    ? '逐步执行：展开即挂载（再按 L 切回点击模式）'
+    : '逐步执行：点击才挂载（按 L 切成展开即挂载）');
+}
+function applyStepAutoToCards(){
+  const on = stepAutoOn();
+  document.querySelectorAll('.resSectionPane.stepPane').forEach(pane => {
+    const box = pane.parentElement;
+    const btn = box && box.querySelector('.resSecToggle[data-pane="stepPane"]');
+    if(on){
+      pane.hidden = false;
+      if(btn){ btn.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); }
+      pane.querySelectorAll('.stepHost').forEach(host => {
+        if(window.AOC_STEP && host.dataset.stepLoaded !== '1' && typeof AOC_STEP.loadHost === 'function'){
+          try{ AOC_STEP.loadHost(host); }catch(_){}
+        }
+      });
+    }else{
+      pane.hidden = true;
+      if(btn){ btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+    }
+  });
+}
+function toggleStepAuto(){
+  setStepAuto(!stepAutoOn());
+  /* 已经画在页面上的结果卡也立刻换档：只读缓存值，不重算，
+     贵的那几行不会被顺手再跑一次。 */
+  try{ applyStepAutoToCards(); }catch(err){ /* 换档失败也无妨，新跑出来的行已经是新档 */ }
+}
+
+/* 开机：按上次的选择把开关摆好（默认就是「点击才挂载」）。 */
+try{ setStepAuto(localStorage.getItem(STEP_AUTO_KEY) === '1', true); }catch(_){ applyStepAutoChip(); }
+
 /* ── 键盘快捷键：只在非输入状态生效 ───────────────────────── */
-const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyE:'expandAll', KeyF:'display', KeyG:'share', KeyH:'hideBlock', KeyN:'noRun', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim', KeyX:'quickLab' };
+const SHORTCUT_CODES = { KeyA:'autoAll', KeyB:'keyboard', KeyD:'data', KeyE:'expandAll', KeyF:'display', KeyG:'share', KeyH:'hideBlock', KeyL:'stepAuto', KeyN:'noRun', KeyM:'summary', KeyO:'study', KeyP:'problem', KeyQ:'quickstart', KeyR:'runAll', KeyS:'save', KeyT:'toc', KeyV:'anim', KeyX:'quickLab' };
 function isTextEntry(el){
   if(!el) return false;
   const tag = el.tagName;
@@ -2993,6 +3076,8 @@ function handleShortcut(e){
     saveAllLocal();
   }else if(action === 'share'){
     openShareModal();
+  }else if(action === 'stepAuto'){
+    toggleStepAuto();
   }else if(action === 'quickLab'){
     /* X：一键开快速实验（面板全收，只留一格实验代码） */
     openQuickLab().catch(e => toast('开快速实验失败：' + (e && e.message || e), true));
@@ -3416,14 +3501,14 @@ async function runBPLChunks(code, trace, stop){
     const hasPrint = /[⎕□]←|出是/.test(c.text);
     const def = bplDefinition(c.text);
     const asg = def ? null : bplAssignment(c.text);
-    /* 作图这一行和“求值”走的不是一条路：•plot 的产物是 SVG，eval 只会拿回那张规格坐标。
-       所以先把带 •plot / •mime 的行单独跑一遍，看有没有图；没图就完全按原来的走法继续，
+    /* 作图这一行和“求值”走的不是一条路：•plot / •svg / •canvas / •image / •mime（或汉字别名 系…）的产物是图片，
+       eval 只会拿回那张规格坐标或元素树。所以先把这些行单独跑一遍，看有没有图；没图就完全按原来的走法继续，
        一个分支都不多走。 */
-    if(/•\s*(plot|mime)/.test(c.text)){
+    if(/[•系]\s*(plot|mime|svg|canvas|image)/.test(c.text)){
       const t0g = performance.now();
-      /* 写成「画 是 … •plot 格」时，引擎只把图存进变量、不显示它，也就没有 SVG 可接。
-         所以后面补一句「画」把它显示出来：还是同一次运行，赋值不会做第二遍。 */
-      const probe = (asg && asg.name && /•\s*plot/.test(c.text)) ? (full + '\n' + asg.name) : full;
+      /* 写成「画板 是 … •svg 子」时，引擎只把图存进变量、不显示它，也就没有图片包可接。
+         所以后面补一句「画板」把它显示出来：还是同一次运行，赋值不会做第二遍。 */
+      const probe = (asg && asg.name && /[•系]\s*(plot|svg|canvas|image|mime)/.test(c.text)) ? (full + '\n' + asg.name) : full;
       const rg = bplRunRaw(probe);
       const tv = { ms:Math.round(performance.now() - t0g), assign:!!asg, assignName:asg ? asg.name : '' };
       if(rg.err){ items.push({ start:c.start, end:c.end, code:c.text, error:bplErrText(rg.err) }); rec(c, Object.assign({ err:bplErrText(rg.err) }, tv)); continue; }
@@ -11929,6 +12014,50 @@ function payloadSummary(p){
   if(p.kind === 'fnval') return p.label || '函数';
   return '结果';
 }
+/* 折叠行上的一小段值预览：跑完就能看见“算出了什么”，不必先把鼠标移到结果区、
+   也不必展开那一行。只取最前面一小截，超长就省略；完整内容照旧在展开里。 */
+function clipPreview(s, max){
+  const t = String(s == null ? '' : s).replace(/\s*\n\s*/g, ' ⏎ ').trim();
+  const lim = max || 60;
+  const chars = Array.from(t);
+  return chars.length > lim ? chars.slice(0, lim).join('') + '…' : t;
+}
+function previewItemText(x){
+  if(typeof x === 'string') return '"' + clipPreview(x, 40) + '"';
+  if(typeof x === 'number') return fmt(x);
+  if(x && typeof x === 'object'){
+    if(Array.isArray(x.shape) && x.data) return '[' + clipPreview(String(x.data[0]), 24) + ' …]';
+    if(Array.isArray(x)) return '[' + clipPreview(x.map(previewItemText).join(' '), 30) + ']';
+    try{ return clipPreview(JSON.stringify(x), 30); }catch(_){ return '记录'; }
+  }
+  return String(x);
+}
+function payloadPreviewText(p){
+  if(!p || p.error) return '';
+  try{
+    if(p.kind === 'scalar') return fmt(p.value);
+    if(p.kind === 'text') return p.quote ? '"' + clipPreview(p.text) + '"' : clipPreview(p.text);
+    if(p.kind === 'exact') return String(p.text || '');
+    if(p.kind === 'lines') return clipPreview((p.lines || [])[0] || '');
+    if(p.kind === 'series'){
+      if(p.bplText && !String(p.bplText).includes('\n')) return clipPreview(p.bplText);
+      const raw = p.items || [];
+      const first = raw.length ? previewItemText(raw[0]) : '';
+      const n = p.row_count || raw.length;
+      return first + (n > 1 ? ` …（共 ${fmt(n)} 项）` : '');
+    }
+    if(p.kind === 'table'){
+      const rows = p.rows || [];
+      const first = rows.length
+        ? clipPreview(Array.isArray(rows[0]) ? rows[0].join(' ') : JSON.stringify(rows[0]), 40) : '';
+      return first + (p.row_count > 1 ? ` …（共 ${fmt(p.row_count)} 行）` : '');
+    }
+    if(p.kind === 'noout') return p.label || '（无输出）';
+    if(p.kind === 'image') return ((p.svgs || []).length > 1 ? (p.svgs || []).length + ' 张图' : '1 张图');
+    if(p.kind === 'doc') return bplDocTitle(p.md || '') || '文档';
+  }catch(err){ return ''; }
+  return '';
+}
 /* 「自定义函数 / 赋值」这一行：和其它结果行一模一样——一样折叠、一样钉在代码行上，
    点开才展开逐步执行（把汉字写法翻成符号写法）。以前它是常开的一行外加一块
    常驻的 .diagVal，比一条代码行高，就压到下面那条结果上了。 */
@@ -12005,8 +12134,12 @@ function renderPayloadCore(p, meta){
       // 宽屏默认全部收起：每一条都和代码行齐平，悬停或点击才展开那一条。
       // 手机/单栏没有逐行对齐，保留“第一条默认展开”，避免一进来什么输出都看不见。
       const open = (!hasLong && okIndex === 0 && window.innerWidth <= 980) ? ' open' : '';
+      // 值预览：折叠着就能看见算出了什么，不用把鼠标平移过去 hover。
+      const prevText = payloadPreviewText(payload);
       h += `<details class="diagItem bare"${open} data-line-start="${it.start}" data-line-end="${it.end}"><summary class="diagHead" title="悬停自动展开；点一下收起或展开">`
-        + `<span class="diagLeft"><span class="diagLabel">${where} · ${payloadSummary(payload)}</span>${codeBit}</span><b class="diagToggle"></b></summary>`
+        + `<span class="diagLeft"><span class="diagLabel">${where} · ${payloadSummary(payload)}</span>${codeBit}`
+        + (prevText ? `<span class="diagPrev" title="${escapeHtml(prevText)}">${escapeHtml(prevText)}</span>` : '')
+        + `</span><b class="diagToggle"></b></summary>`
         + `<div class="diagVal">${renderPayload(payload, meta ? {...meta, code:it.code, start:it.start, inlineStep:true} : null)}</div></details>`;
       okIndex++;
     });
@@ -12172,7 +12305,7 @@ function stepHostHTML(meta, auto){
       + `<div class="stepInlineHead">逐步执行</div><div class="stepBody"><div class="stepNote">正在展开这一步…</div></div></div>`;
   }
   return `<div class="stepHost" data-row="${meta.row}" data-lang="${escapeHtml(lang)}" data-start="${start}" data-code="${escapeHtml(code)}"${meta.fnval ? ' data-bare="1"' : ''}>`
-    + `<details class="stepFold"><summary>逐步执行</summary><div class="stepBody"><div class="stepNote">点开后展开这一步。</div></div></details></div>`;
+    + `<details class="stepFold"><summary>逐步展开每一步（现场算）</summary><div class="stepBody"><div class="stepNote">点开后展开这一步。</div></div></details></div>`;
 }
 function stepAllowed(p){
   return !!p && !p.error && ['scalar','series','table','text','exact','noout','lines'].includes(p.kind);
@@ -12180,15 +12313,20 @@ function stepAllowed(p){
 function renderPayload(p, meta){
   const out = renderPayloadCore(p, meta);
   if(meta && meta.inlineStep && stepAllowed(p)){
-    // 展开一行时，逐步执行和自然结果各自折叠：逐步默认打开，
-    // 自然结果（含“出/是”留下的中间输出）默认收起，想看再点。
+    /* 展开一行时，默认把「结果与输出」直接摆出来（值立刻可见），逐步执行收在按钮后面，
+       点「逐步展开每一步」才现场算——联网那种贵的行不该被 hover 顺手挂载/重放。
+       按 L 切成「展开即挂载」时，逐步执行照旧自动挂载（学习普通函数时更顺手）。 */
+    /* 两个分页互斥：同一时刻只露一段，顶栏按钮就是「换页」。
+       默认模式 → 结果与输出摊开、逐步执行闭合（点了才算）；
+       L 切的「展开即挂载」→ 逐步执行摊开（学习用），结果与输出点一下再换过去。 */
+    const autoStep = window.AOC_STEP_AUTO === true;
     return `<div class="resSections">`
       + `<div class="resSectionNav">`
-      + `<button type="button" class="resSecToggle stepToggle open" data-pane="stepPane" aria-expanded="true">逐步执行</button>`
-      + `<button type="button" class="resSecToggle outToggle" data-pane="outPane" aria-expanded="false">结果与输出</button>`
+      + `<button type="button" class="resSecToggle stepToggle${autoStep ? ' open' : ''}" data-pane="stepPane" aria-expanded="${autoStep ? 'true' : 'false'}">逐步执行</button>`
+      + `<button type="button" class="resSecToggle outToggle${autoStep ? '' : ' open'}" data-pane="outPane" aria-expanded="${autoStep ? 'false' : 'true'}">结果与输出</button>`
       + `</div>`
-      + `<div class="resSectionPane stepPane">${stepHostHTML(meta, true)}</div>`
-      + `<div class="resSectionPane outPane" hidden><div class="resSectionBody">${out}</div></div>`
+      + `<div class="resSectionPane stepPane"${autoStep ? '' : ' hidden'}>${stepHostHTML(meta, autoStep)}</div>`
+      + `<div class="resSectionPane outPane"${autoStep ? ' hidden' : ''}><div class="resSectionBody">${out}</div></div>`
       + `</div>`;
   }
   return (stepAllowed(p) ? stepHostHTML(meta, false) : '') + out;
@@ -12356,6 +12494,21 @@ function scrollResultWheel(e, v){
   }
   return true;
 }
+/* 一行结果里「逐步执行 / 结果与输出」两段的默认开合（0.1.228）：
+   默认模式 —— 结果与输出直接露出来（值就在手边，不重算），逐步执行保持闭合，点了才算；
+   按 L 切成 AOC_STEP_AUTO —— 逐步执行自动挂载，学习普通函数时先看逐步。
+   渲染、旧存档补段、每次展开一行，都走这一处，保证三处不会各说各话。 */
+function applyResultPanes(box, autoStep){
+  if(!box) return;
+  const step = box.querySelector(':scope > .stepPane');
+  const out = box.querySelector(':scope > .outPane');
+  const sb = box.querySelector('.stepToggle');
+  const ob = box.querySelector('.outToggle');
+  if(step) step.hidden = !autoStep;
+  if(out) out.hidden = !!autoStep;
+  if(sb){ sb.classList.toggle('open', !!autoStep); sb.setAttribute('aria-expanded', autoStep ? 'true' : 'false'); }
+  if(ob){ ob.classList.toggle('open', !autoStep); ob.setAttribute('aria-expanded', autoStep ? 'false' : 'true'); }
+}
 function ensureResultSections(v){
   if(!v || v.querySelector(':scope > .resSections')) return;
   // 旧版本存下来的结果是「逐步 + 输出」平铺的；给它们补上同样的两个折叠段，
@@ -12394,6 +12547,7 @@ function ensureResultSections(v){
   outPane.appendChild(outBody);
   box.append(nav, stepPane, outPane);
   v.appendChild(box);
+  applyResultPanes(box, window.AOC_STEP_AUTO === true);
 }
 /* 「全部展开」开关：默认熄灭。点亮只是把每一行都打开——
    值直接来自刚才运行，不重算；慢行照旧只给“精确展开每一步”的按钮。 */
@@ -12497,18 +12651,9 @@ function wireResultScrollbars(card){
       v.addEventListener('scroll', refresh, { passive:true });
       if(window.ResizeObserver) new ResizeObserver(refresh).observe(v);
       it.addEventListener('toggle', () => {
-        // 每次重新展开一行，都回到“先看逐步”的默认状态。
-        if(it.open){
-          const box = v.querySelector(':scope > .resSections');
-          if(box){
-            const step = box.querySelector('.stepPane'), out = box.querySelector('.outPane');
-            const sb = box.querySelector('.stepToggle'), ob = box.querySelector('.outToggle');
-            if(step) step.hidden = false;
-            if(out) out.hidden = true;
-            if(sb){ sb.classList.add('open'); sb.setAttribute('aria-expanded', 'true'); }
-            if(ob){ ob.classList.remove('open'); ob.setAttribute('aria-expanded', 'false'); }
-          }
-        }
+        /* 每次展开一行，按当前模式复位两段（别再强行切回「先看逐步」——
+           那是没挂车前的老规矩，留在这儿会把默认的「结果与输出」又藏起来）。 */
+        if(it.open) applyResultPanes(v.querySelector(':scope > .resSections'), window.AOC_STEP_AUTO === true);
         refresh();
       });
       const jump = clientY => {
@@ -12726,6 +12871,22 @@ function wireHoverResultCard(card){
     pane.hidden = !open;
     btn.classList.toggle('open', open);
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    /* 默认模式下逐步执行是「点了才算」：点开这个分页的同时把里头的折叠展开，
+       这样一次点击就等于「逐步展开每一步」，不用再找第二下。 */
+    if(open && pane.classList.contains('stepPane')){
+      const fold = pane.querySelector('.stepFold');
+      if(fold){
+        const sum = fold.querySelector('summary');
+        if(sum) sum.textContent = '逐步展开每一步（现场算）';
+        if(!fold.open) fold.open = true;
+      }
+      /* 光把折叠打开还不够：有的接线只认点击事件，所以这里直接叫一次挂载，
+         保证「点一下逐步执行」= 现场算出这一步（而不是等第二下）。 */
+      const host = pane.querySelector('.stepHost');
+      if(host && window.AOC_STEP && typeof AOC_STEP.loadHost === 'function' && host.dataset.stepLoaded !== '1'){
+        try{ AOC_STEP.loadHost(host); }catch(_){}
+      }
+    }
     // 结果框高度变了：让自绘滚动条重新量一次，结果行也跟着重排。
     const item = btn.closest('details.diagItem');
     const val = item && item.querySelector('.diagVal');
@@ -14074,7 +14235,7 @@ function bplBodyIsTrain(body, known){
   const t = String(body == null ? '' : body).trim();
   if(!t) return false;
   if(/["'\[\]←]/.test(t)) return false;          /* 串、向量字面量、赋值：那是数据 */
-  if(/•/.test(t)) return false;                   /* •plot / •mime：那是动作调用，产物是值 */
+  if(/[•系]/.test(t)) return false;                   /* •plot / 系plot：系统动作调用，产物是值 */
   const toks = t.replace(/[()]/g, ' ').trim().split(/\s+/).filter(Boolean);
   if(!toks.length) return false;
   return toks.every(x => /^[¯\-]?\d/.test(x) ? false : bplFnToken(x, known));
@@ -15609,7 +15770,11 @@ async function toggleCardAtLine(rec, qLineNo){
     cardIndex.delete(key);
     toast('已取消这张复习卡片。', false);
   }else{
-    const snap = await captureBlockSnapshot(rec, source);
+    // 纯注释块没有代码、不产生结果：不去抓整格结果快照，存空即可。
+    const hasCode = parsed.codeLines.length > 0;
+    const snap = hasCode
+      ? await captureBlockSnapshot(rec, source)
+      : { finalDisplay:'', title:'', count:'' };
     const base = { question: parsed.question, codeLines: parsed.codeLines, comments: parsed.comments };
     const card = {
       id: newCardId(),
@@ -16881,6 +17046,33 @@ boot().then(importExperimentFromHash).then(openQuickLabFromLocation).then(enterQ
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+})();
+</script>
+<script>
+// 钥匙抽屉：OpenRouter 的 API Key 只住在这一台电脑的这个浏览器里（localStorage），
+// 不进任何文件、不上传、不进 git；BPL 页面用 •js 读 localStorage 里同一个键名。
+(function(){
+  var LS_KEY = 'bllm:openrouter';
+  var btn = document.getElementById('bllmKeyBtn');
+  if(!btn) return;
+  var inp = document.getElementById('bllmKeyInput');
+  var save = document.getElementById('bllmKeySave');
+  var clr = document.getElementById('bllmKeyClear');
+  var st = document.getElementById('bllmKeyStatus');
+  function mask(v){ return v ? ('已保存 · ' + v.slice(0,7) + '…' + v.slice(-4)) : '未保存（要联网时再填）'; }
+  function refresh(){ st.textContent = mask(localStorage.getItem(LS_KEY) || ''); }
+  function open(show){ inp.hidden = !show; save.hidden = !show; clr.hidden = !show; if(show){ inp.value=''; inp.focus(); } }
+  window.bllmKey = function(){ return localStorage.getItem(LS_KEY) || ''; };
+  btn.addEventListener('click', function(){ open(inp.hidden); });
+  save.addEventListener('click', function(){
+    var v = (inp.value || '').trim();
+    if(!v){ st.textContent = '没填内容'; return; }
+    localStorage.setItem(LS_KEY, v);
+    inp.value = '';            // 敲完立刻清空输入框，屏幕上不再留着
+    open(false); refresh();
+  });
+  clr.addEventListener('click', function(){ localStorage.removeItem(LS_KEY); inp.value=''; open(false); refresh(); });
+  refresh();
 })();
 </script>
 <footer class="siteIcp" style="position:relative;z-index:5;text-align:center;padding:22px 16px 30px;font-size:13px;line-height:1.9;color:#7c7568;background:#f3efe5;border-top:1px solid #d8d0bf">

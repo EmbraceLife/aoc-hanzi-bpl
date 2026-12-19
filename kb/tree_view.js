@@ -227,7 +227,7 @@ window.AOC_TREE = (() => {
     const right = src.slice(end + 1).trim();
     if (/[{}]/.test(left) || /[{}]/.test(right)) return null;
     if (/(?:是|←)\s*$/.test(left)) return null;      // `名字 是 { … }` 是定义，不是调用
-    if (/[◇←\n⎕•]/.test(left) || /[◇←\n⎕•]/.test(right)) return null;
+    if (/[◇←\n⎕•系]/.test(left) || /[◇←\n⎕•系]/.test(right)) return null;
     if (Array.from(left).length > 60 || Array.from(right).length > 60) return null;
     const body = src.slice(open + 1, end);
     if (!body.trim()) return null;
@@ -552,7 +552,7 @@ window.AOC_TREE = (() => {
     if (!/^\{[\s\S]*\}$/.test(src)) return null;
     const inner = src.slice(1, -1).trim();
     if (!inner || inner.indexOf('{') >= 0) return null;
-    if (/[⎕•◇句\n循⍢?若]/.test(inner)) return null;
+    if (/[⎕•系◇句\n循⍢?若]/.test(inner)) return null;
     const usesLeft = /[甲α]/.test(inner), usesRight = /[乙ω]/.test(inner);
     if (!usesLeft && !usesRight) return null;
     const tries = (usesLeft ? pick(inner, true) : pick(inner, false)).slice(0, 4);
@@ -730,7 +730,7 @@ window.AOC_TREE = (() => {
     const body = dfnBody(rawSrc);
     if (!body) return null;
     const outer = outerOnly(body);
-    if (/[⎕•]/.test(outer)) return null;      // 读屏 / 系统指令：骨架也不摆
+    if (/[⎕•系]/.test(outer)) return null;      // 读屏 / 系统指令：骨架也不摆
     const name = dfnName(rawSrc);
 
     /* 好几句的：按分句切开，一句一个节点，前后用箭头串起来。
@@ -829,7 +829,7 @@ window.AOC_TREE = (() => {
     const outer = outerOnly(body);
     const usesLeft = /[甲α]/.test(outer);
     const usesRight = /[乙ω]/.test(outer);
-    if (/[⎕•]/.test(outer)) return null;         // 最外层有读屏 / 系统指令：不试
+    if (/[⎕•系]/.test(outer)) return null;         // 最外层有读屏 / 系统指令：不试
     const name = dfnName(code);
     const rk = recKind(body, name);              // 递归：认出来，转圈那一处挖个洞
     if (/[循⍢]/.test(outer)) return null;        // 循 = 换个操作数再来一遍，是算子在转
@@ -952,7 +952,7 @@ window.AOC_TREE = (() => {
           const raw = yes ? cut.a : cut.b;
           part = mkSrc(raw, l, r);
           const po = outerOnly(raw);
-          if (/[⎕•循⍢?若]/.test(po) || /[◇句\n]/.test(po)) continue;
+          if (/[⎕•系循⍢?若]/.test(po) || /[◇句\n]/.test(po)) continue;
           cond = { test: cut.test.trim(), verdict: yes ? '真' : '假', branch: yes ? '真' : '假' };
           flow = { test: cut.test.trim(), yes: punch(cut.a, name, '↻').text,
                    no: punch(cut.b, name, '↻').text, rounds: 0, act: '' };
@@ -1123,7 +1123,7 @@ window.AOC_TREE = (() => {
     let plainExpr = null;
     if (!literal && !call && !name && !asg) {
       const t = src.replace(PRINT_RE, '').trim();
-      if (t && !/^[]•]/.test(t)) {
+      if (t && !/^[•系]/.test(t)) {
         let depth = 0, q = null, multi = false;
         for (let i = 0; i < t.length; i++) {
           const ch = t[i];
