@@ -116,6 +116,15 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-20">2026-12-20</time><span>学习笔记总览页：只列公开仓库收录的文件夹，抬头加 GitHub 仓库跳转</span></h2>
+    <p>之前总览页是扫本地磁盘，哪个夹里有 <code>.exp.md</code> 就列哪个；本地还在打磨的几个夹也被带上了，看起来和公开仓库对不上。这一轮把清单对齐到公开仓库的同步白名单，访客一眼就能跳到 GitHub 上看分享的笔记。</p>
+    <ul>
+      <li>文件夹清单以 <code>publish_journey.py</code> 的 <code>ENTRIES</code> 为单一出处：总览页直接读这份白名单，只收录真正同步进公开仓的 <code>01-learn-from-public-bpl-repo</code>；本地其他打磨中的夹不再上这一页。以后公开仓要加夹，改这一处就行，不用两边各写一份。</li>
+      <li>抬头导航加了 GitHub 圆形图标，点开新标签页直达公开仓 <code>bpl-learning-journey</code>，访客可以直接翻仓库里的 exp 文档长什么样。</li>
+    </ul>
+    <p>边界：总览页仍是本地生成的静态页，新增或改完笔记后重跑 <code>python3 deploy/build_journey_page.py</code> 刷新；云端样板卡那套进度各存本地的规则不变。</p>
+  </section>
+  <section class="entry">
     <h2><time datetime="2026-12-20">2026-12-20</time><span>复习卡片公开样板：本机没卡时载入示例卡组，示例只读、进度各存本地</span></h2>
     <p>访客打开站点时，自己浏览器里还没有建过卡片，以前只会看到一个空页面，猜不到复习功能长什么样。这一轮把一份冻结的示例卡组随站点发出去，本机有自己的卡就用自己的，一张都没有才临时载入样板。</p>
     <ul>
