@@ -1715,19 +1715,18 @@ window.AOC_STEP = (() => {
       /* 胳膊（裸动词碎片）单独成一步：拼上整句实参喂给引擎；啃不动就兜底隐藏。
          fork 的左右支、承的内层、花括号体内层都走这一条。
          srcOf 可换成本地源码解析器（花括号体内的节点坐标不在外层源码上）。 */
-      const pushArmStep = (arm, side, args, srcOf, spanOverride, stripMark) => {
+      const pushArmStep = (arm, side, args, srcOf, spanOverride, stripMark, rightNode) => {
         if (!arm || !arm.span) return;
         const resolver = srcOf || armSrc;
         let verb = resolver(arm);
-        let span = spanOverride || arm.span;
-        /* 下标归整个组合时，内层动词按裸动词算：把尾巴上的字母下标摘掉，
-           高亮框也往里收一格。摘不动就维持原样。 */
+        /* 胳膊步框住「动词 + 它吃到的参数」：起点取动词，终点取右侧参数子树的尾巴，
+           和普通调用内层步的整棵子树框法一致；没给右侧参数时退回只框动词。 */
+        let span = spanOverride || (rightNode && rightNode.span
+          ? [arm.span[0], rightNode.span[1]] : arm.span);
+        /* 下标归整个组合时，内层动词按裸动词算：把尾巴上的字母下标摘掉。 */
         if (stripMark) {
           const stripped = verb.replace(new RegExp('[' + LETTER_MARK + ']\\s*$'), '');
-          if (stripped !== verb) {
-            verb = stripped;
-            span = [arm.span[0], arm.span[1] - 1];
-          }
+          if (stripped !== verb) verb = stripped;
         }
         const armCand = closeOpen(fmt(stripPrints(verb + (args ? ' ' + args : ''))));
         try {
@@ -1827,7 +1826,7 @@ window.AOC_STEP = (() => {
         const markTop = isComp ? dissectCompositionMark(walk, candSym) : false;
         for (const [arm, side] of innerArms(c)) {
           const args = c.right ? armSrc(c.right) : '';
-          pushArmStep(arm, side, args, null, null, markTop && side === 'in');
+          pushArmStep(arm, side, args, null, null, markTop && side === 'in', c.right);
         }
         /* 链式外层步：组合有内层步算出来后，外层动词接着这个结果走。
            外层动词取 derived 的 L / atop 的 f；内层步没算出来就不链，退回整句整步。 */
@@ -1872,7 +1871,9 @@ window.AOC_STEP = (() => {
         try {
           const value = walk.eval(prefix + engineCode(cand));
           const display = displayOf(walk, cand, value);
-          if (chained) steps.push({ node: c, outer: outerNode, inner: innerStep, chained: true, value, display, ran, span: [outerNode.span[0], outerNode.span[1]] });
+          /* 外层步的高亮框回整句：内层已经算过的动词和数据一起框住，
+             只在函数位和标签上标明这一步走的是外层动词。 */
+          if (chained) steps.push({ node: c, outer: outerNode, inner: innerStep, chained: true, value, display, ran, span: [c.span[0], c.span[1]] });
           else steps.push({ node: c, value, display, ran, span: [c.span[0], c.span[1]] });
         }
         catch (e) {

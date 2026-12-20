@@ -4109,11 +4109,13 @@ function parseExperimentDoc(text){
   const lang = pickLang(steps[0], meta.lang === 'bpl' ? 'bpl' : 'zh');
   /* 一个 .exp.md 里可以放好几个 STEP 块：拼装页导出时就是这么写的。
      读完要一格一格还回来，不能只认第一格——否则拼装页存出去、再导入就只剩一格了。 */
+  const imgBase = String((body.match(/<!--\s*IMG_BASE:\s*([^\n]*?)\s*-->/) || [])[1] || '').trim();
   const rows = steps.map((st, i) => ({
     study:false,
     section:'Experiment',
     display:false,
     expUid:uid,
+    imgBase,
     tag:String((i === 0 && meta.tag) || st.tag || title).trim(),
     lang:pickLang(st, lang),
     code:{ bpl:st.code || '', zh:st.zhCode || '' },
@@ -6986,6 +6988,7 @@ async function openUserDoc(doc, opts = {}){
       noRun:!!item.noRun,
       tag:item.tag || '',
       expUid:item.expUid || '',
+      imgBase:item.imgBase || '',
       bpl:(item.code && item.code.bpl) || '',
       zh:(item.code && item.code.zh) || '',
       topComments:item.topComments || null,
@@ -10821,6 +10824,7 @@ function restoreWorkspaceRows(rows){
       noRun:!!item.noRun,
       tag:item.tag || '',
       expUid:item.expUid || '',
+      imgBase:item.imgBase || '',
       bpl:(item.code && item.code.bpl) || '',
       zh:(item.code && item.code.zh) || '',
       topComments:item.topComments || null,
@@ -13390,6 +13394,7 @@ function addRow(opts = {}){
   const rec = {
     row, lang, tag, section:opts.section || '', code:codes[lang], codes, en:opts.en || '', study,
     expUid:String(opts.expUid || ''),
+    imgBase:String(opts.imgBase || ''),
     autoRun:!!S.autoAll, display:!!opts.display, noRun:!!opts.noRun, displayFolded:false,
     autoTimer:null, composing:false, running:false, autoPending:false, lastAutoCode:null,
     comments:{ bpl:'', zh:'' },
@@ -15202,11 +15207,33 @@ function typesetLineCommentPreview(preview){
     run();
   }
 }
-function commentMarkdownHtml(raw, emptyText){
+/* 注释里的图走相对路径（MD 里怎么写就怎么写）；这里按这篇 exp 的目录补全，
+   顺便加懒加载：不 hover 到这一节，图就不下载。 */
+function absolutizeNoteImages(root, imgBase){
+  if(!root) return;
+  root.querySelectorAll('img').forEach(img => {
+    const src = img.getAttribute('src') || '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    if(img.style){
+      img.style.maxWidth = '100%';
+      img.style.height = 'auto';
+    }
+    if(!src || !imgBase) return;
+    if(/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(src)) return;
+    img.setAttribute('src', imgBase.replace(/\/?$/, '/') + src.replace(/^\.\//, ''));
+  });
+}
+function commentMarkdownHtml(raw, emptyText, imgBase){
   if(!String(raw || '').trim()){
     return '<p style="color:#8e8068">' + escapeLineCommentHtml(emptyText || '还没有注释。') + '</p>';
   }
-  return richMarkdownHtml(raw, { math:true });
+  const html = richMarkdownHtml(raw, { math:true });
+  if(!imgBase) return html;
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  absolutizeNoteImages(box, imgBase);
+  return box.innerHTML;
 }
 
 function renderLineCommentPreview(rec, lang){
@@ -15215,7 +15242,7 @@ function renderLineCommentPreview(rec, lang){
   const preview = pop && pop.querySelector('.lineCommentPreview');
   if(!pop || !lcta || !preview) return;
   const raw = String(lcta.value || '');
-  preview.innerHTML = commentMarkdownHtml(raw, '这一行还没有注释。点“编辑”或按 ⌘↵ 开始写，支持 Markdown、公式和粘贴图片。');
+  preview.innerHTML = commentMarkdownHtml(raw, '这一行还没有注释。点“编辑”或按 ⌘↵ 开始写，支持 Markdown、公式和粘贴图片。', rec.imgBase);
   preview.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
   typesetLineCommentPreview(preview);
 }
@@ -15530,7 +15557,7 @@ function renderCommentsPreview(rec, l){
   const wrap = rec.commentWraps[l], ct = rec.commentTas[l];
   const prev = wrap && wrap.querySelector('.commentsPreview');
   if(!prev || !ct) return;
-  prev.innerHTML = commentMarkdownHtml(ct.value, '这一格还没有注释。按 ⌘↵ 回到编辑。');
+  prev.innerHTML = commentMarkdownHtml(ct.value, '这一格还没有注释。按 ⌘↵ 回到编辑。', rec.imgBase);
   prev.querySelectorAll('a').forEach(a => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
   typesetLineCommentPreview(prev);
 }
