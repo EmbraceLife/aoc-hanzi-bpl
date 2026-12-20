@@ -3552,6 +3552,10 @@ async function runBPLChunks(code, trace, stop){
          这是把已经算好的值打印出来，不是把右边的表达式再算一遍。 */
       let shown = '';
       if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
+      else if(typeof ev.v === 'number' || typeof ev.v === 'bigint'){
+        /* 纯表达式没有打印：eval 只拿回裸数字，ₓ 等种类标记已经丢；再跑一次只为拿引擎显示原文。 */
+        try{ shown = String(bplRunRaw(full).text || '').trim(); }catch(e){}
+      }
       items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
       rec(c, Object.assign({ value:ev.v, ...traceText(shown) }, tv));
       continue;
@@ -3592,6 +3596,9 @@ async function runBPLChunks(code, trace, stop){
         if(ev.v != null){
           let shown = '';
           if(asg){ try{ shown = String(bplRunRaw(PREF + asg.name).text || '').trim(); }catch(e){} }
+          else if(typeof ev.v === 'number' || typeof ev.v === 'bigint'){
+            try{ shown = String(bplRunRaw(full).text || '').trim(); }catch(e){}
+          }
           items.push({ start:c.start, end:c.end, code:c.text, payload:bplValuePayload(ev.v, shown) });
           rec(c, Object.assign({ value:ev.v, ...traceText(shown) }, tv2));
           continue;
@@ -11939,7 +11946,13 @@ function bplValuePayload(v, bplText){
   /* 大值只报数量：再往下走会把它整份摊成数组、逐格建 DOM，几百万项时页面就假死了。 */
   const big = bplTooBig(v);
   if(big) return bplBigPreview(v) || bplBigNote(big, typeof v === 'string' || (v && typeof v.data === 'string') ? '个字符' : '项');
-  if(typeof v === 'number' || typeof v === 'bigint') return { kind:'scalar', value:Number(v) };
+  if(typeof v === 'number' || typeof v === 'bigint'){
+    /* eval 跨到 JS 时整数/小数的种类标记（ₓ 精确整数、ᵣⱼ 分数、ₑ 科学计数）会被丢掉；
+       引擎自己的显示文本还带着这些标记，标量就优先用原文，不再退成裸数字。 */
+    const t = String(bplText || '').trim();
+    if(/[ₓᵣⱼₑ]/.test(t)) return { kind:'exact', text:t };
+    return { kind:'scalar', value:Number(v) };
+  }
   if(typeof v === 'boolean') return { kind:'exact', text:v ? '$t' : '$f' };
   if(typeof v === 'string') return { kind:'text', text:v, quote:true };
   const t = bplTable(v);
