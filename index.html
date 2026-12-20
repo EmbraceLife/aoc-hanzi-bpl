@@ -526,6 +526,28 @@
   .lineNo{font:10.5px/1.8 var(--mono);color:#a69d8d;text-align:right}
   .lineItem pre{margin:0;white-space:pre-wrap;font:12.5px/1.65 var(--mono);color:#3b352b;background:#fbf8ef;border:1px solid #ece4d4;border-radius:8px;padding:8px 10px;overflow:auto}
   .linesWrap.aligned .lineItem pre{white-space:pre;overflow-x:auto;font-variant-numeric:tabular-nums}
+  /* 章节块：结果面板里每一行后面挂一张折叠卡，悬停才渲染 */
+  .chapCard{grid-column:2;margin-top:2px;border:1px solid #e2dccd;border-radius:9px;background:#fffdf6;overflow:hidden;transition:border-color .15s, box-shadow .15s}
+  .chapCard.open{border-color:#cbb98f;box-shadow:0 6px 18px rgba(60,45,20,.10)}
+  .chapHead{display:flex;align-items:center;gap:8px;padding:7px 10px}
+  .chapTag{flex:0 0 auto;font:10.5px/1.6 var(--mono);color:#8a7a58;background:#f2ebdb;border-radius:5px;padding:1px 5px}
+  .chapTitle{flex:1;min-width:0;font:12.5px/1.6 var(--sans);color:#3b352b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chapHint{flex:0 0 auto;font:11px/1.6 var(--sans);color:#a69d8d}
+  .chapCard.open .chapHint{display:none}
+  .chapCard.pinned{border-color:#a9c08a}
+  .chapCard.pinned .chapHint{display:inline}
+  .chapBody{padding:0 12px 12px;max-height:440px;overflow:auto}
+  .chapBody img{max-width:100%;height:auto;border-radius:6px}
+  .chapBody h2{font:600 15px/1.6 var(--sans);margin:8px 0 6px;color:#2b2a26}
+  .chapBody h3{font:600 13.5px/1.6 var(--sans);margin:9px 0 4px;color:#3b352b}
+  .chapBody p{margin:6px 0;font:12.5px/1.75 var(--sans);color:#3b352b}
+  .chapBody ul,.chapBody ol{margin:6px 0 6px 18px;font:12.5px/1.75 var(--sans);color:#3b352b}
+  .chapBody table{border-collapse:collapse;width:100%;margin:6px 0;font:12px/1.7 var(--sans)}
+  .chapBody th,.chapBody td{border-bottom:1px solid #ece4d4;padding:5px 6px;text-align:left}
+  .chapBody th{color:#8a7a58;font-weight:600}
+  .chapBody pre{overflow:auto;background:#fbf8ef;border:1px solid #ece4d4;border-radius:7px;padding:8px 10px}
+  .chapBody blockquote{margin:6px 0;padding:2px 10px;border-left:3px solid #e2dccd;color:#5b4636}
+  .chapBody hr{border:0;border-top:1px solid #ece4d4;margin:10px 0}
   .errBox{white-space:pre-wrap;font:12px/1.6 var(--mono);color:#7f2f24;background:#fbefeb;border:1px solid #eccdc3;border-radius:8px;padding:9px 11px}
   .errHint{margin-top:7px;padding-top:7px;border-top:1px dashed rgba(127,47,36,.25);font:12px/1.75 var(--sans);color:#5b4636;white-space:normal}
   .diagWrap{display:flex;flex-direction:column;gap:9px}
@@ -10979,6 +11001,7 @@ function paintCachedResult(rec, entry, lang){
   rec.resBody.innerHTML = renderPayload(entry.payload, {...meta, lang});
   rec.resCount.textContent = entry.count;
   attachChart(rec, entry.payload);
+  attachChapterCards(rec, entry.payload);
   wireResultScrollbars(rec.resBody);
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();
@@ -15236,6 +15259,104 @@ function commentMarkdownHtml(raw, emptyText, imgBase){
   return box.innerHTML;
 }
 
+/* ── 章节块：跑完以后，结果里那一行后面挂一张折叠卡 ──────────────
+   默认只露标题，鼠标移上去才渲染正文（第一次渲染后留着，移开只折叠不重算）；
+   想一直摊着看就点一下钉住。图和正文都走 commentMarkdownHtml，跟行注释面板同一套。 */
+function chapterNoteMatch(rec, text){
+  const notes = (rec && rec.lineComments && rec.lineComments.zh) || {};
+  const t = String(text == null ? '' : text).trim().replace(/^["“]/, '').replace(/["”]$/, '').trim();
+  if(!t) return null;
+  for(const k of Object.keys(notes)){
+    const md = String(notes[k] || '');
+    const m = md.match(/^##\s+(.+)$/m);
+    if(m && m[1].trim() === t) return { key:k, md };
+  }
+  return null;
+}
+function chapterCardEl(md, imgBase){
+  const title = (md.match(/^##\s+(.+)$/m) || [])[1] || '这一章';
+  const card = document.createElement('div');
+  card.className = 'chapCard';
+  card._md = md;
+  card._imgBase = imgBase || '';
+  card.innerHTML = '<div class="chapHead"><span class="chapTag">章</span>'
+    + '<span class="chapTitle">' + escapeHtml(title) + '</span>'
+    + '<span class="chapHint">悬停展开 · 点一下钉住</span></div>'
+    + '<div class="chapBody" hidden></div>';
+  return card;
+}
+function attachChapterCards(rec, payload){
+  if(!rec || !rec.resBody) return;
+  const imgBase = rec.imgBase || '';
+  /* 一、整格都是「出是」这种：一行一条输出，按输出文字去找那一章的注释 */
+  if(payload && payload.kind === 'lines'){
+    const items = rec.resBody.querySelectorAll('.linesWrap .lineItem');
+    const lines = payload.lines || [];
+    items.forEach((el, i) => {
+      if(el.querySelector('.chapCard')) return;
+      const hit = chapterNoteMatch(rec, lines[i]);
+      if(hit) el.appendChild(chapterCardEl(hit.md, imgBase));
+    });
+  }
+  /* 二、逐行结果（混了别的行）：行号是准的，直接按行号取注释 */
+  rec.resBody.querySelectorAll('.diagItem[data-line-start]').forEach(el => {
+    if(el.querySelector('.chapCard')) return;
+    const ln = String(el.getAttribute('data-line-start') || '');
+    const md = ((rec.lineComments && rec.lineComments.zh) || {})[ln];
+    if(!md) return;
+    const card = chapterCardEl(md, imgBase);
+    const head = el.querySelector('.diagHead');
+    if(head && head.parentNode === el) el.insertBefore(card, head.nextSibling);
+    else el.appendChild(card);
+  });
+  wireChapterCards(rec.resBody);
+}
+function wireChapterCards(root){
+  if(!root || root._chapWired) return;
+  root._chapWired = true;
+  const openCard = (card, force) => {
+    const body = card.querySelector('.chapBody');
+    if(!body) return;
+    if(!body._filled){
+      body.innerHTML = commentMarkdownHtml(card._md || '', '这一章没有内容。', card._imgBase || '');
+      body._filled = true;
+      try{ typesetLineCommentPreview(body); }catch(_){}
+    }
+    body.hidden = false;
+    card.classList.add('open');
+  };
+  root.addEventListener('mouseover', e => {
+    const card = e.target && e.target.closest && e.target.closest('.chapCard');
+    if(card && root.contains(card)) openCard(card);
+  });
+  root.addEventListener('mouseout', e => {
+    const card = e.target && e.target.closest && e.target.closest('.chapCard');
+    if(!card) return;
+    if(card.contains(e.relatedTarget)) return;
+    if(card.classList.contains('pinned')) return;
+    const body = card.querySelector('.chapBody');
+    if(body) body.hidden = true;
+    card.classList.remove('open');
+  });
+  root.addEventListener('click', e => {
+    const card = e.target && e.target.closest && e.target.closest('.chapCard');
+    if(!card || !root.contains(card)) return;
+    const head = card.querySelector('.chapHead');
+    if(!head || !head.contains(e.target)) return;   /* 只在标题条上点，正文里点不打扰 */
+    card.classList.toggle('pinned');
+    if(card.classList.contains('pinned')){
+      openCard(card);
+      const hint = card.querySelector('.chapHint');
+      if(hint) hint.textContent = '已钉住 · 再点一下收起';
+    }else{
+      const body = card.querySelector('.chapBody');
+      if(body) body.hidden = true;
+      card.classList.remove('open');
+      const hint = card.querySelector('.chapHint');
+      if(hint) hint.textContent = '悬停展开 · 点一下钉住';
+    }
+  });
+}
 function renderLineCommentPreview(rec, lang){
   const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
   const lcta = rec.lineCommentTas && rec.lineCommentTas[lang];
@@ -16070,6 +16191,7 @@ async function runCardNow(rec, quiet, my, reportMode){
     rec.resCount.textContent = count ? `${langLabel(runLang)} · ${count}` : langLabel(runLang);
     rec.resBody.innerHTML = renderPayload(payload, rec.stepMetaBase);
     attachChart(rec, payload);
+    attachChapterCards(rec, payload);
     wireResultScrollbars(rec.resBody);
     storeResult(rec, runLang);
     paintResultLayout(rec);
@@ -16112,6 +16234,7 @@ function setResult(rec, payload, count, lang = rec.lang){
   const stepMeta = rec.stepMetaBase || { row:S.rows.indexOf(rec), code:rec.code || '', lang, start:0 };
   rec.resBody.innerHTML = renderPayload(payload, {...stepMeta, lang});
   attachChart(rec, payload);
+  attachChapterCards(rec, payload);
   wireResultScrollbars(rec.resBody);
   /* 开关还亮着，就照样把这一轮的新结果全部展开（依旧只展开结果）。 */
   const allBtn = rec.resHead.querySelector('.resAll');
