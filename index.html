@@ -536,7 +536,7 @@
   .chapCard.open .chapHint{display:none}
   .chapCard.pinned{border-color:#a9c08a}
   .chapCard.pinned .chapHint{display:inline}
-  .chapBody{padding:0 12px 12px;max-height:440px;overflow:auto}
+  .chapBody{padding:0 12px 12px;max-height:60vh;overflow:auto}
   .chapBody img{max-width:100%;height:auto;border-radius:6px}
   .chapBody h2{font:600 15px/1.6 var(--sans);margin:8px 0 6px;color:#2b2a26}
   .chapBody h3{font:600 13.5px/1.6 var(--sans);margin:9px 0 4px;color:#3b352b}
@@ -2242,7 +2242,7 @@
 <script src="kb/bpl_lite.js?v=0.1.146"></script>
 <script src="kb/step_lang.js?v=0.1.147"></script>
 <script src="kb/err_hint.js?v=0.1.230"></script>
-<script src="kb/step_panel.js?v=0.1.256"></script>
+<script src="kb/step_panel.js?v=0.1.257"></script>
 <script src="kb/help_zh.js?v=0.1.254"></script>
 <script src="kb/tree_view.js?v=0.1.248"></script>
 <script src="kb/flow_view.js?v=0.1.228"></script>
@@ -10771,6 +10771,7 @@ function workspaceRowSnapshot(rec){
     tag:rec.tag || '',
     lang:rec.lang || 'zh',
     expUid:rec.expUid || '',
+    imgBase:rec.imgBase || '',
     code,
     topComments:{ bpl:String(rec.comments && rec.comments.bpl || ''), zh:String(rec.comments && rec.comments.zh || '') },
     lineComments:lineCommentSnapshot(rec),
@@ -15318,7 +15319,8 @@ function wireChapterCards(root){
     const body = card.querySelector('.chapBody');
     if(!body) return;
     if(!body._filled){
-      body.innerHTML = commentMarkdownHtml(card._md || '', '这一章没有内容。', card._imgBase || '');
+      const md = String(card._md || '').replace(/^\s*##\s+.*\n?/, '');
+      body.innerHTML = commentMarkdownHtml(md, '这一章没有内容。', card._imgBase || '');
       body._filled = true;
       try{ typesetLineCommentPreview(body); }catch(_){}
     }

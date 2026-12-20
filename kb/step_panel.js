@@ -39,7 +39,7 @@ window.AOC_STEP = (() => {
      并给出写法：调用跟定义同一行、中间隔一个 ◇，再整行展开就有链。
      0.1.255 起没名字的花括号函数也认「左操作数在外头」（`加{…} 3`）：每轮要重算的
      那句话拿「左操作数 + 花括号」拼出来，跟起了名字的写法一样出全链。 */
-  const VER = '0.1.256';
+  const VER = '0.1.257';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
