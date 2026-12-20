@@ -526,28 +526,6 @@
   .lineNo{font:10.5px/1.8 var(--mono);color:#a69d8d;text-align:right}
   .lineItem pre{margin:0;white-space:pre-wrap;font:12.5px/1.65 var(--mono);color:#3b352b;background:#fbf8ef;border:1px solid #ece4d4;border-radius:8px;padding:8px 10px;overflow:auto}
   .linesWrap.aligned .lineItem pre{white-space:pre;overflow-x:auto;font-variant-numeric:tabular-nums}
-  /* 章节块：结果面板里每一行后面挂一张折叠卡，悬停才渲染 */
-  .chapCard{grid-column:2;margin-top:2px;border:1px solid #e2dccd;border-radius:9px;background:#fffdf6;overflow:hidden;transition:border-color .15s, box-shadow .15s}
-  .chapCard.open{border-color:#cbb98f;box-shadow:0 6px 18px rgba(60,45,20,.10)}
-  .chapHead{display:flex;align-items:center;gap:8px;padding:7px 10px}
-  .chapTag{flex:0 0 auto;font:10.5px/1.6 var(--mono);color:#8a7a58;background:#f2ebdb;border-radius:5px;padding:1px 5px}
-  .chapTitle{flex:1;min-width:0;font:12.5px/1.6 var(--sans);color:#3b352b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .chapHint{flex:0 0 auto;font:11px/1.6 var(--sans);color:#a69d8d}
-  .chapCard.open .chapHint{display:none}
-  .chapCard.pinned{border-color:#a9c08a}
-  .chapCard.pinned .chapHint{display:inline}
-  .chapBody{padding:0 12px 12px;max-height:60vh;overflow:auto}
-  .chapBody img{max-width:100%;height:auto;border-radius:6px}
-  .chapBody h2{font:600 15px/1.6 var(--sans);margin:8px 0 6px;color:#2b2a26}
-  .chapBody h3{font:600 13.5px/1.6 var(--sans);margin:9px 0 4px;color:#3b352b}
-  .chapBody p{margin:6px 0;font:12.5px/1.75 var(--sans);color:#3b352b}
-  .chapBody ul,.chapBody ol{margin:6px 0 6px 18px;font:12.5px/1.75 var(--sans);color:#3b352b}
-  .chapBody table{border-collapse:collapse;width:100%;margin:6px 0;font:12px/1.7 var(--sans)}
-  .chapBody th,.chapBody td{border-bottom:1px solid #ece4d4;padding:5px 6px;text-align:left}
-  .chapBody th{color:#8a7a58;font-weight:600}
-  .chapBody pre{overflow:auto;background:#fbf8ef;border:1px solid #ece4d4;border-radius:7px;padding:8px 10px}
-  .chapBody blockquote{margin:6px 0;padding:2px 10px;border-left:3px solid #e2dccd;color:#5b4636}
-  .chapBody hr{border:0;border-top:1px solid #ece4d4;margin:10px 0}
   .errBox{white-space:pre-wrap;font:12px/1.6 var(--mono);color:#7f2f24;background:#fbefeb;border:1px solid #eccdc3;border-radius:8px;padding:9px 11px}
   .errHint{margin-top:7px;padding-top:7px;border-top:1px dashed rgba(127,47,36,.25);font:12px/1.75 var(--sans);color:#5b4636;white-space:normal}
   .diagWrap{display:flex;flex-direction:column;gap:9px}
@@ -891,15 +869,26 @@
     width:22px;height:31.5px;padding:0;margin:0;cursor:pointer;font:12px/31.5px var(--mono);text-align:center}
   .cardLineMark:hover,.cardLineMark:focus{opacity:1;color:#ffb07a;outline:none}
   .cardLineMark.on{opacity:1;color:#e8b34b}
-  .lineCommentPop{position:fixed;left:0;top:0;width:420px;height:154px;min-height:112px;z-index:60;display:flex;flex-direction:column;
+  .lineCommentPop{position:fixed;left:0;top:0;width:min(1100px,64vw);height:min(760px,66vh);min-width:360px;min-height:200px;
+    z-index:60;display:flex;flex-direction:column;
     background:#2b2721;border:1px solid #fffdf8;border-radius:10px;box-shadow:0 18px 44px rgba(0,0,0,.58);overflow:hidden}
-  .lineCommentResize{position:absolute;right:2px;bottom:2px;width:20px;height:20px;z-index:18;cursor:ns-resize;touch-action:none}
-  .lineCommentResize::after{content:'';position:absolute;right:4px;bottom:4px;width:10px;height:10px;
-    border-right:2px solid #8e8068;border-bottom:2px solid #8e8068;border-radius:0 0 3px 0;opacity:.9}
-  .lineCommentPop.resizing{cursor:ns-resize;user-select:none}
+  /* 四个角都能拉：中间那块是滚动的正文，所以把手只占角上一点点，不挡阅读 */
+  .lineCommentCorner{position:absolute;width:16px;height:16px;z-index:21;touch-action:none;opacity:.55}
+  .lineCommentCorner::after{content:'';position:absolute;width:7px;height:7px;border:2px solid #b08a52;border-radius:2px}
+  .lineCommentCorner[data-c="nw"]{left:0;top:0;cursor:nwse-resize}
+  .lineCommentCorner[data-c="nw"]::after{left:2px;top:2px;border-right:0;border-bottom:0;border-radius:3px 0 0 0}
+  .lineCommentCorner[data-c="ne"]{right:0;top:0;cursor:nesw-resize}
+  .lineCommentCorner[data-c="ne"]::after{right:2px;top:2px;border-left:0;border-bottom:0;border-radius:0 3px 0 0}
+  .lineCommentCorner[data-c="sw"]{left:0;bottom:0;cursor:nesw-resize}
+  .lineCommentCorner[data-c="sw"]::after{left:2px;bottom:2px;border-right:0;border-top:0;border-radius:0 0 0 3px}
+  .lineCommentCorner[data-c="se"]{right:0;bottom:0;cursor:nwse-resize}
+  .lineCommentCorner[data-c="se"]::after{right:2px;bottom:2px;border-left:0;border-top:0;border-radius:0 0 3px 0}
+  .lineCommentPop:hover .lineCommentCorner{opacity:1}
+  .lineCommentPop.resizing,.lineCommentPop.dragging{user-select:none}
+  .lineCommentPop.dragging .lineCommentPopHead{cursor:grabbing}
   .lineCommentPop:focus{outline:none}
   .lineCommentPop[hidden]{display:none}
-  .lineCommentPopHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;
+  .lineCommentPopHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;cursor:grab;touch-action:none;
     border-bottom:1px solid #4a4131;background:#332d24;color:#f0e2c8;font:11px/1.3 var(--mono)}
   .lineCommentPopHead .lineCommentTitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffd9a8}
   .lineCommentClose{border:0;background:none;color:#c8b79a;font:16px/1 var(--mono);cursor:pointer;padding:0 2px}
@@ -11002,7 +10991,6 @@ function paintCachedResult(rec, entry, lang){
   rec.resBody.innerHTML = renderPayload(entry.payload, {...meta, lang});
   rec.resCount.textContent = entry.count;
   attachChart(rec, entry.payload);
-  attachChapterCards(rec, entry.payload);
   wireResultScrollbars(rec.resBody);
   paintResultLayout(rec);
   if(I18N_LOCALE === 'en') translateRowChrome();
@@ -13369,8 +13357,11 @@ function addRow(opts = {}){
             </div>
             <textarea class="lineCommentText" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="写这一行的注释；支持 Markdown，可直接粘贴图片（⌘V）"></textarea>
             <div class="lineCommentPreview" hidden></div>
-            <div class="lineCommentPopFoot">自动保存 · ⌘V 粘图 · ⌘↵ 渲染 ↔ 编辑 · 右下角可拖高</div>
-            <div class="lineCommentResize" title="拖动改变注释框高度"></div>
+            <div class="lineCommentPopFoot">拖标题栏移动 · 四角改大小 · ⌘V 粘图 · ⌘↵ 渲染 ↔ 编辑</div>
+            <span class="lineCommentCorner" data-c="nw"></span>
+            <span class="lineCommentCorner" data-c="ne"></span>
+            <span class="lineCommentCorner" data-c="sw"></span>
+            <span class="lineCommentCorner" data-c="se"></span>
           </div>
         </div>
       </div>`;
@@ -15135,10 +15126,52 @@ function refreshLineNums(ta){
   }
   inner.style.transform = `translateY(${-ta.scrollTop}px)`;
 }
+/* 注释弹窗的位置与大小。
+   默认给一块大大的、靠上的框（宽度至少 560，够放图和表）；
+   用户自己拖过、拉过以后就记住那个位置，不再跟代码行跑。 */
+const LC_GEOM_KEY = 'aoc.lineCommentGeom';
+function lcSavedGeom(){
+  try{
+    const g = JSON.parse(localStorage.getItem(LC_GEOM_KEY) || 'null');
+    if(g && isFinite(g.left) && isFinite(g.top) && isFinite(g.width) && isFinite(g.height)) return g;
+  }catch(_){}
+  return null;
+}
+function lcStoreGeom(pop){
+  const r = pop.getBoundingClientRect();
+  try{
+    localStorage.setItem(LC_GEOM_KEY, JSON.stringify({
+      left: Math.round(r.left), top: Math.round(r.top),
+      width: Math.round(r.width), height: Math.round(r.height)
+    }));
+  }catch(_){}
+}
+/* 别让框跑到屏幕外面：宽高先夹在视口内，再把左上角推回来 */
+function lcClamp(pop){
+  const r = pop.getBoundingClientRect();
+  const w = Math.round(Math.min(Math.max(360, r.width), window.innerWidth - 8));
+  const h = Math.round(Math.min(Math.max(200, r.height), window.innerHeight - 8));
+  pop.style.width = w + 'px';
+  pop.style.height = h + 'px';
+  pop.style.left = Math.round(Math.max(0, Math.min(r.left, window.innerWidth - w - 4))) + 'px';
+  pop.style.top = Math.round(Math.max(0, Math.min(r.top, window.innerHeight - h - 4))) + 'px';
+}
 function positionLineComment(rec, lang, n){
   const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
   const ta = rec.tas && rec.tas[lang];
   if(!pop || !ta || pop.hidden) return;
+  /* 拖过就原地不动：再跟着行跑，等于把用户摆好的框抢走 */
+  if(pop._geom) return;
+  const saved = lcSavedGeom();
+  if(saved){
+    pop._geom = true;
+    pop.style.left = saved.left + 'px';
+    pop.style.top = saved.top + 'px';
+    pop.style.width = saved.width + 'px';
+    pop.style.height = saved.height + 'px';
+    lcClamp(pop);
+    return;
+  }
   const editor = ta.closest('.codeEditor');
   const inner = editor && editor.querySelector('.lineNumsInner');
   const row = inner && inner.children[Math.max(0, Number(n) - 1)];
@@ -15146,23 +15179,20 @@ function positionLineComment(rec, lang, n){
   const rowRect = row && row.getBoundingClientRect();
   const lh = parseFloat(getComputedStyle(ta).lineHeight) || 31.5;
   const pad = parseFloat(getComputedStyle(ta).paddingTop) || 10;
-  // 弹窗现在是 fixed，坐标全部按浏览器视口算，不受代码卡片的 overflow 限制。
   const lineTop = rowRect ? rowRect.top : (taRect.top + pad + (Math.max(1, Number(n)) - 1) * lh);
-  const lineBottom = rowRect ? rowRect.bottom : (lineTop + lh);
-  const popH = pop.offsetHeight || 154;
-  // 宽度不小于 240px，并允许跨出代码卡片的边界；别窄成一条。
-  const cardRect = rec.row.getBoundingClientRect();
-  const left = Math.max(6, taRect.left + 86);
-  const width = Math.max(240, Math.min(cardRect.width - 76, window.innerWidth - left - 12));
-  pop.style.left = left.toFixed(1) + 'px';
-  pop.style.width = width.toFixed(1) + 'px';
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const width = Math.max(560, Math.min(1100, Math.round(vw * 0.66), vw - 24));
+  const height = Math.max(360, Math.min(760, Math.round(vh * 0.72), vh - 24));
+  const left = Math.max(8, Math.min(taRect.left + 60, vw - width - 8));
   const chrome = document.querySelector('.chrome');
   const minTop = Math.max(6, chrome ? chrome.getBoundingClientRect().height + 6 : 6);
-  let top = lineTop - popH - 8;
-  if(top < minTop) top = lineBottom + 8;
-  const maxTop = Math.max(minTop, window.innerHeight - popH - 6);
-  top = Math.max(minTop, Math.min(top, maxTop));
+  /* 往上放：比正在看的那一行高一截，别糊在屏幕下巴上 */
+  let top = lineTop - Math.round(height * 0.28);
+  top = Math.max(minTop, Math.min(top, vh - height - 8));
+  pop.style.left = left.toFixed(1) + 'px';
   pop.style.top = top.toFixed(1) + 'px';
+  pop.style.width = width + 'px';
+  pop.style.height = height + 'px';
 }
 function hideLineComment(rec, lang){
   const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
@@ -15245,6 +15275,7 @@ function absolutizeNoteImages(root, imgBase){
     }
     if(!src || !imgBase) return;
     if(/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(src)) return;
+    if(src.indexOf(imgBase) === 0) return;   /* 生成器已经写死成完整路径了 */
     img.setAttribute('src', imgBase.replace(/\/?$/, '/') + src.replace(/^\.\//, ''));
   });
 }
@@ -15260,105 +15291,6 @@ function commentMarkdownHtml(raw, emptyText, imgBase){
   return box.innerHTML;
 }
 
-/* ── 章节块：跑完以后，结果里那一行后面挂一张折叠卡 ──────────────
-   默认只露标题，鼠标移上去才渲染正文（第一次渲染后留着，移开只折叠不重算）；
-   想一直摊着看就点一下钉住。图和正文都走 commentMarkdownHtml，跟行注释面板同一套。 */
-function chapterNoteMatch(rec, text){
-  const notes = (rec && rec.lineComments && rec.lineComments.zh) || {};
-  const t = String(text == null ? '' : text).trim().replace(/^["“]/, '').replace(/["”]$/, '').trim();
-  if(!t) return null;
-  for(const k of Object.keys(notes)){
-    const md = String(notes[k] || '');
-    const m = md.match(/^##\s+(.+)$/m);
-    if(m && m[1].trim() === t) return { key:k, md };
-  }
-  return null;
-}
-function chapterCardEl(md, imgBase){
-  const title = (md.match(/^##\s+(.+)$/m) || [])[1] || '这一章';
-  const card = document.createElement('div');
-  card.className = 'chapCard';
-  card._md = md;
-  card._imgBase = imgBase || '';
-  card.innerHTML = '<div class="chapHead"><span class="chapTag">章</span>'
-    + '<span class="chapTitle">' + escapeHtml(title) + '</span>'
-    + '<span class="chapHint">悬停展开 · 点一下钉住</span></div>'
-    + '<div class="chapBody" hidden></div>';
-  return card;
-}
-function attachChapterCards(rec, payload){
-  if(!rec || !rec.resBody) return;
-  const imgBase = rec.imgBase || '';
-  /* 一、整格都是「出是」这种：一行一条输出，按输出文字去找那一章的注释 */
-  if(payload && payload.kind === 'lines'){
-    const items = rec.resBody.querySelectorAll('.linesWrap .lineItem');
-    const lines = payload.lines || [];
-    items.forEach((el, i) => {
-      if(el.querySelector('.chapCard')) return;
-      const hit = chapterNoteMatch(rec, lines[i]);
-      if(hit) el.appendChild(chapterCardEl(hit.md, imgBase));
-    });
-  }
-  /* 二、逐行结果（混了别的行）：行号是准的，直接按行号取注释 */
-  rec.resBody.querySelectorAll('.diagItem[data-line-start]').forEach(el => {
-    if(el.querySelector('.chapCard')) return;
-    const ln = String(el.getAttribute('data-line-start') || '');
-    const md = ((rec.lineComments && rec.lineComments.zh) || {})[ln];
-    if(!md) return;
-    const card = chapterCardEl(md, imgBase);
-    const head = el.querySelector('.diagHead');
-    if(head && head.parentNode === el) el.insertBefore(card, head.nextSibling);
-    else el.appendChild(card);
-  });
-  wireChapterCards(rec.resBody);
-}
-function wireChapterCards(root){
-  if(!root || root._chapWired) return;
-  root._chapWired = true;
-  const openCard = (card, force) => {
-    const body = card.querySelector('.chapBody');
-    if(!body) return;
-    if(!body._filled){
-      const md = String(card._md || '').replace(/^\s*##\s+.*\n?/, '');
-      body.innerHTML = commentMarkdownHtml(md, '这一章没有内容。', card._imgBase || '');
-      body._filled = true;
-      try{ typesetLineCommentPreview(body); }catch(_){}
-    }
-    body.hidden = false;
-    card.classList.add('open');
-  };
-  root.addEventListener('mouseover', e => {
-    const card = e.target && e.target.closest && e.target.closest('.chapCard');
-    if(card && root.contains(card)) openCard(card);
-  });
-  root.addEventListener('mouseout', e => {
-    const card = e.target && e.target.closest && e.target.closest('.chapCard');
-    if(!card) return;
-    if(card.contains(e.relatedTarget)) return;
-    if(card.classList.contains('pinned')) return;
-    const body = card.querySelector('.chapBody');
-    if(body) body.hidden = true;
-    card.classList.remove('open');
-  });
-  root.addEventListener('click', e => {
-    const card = e.target && e.target.closest && e.target.closest('.chapCard');
-    if(!card || !root.contains(card)) return;
-    const head = card.querySelector('.chapHead');
-    if(!head || !head.contains(e.target)) return;   /* 只在标题条上点，正文里点不打扰 */
-    card.classList.toggle('pinned');
-    if(card.classList.contains('pinned')){
-      openCard(card);
-      const hint = card.querySelector('.chapHint');
-      if(hint) hint.textContent = '已钉住 · 再点一下收起';
-    }else{
-      const body = card.querySelector('.chapBody');
-      if(body) body.hidden = true;
-      card.classList.remove('open');
-      const hint = card.querySelector('.chapHint');
-      if(hint) hint.textContent = '悬停展开 · 点一下钉住';
-    }
-  });
-}
 function renderLineCommentPreview(rec, lang){
   const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
   const lcta = rec.lineCommentTas && rec.lineCommentTas[lang];
@@ -15381,12 +15313,6 @@ function setLineCommentMode(rec, lang, previewMode){
     preview.hidden = false;
     pop.classList.add('preview');
     pop.dataset.mode = 'preview';
-    // 预览高度贴合内容：短注释保持小框，长注释/图片最多长到 420px，再长就在框里滚。
-    const desired = Math.min(420, Math.max(154, preview.scrollHeight + 62));
-    if(desired > (pop.offsetHeight || 0) + 1){
-      const top = pop.getBoundingClientRect().top;
-      pop.style.height = Math.max(154, Math.min(desired, window.innerHeight - top - 6)).toFixed(1) + 'px';
-    }
     btn.textContent = '编辑';
     btn.title = '回到 Markdown 编辑（⌘↵）';
   }else{
@@ -15581,22 +15507,29 @@ function wireLineComments(rec, l){
   });
   pop.addEventListener('pointerenter', () => { clearTimeout(pop._hideTimer); pop._hideTimer = null; });
   pop.addEventListener('pointerleave', () => { if(!pop._resizing) scheduleLineCommentClose(rec, l); });
-  const resize = pop.querySelector('.lineCommentResize');
-  if(resize) resize.addEventListener('pointerdown', e => {
-    e.preventDefault(); e.stopPropagation();
-    const startY = e.clientY, startH = pop.offsetHeight;
-    const startTop = pop.getBoundingClientRect().top;
-    pop._resizing = true; pop.classList.add('resizing');
-    try{ resize.setPointerCapture(e.pointerId); }catch(_){}
+  /* ── 拖动 / 缩放：拖标题栏搬家，拖四个角改大小；摆好就记住 ────────── */
+  const endGesture = (target, ev) => {
+    pop._resizing = false;
+    pop.classList.remove('resizing', 'dragging');
+    try{ target.releasePointerCapture(ev.pointerId); }catch(_){}
+    lcClamp(pop);
+    lcStoreGeom(pop);
+  };
+  const head = pop.querySelector('.lineCommentPopHead');
+  if(head) head.addEventListener('pointerdown', e => {
+    if(e.button !== 0) return;
+    if(e.target.closest('button')) return;      // 编辑 / 关闭还是按钮，别被拖走
+    e.preventDefault();
+    const r = pop.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY, sl = r.left, st = r.top;
+    pop._resizing = true; pop._geom = true; pop.classList.add('dragging');
+    try{ head.setPointerCapture(e.pointerId); }catch(_){}
     const move = ev => {
-      // 拖拽时顶边不动，只把底边往下拉；这样可以把面板拖出代码卡片。
-      const maxH = Math.max(112, Math.min(760, window.innerHeight - startTop - 6));
-      const h = Math.max(112, Math.min(maxH, startH + ev.clientY - startY));
-      pop.style.height = h.toFixed(1) + 'px';
+      pop.style.left = Math.max(0, Math.min(window.innerWidth - 140, sl + ev.clientX - sx)).toFixed(0) + 'px';
+      pop.style.top = Math.max(0, Math.min(window.innerHeight - 48, st + ev.clientY - sy)).toFixed(0) + 'px';
     };
     const up = ev => {
-      pop._resizing = false; pop.classList.remove('resizing');
-      try{ resize.releasePointerCapture(ev.pointerId); }catch(_){}
+      endGesture(head, ev);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -15604,6 +15537,36 @@ function wireLineComments(rec, l){
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
+  });
+  pop.querySelectorAll('.lineCommentCorner').forEach(corner => {
+    corner.addEventListener('pointerdown', e => {
+      if(e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const c = corner.dataset.c || 'se';
+      const dx = c.includes('w') ? -1 : 1;
+      const dy = c.includes('n') ? -1 : 1;
+      const r = pop.getBoundingClientRect();
+      const start = {x: e.clientX, y: e.clientY, left: r.left, top: r.top, w: r.width, h: r.height};
+      pop._resizing = true; pop._geom = true; pop.classList.add('resizing');
+      try{ corner.setPointerCapture(e.pointerId); }catch(_){}
+      const move = ev => {
+        const w = Math.max(360, Math.min(window.innerWidth - 8, start.w + dx * (ev.clientX - start.x)));
+        const h = Math.max(200, Math.min(window.innerHeight - 8, start.h + dy * (ev.clientY - start.y)));
+        if(dx < 0) pop.style.left = Math.max(0, start.left + start.w - w).toFixed(0) + 'px';
+        if(dy < 0) pop.style.top = Math.max(0, start.top + start.h - h).toFixed(0) + 'px';
+        pop.style.width = w.toFixed(0) + 'px';
+        pop.style.height = h.toFixed(0) + 'px';
+      };
+      const up = ev => {
+        endGesture(corner, ev);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
   });
   const renderBtn = pop.querySelector('.lineCommentRenderBtn');
   if(renderBtn) renderBtn.addEventListener('click', () => { toggleLineCommentMode(rec, l); });
@@ -16193,7 +16156,6 @@ async function runCardNow(rec, quiet, my, reportMode){
     rec.resCount.textContent = count ? `${langLabel(runLang)} · ${count}` : langLabel(runLang);
     rec.resBody.innerHTML = renderPayload(payload, rec.stepMetaBase);
     attachChart(rec, payload);
-    attachChapterCards(rec, payload);
     wireResultScrollbars(rec.resBody);
     storeResult(rec, runLang);
     paintResultLayout(rec);
@@ -16236,7 +16198,6 @@ function setResult(rec, payload, count, lang = rec.lang){
   const stepMeta = rec.stepMetaBase || { row:S.rows.indexOf(rec), code:rec.code || '', lang, start:0 };
   rec.resBody.innerHTML = renderPayload(payload, {...stepMeta, lang});
   attachChart(rec, payload);
-  attachChapterCards(rec, payload);
   wireResultScrollbars(rec.resBody);
   /* 开关还亮着，就照样把这一轮的新结果全部展开（依旧只展开结果）。 */
   const allBtn = rec.resHead.querySelector('.resAll');
