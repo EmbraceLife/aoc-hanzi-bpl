@@ -6953,6 +6953,8 @@ async function enterQuickLabByDefault(){
   try{
     if(document.body.classList.contains('readonly-deck')) return;
     if(location.hash && location.hash.length > 1) return;
+    /* 深链刚打开的分享 / 学习笔记是 demo 草稿：不要再盖一篇空白快速实验。 */
+    if(S.demoActive || S.demoDoc) return;
     const cur = S.currentDocId ? (S.userDocs || []).find(d => d.id === S.currentDocId) : null;
     if(cur && cur.expOnly){
       setPaneTab('exp');
