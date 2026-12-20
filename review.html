@@ -74,6 +74,7 @@
   .badge{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font:11px/1.5 var(--mono);border:1px solid}
   .badge.edit{color:#b46a2a;background:#fdf3e3;border-color:rgba(180,106,42,.35)}
   .badge.gone{color:var(--red);background:#fbeceb;border-color:rgba(168,64,47,.35)}
+  .badge.sample{color:#5b554b;background:#f1ece1;border-color:rgba(91,85,75,.3)}
   .staleNote{margin:0 0 14px;padding:9px 12px;border:1px dashed rgba(180,106,42,.45);border-radius:10px;color:#8a5a1f;font-size:13px;background:#fdf6ea}
   .staleNote.gone{border-color:rgba(168,64,47,.4);color:var(--red);background:#fbeceb}
   /* 快照里的外层容器一律块级铺满结果框，不允许 flex/grid 把内容挤到面板外面；
@@ -168,6 +169,8 @@ let queue = [];
 let idx = 0;
 let filterTag = '';
 let flipped = false;
+// 本机还没有自己的卡片时，临时载入公开示例卡组当样板；示例卡只读，评分标签只留内存、不写回 IDB。
+let sampleDeck = false;
 
 function openDB(){
   return new Promise((resolve, reject) => {
@@ -469,17 +472,31 @@ function renderCard(){
   const hasCode = (c.codeLines || []).length > 0;
   document.getElementById('cardProgress').textContent = (idx + 1) + ' / ' + queue.length;
   const src = c.source || {};
-  document.getElementById('cardSource').textContent = [src.docTitle, src.tag].filter(Boolean).join(' · ');
-  // 记录下来的原始位置：原第 qLineNo 行、区块 blockStart–blockEnd；自动对不上时也留着，方便人工对照。
-  const originParts = [];
-  if(src.qLineNo) originParts.push('原第 ' + src.qLineNo + ' 行');
-  if(src.blockStart && src.blockEnd) originParts.push('区块 ' + src.blockStart + '–' + src.blockEnd + ' 行');
-  if(src.section) originParts.push(src.section);
-  document.getElementById('cardOrigin').textContent = originParts.join(' · ');
+  if(c.sample){
+    document.getElementById('cardSource').textContent = '示例卡组 · ' + (src.docTitle || '样板');
+    document.getElementById('cardOrigin').textContent = '本机还没有自己的卡片，先看这份样板；你自己建的卡只存在本机浏览器。';
+  }else{
+    document.getElementById('cardSource').textContent = [src.docTitle, src.tag].filter(Boolean).join(' · ');
+    // 记录下来的原始位置：原第 qLineNo 行、区块 blockStart–blockEnd；自动对不上时也留着，方便人工对照。
+    const originParts = [];
+    if(src.qLineNo) originParts.push('原第 ' + src.qLineNo + ' 行');
+    if(src.blockStart && src.blockEnd) originParts.push('区块 ' + src.blockStart + '–' + src.blockEnd + ' 行');
+    if(src.section) originParts.push(src.section);
+    document.getElementById('cardOrigin').textContent = originParts.join(' · ');
+  }
 
   const recoverable = !!(src.docId || src.docTitle || src.fileName || src.expUid);
   const badge = document.getElementById('cardBadge');
-  if(c.stale){
+  const syncBtn = document.getElementById('syncBtn');
+  const delBtn = document.getElementById('delBtn');
+  if(c.sample){
+    // 示例卡：没有本地源码可找回，来源核对 / 删除按钮都藏掉。
+    badge.textContent = '示例卡组 · 只读';
+    badge.className = 'badge sample';
+    document.getElementById('openSrcBtn').classList.add('hidden');
+    syncBtn.classList.add('hidden');
+    delBtn.classList.add('hidden');
+  }else if(c.stale){
     if(c.located){
       badge.textContent = '代码已更新 · 结果为旧快照';
       badge.className = 'badge edit';
@@ -512,7 +529,7 @@ function renderCard(){
   }
 
   const openBtn = document.getElementById('openSrcBtn');
-  if(recoverable){ openBtn.classList.remove('hidden'); }
+  if(!c.sample && recoverable){ openBtn.classList.remove('hidden'); }
   else{ openBtn.classList.add('hidden'); }
 
   document.getElementById('cardQuestion').textContent = c.question || '（这张卡没有写提问）';
@@ -585,7 +602,7 @@ function renderTags(c){
       if(present.has(t)){ present.delete(t); } else { present.add(t); }
       c.tags = [...present];
       c.updatedAt = Date.now();
-      await cardPut(c);
+      if(!c.sample) await cardPut(c);
       renderTags(c);
       renderFilters();
     };
@@ -615,7 +632,8 @@ async function grade(g){
   c.rating.grade = g;
   c.rating.history.push({ at: Date.now(), grade: g });
   c.updatedAt = Date.now();
-  await cardPut(c);
+  // 示例卡只读：评分只留当前内存，不写进本机 IDB。
+  if(!c.sample) await cardPut(c);
   nextCard();
 }
 // 不评分直接跳：delta=1 下一张，-1 上一张；到头来回绕，跳完回到正面，不偷看答案。
@@ -648,7 +666,7 @@ document.getElementById('openSrcBtn').onclick = () => {
 };
 document.getElementById('syncBtn').onclick = async () => {
   const c = queue[idx];
-  if(!c) return;
+  if(!c || c.sample) return;
   const docMap = await loadDocMap();
   if(applySource(c, docMap, loadDocIndex())){
     c.updatedAt = Date.now();
@@ -658,7 +676,7 @@ document.getElementById('syncBtn').onclick = async () => {
 };
 document.getElementById('delBtn').onclick = async () => {
   const c = queue[idx];
-  if(!c) return;
+  if(!c || c.sample) return;
   if(!confirm('删掉这张卡片？（源码和其他卡片都不受影响）')) return;
   await cardDelete(c.id);
   cards = cards.filter(x => x.id !== c.id);
@@ -679,18 +697,31 @@ document.getElementById('nextBtn').onclick = () => navCard(1);
   }catch(e){
     cards = [];
   }
-  // 启动时对照当前源码核对每张卡：一致就保持原样；改过的正面自动跟随，结果留旧快照；
-  // 找不到源码就标红。核对出变化的卡才写回 IDB。
-  const docMap = await loadDocMap();
-  const docIndex = loadDocIndex();
-  const dirty = [];
-  for(const c of cards){
-    if(applySource(c, docMap, docIndex)){
-      c.updatedAt = Date.now();
-      dirty.push(c);
-    }
+  // 本机一张自己的卡都没有：载入公开示例卡组当样板。示例卡不对照本地源码，也不写回 IDB。
+  if(!cards.length){
+    try{
+      const r = await fetch('cards-sample.json', {cache:'no-store'});
+      if(r.ok){
+        const sample = await r.json();
+        cards = (sample.cards || []).map(c => ({ ...c, sample:true }));
+        sampleDeck = cards.length > 0;
+      }
+    }catch(e){ cards = []; }
   }
-  if(dirty.length) await Promise.all(dirty.map(c => cardPut(c).catch(() => {})));
+  // 启动时对照当前源码核对每张卡：一致就保持原样；改过的正面自动跟随，结果留旧快照；
+  // 找不到源码就标红。核对出变化的卡才写回 IDB。示例卡组跳过这一步。
+  if(!sampleDeck){
+    const docMap = await loadDocMap();
+    const docIndex = loadDocIndex();
+    const dirty = [];
+    for(const c of cards){
+      if(applySource(c, docMap, docIndex)){
+        c.updatedAt = Date.now();
+        dirty.push(c);
+      }
+    }
+    if(dirty.length) await Promise.all(dirty.map(c => cardPut(c).catch(() => {})));
+  }
   cards.sort((a,b) => (a.createdAt || 0) - (b.createdAt || 0));
   rebuildQueue();
   renderFilters();

@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-20",
+  "note": "公开示例卡组：访客本机还没有自己的卡片时，复习页临时载入这一份当样板。内容只读展示，评分和标签只存在访客自己的浏览器，不写回这份文件。",
+  "cards": [
+    {
+      "id": "sample-pow-2-3",
+      "createdAt": 1734672000000,
+      "updatedAt": 1734672000000,
+      "sample": true,
+      "source": {
+        "docId": "",
+        "docTitle": "示例 · 几何平均入门",
+        "rowIndex": 0,
+        "qLineNo": 1,
+        "blockStart": 1,
+        "blockEnd": 1,
+        "tag": "",
+        "section": "示例",
+        "fileName": "",
+        "expUid": "",
+        "folder": ""
+      },
+      "question": "2 幂 3 等于多少？",
+      "codeLines": ["2 幂 3"],
+      "comments": ["幂就是乘方：2 自乘 3 次", "几何平均的零件之一：幂"],
+      "block": [
+        { "type": "comment", "text": "幂就是乘方：2 自乘 3 次", "isQuestion": true },
+        { "type": "comment", "text": "几何平均的零件之一：幂", "isQuestion": false },
+        { "type": "code", "text": "2 幂 3" }
+      ],
+      "snapshot": {
+        "title": "结果",
+        "count": "1",
+        "finalDisplay": "<details class=\"diagItem bare\" open=\"\"><summary class=\"diagHead\"><span class=\"diagLeft\"><span class=\"diagLabel\">Scalar · number</span><code class=\"diagCode\">2 幂 3</code></span></summary><div class=\"diagVal\"><div class=\"resSectionPane outPane\"><div class=\"resSectionBody\"><div class=\"statLine\">Scalar · number</div><div class=\"scalar\">8</div></div></div></div></details>"
+      },
+      "hash": "sample-pow-2-3",
+      "tags": ["新学"],
+      "rating": { "grade": "", "history": [] },
+      "stale": false,
+      "located": true
+    },
+    {
+      "id": "sample-prod-2-8",
+      "createdAt": 1734672000001,
+      "updatedAt": 1734672000001,
+      "sample": true,
+      "source": {
+        "docId": "",
+        "docTitle": "示例 · 几何平均入门",
+        "rowIndex": 1,
+        "qLineNo": 1,
+        "blockStart": 1,
+        "blockEnd": 1,
+        "tag": "",
+        "section": "示例",
+        "fileName": "",
+        "expUid": "",
+        "folder": ""
+      },
+      "question": "2 和 8 乘起来，乘积是多少？",
+      "codeLines": ["乘总 2 8"],
+      "comments": ["乘总是把一串数乘到一起", "2 × 8 = 16"],
+      "block": [
+        { "type": "comment", "text": "乘总是把一串数乘到一起", "isQuestion": true },
+        { "type": "comment", "text": "2 × 8 = 16", "isQuestion": false },
+        { "type": "code", "text": "乘总 2 8" }
+      ],
+      "snapshot": {
+        "title": "结果",
+        "count": "1",
+        "finalDisplay": "<details class=\"diagItem bare\" open=\"\"><summary class=\"diagHead\"><span class=\"diagLeft\"><span class=\"diagLabel\">Scalar · number</span><code class=\"diagCode\">乘总 2 8</code></span></summary><div class=\"diagVal\"><div class=\"resSectionPane outPane\"><div class=\"resSectionBody\"><div class=\"statLine\">Scalar · number</div><div class=\"scalar\">16</div></div></div></div></details>"
+      },
+      "hash": "sample-prod-2-8",
+      "tags": ["新学"],
+      "rating": { "grade": "", "history": [] },
+      "stale": false,
+      "located": true
+    },
+    {
+      "id": "sample-why-geometry",
+      "createdAt": 1734672000002,
+      "updatedAt": 1734672000002,
+      "sample": true,
+      "source": {
+        "docId": "",
+        "docTitle": "示例 · 几何平均入门",
+        "rowIndex": 2,
+        "qLineNo": 1,
+        "blockStart": 1,
+        "blockEnd": 1,
+        "tag": "",
+        "section": "示例",
+        "fileName": "",
+        "expUid": "",
+        "folder": ""
+      },
+      "question": "几何平均为什么叫「几何」？",
+      "codeLines": [],
+      "comments": ["它算的是边长，不是份数", "2×8 摊成正方形，边长正好 4，面积没变", "4 就是 2 和 8 的几何平均"],
+      "block": [
+        { "type": "comment", "text": "它算的是边长，不是份数", "isQuestion": true },
+        { "type": "comment", "text": "2×8 摊成正方形，边长正好 4，面积没变", "isQuestion": false },
+        { "type": "comment", "text": "4 就是 2 和 8 的几何平均", "isQuestion": false }
+      ],
+      "snapshot": { "title": "", "count": "", "finalDisplay": "" },
+      "hash": "sample-why-geometry",
+      "tags": ["好句子"],
+      "rating": { "grade": "", "history": [] },
+      "stale": false,
+      "located": true
+    }
+  ]
+}
