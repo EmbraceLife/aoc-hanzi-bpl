@@ -39,7 +39,7 @@ window.AOC_STEP = (() => {
      并给出写法：调用跟定义同一行、中间隔一个 ◇，再整行展开就有链。
      0.1.255 起没名字的花括号函数也认「左操作数在外头」（`加{…} 3`）：每轮要重算的
      那句话拿「左操作数 + 花括号」拼出来，跟起了名字的写法一样出全链。 */
-  const VER = '0.1.255';
+  const VER = '0.1.256';
 
   const Bi = () => window.AOC_BILINGUAL;
   const BPL = () => window.BPL_LITE;
@@ -551,6 +551,11 @@ window.AOC_STEP = (() => {
     if (f.k === 'bound') return '绑定参数';
     return '';
   }
+  /* 裸动词节点（prim）的词条名：外层步只框这一个动词时用。 */
+  function primName(p) {
+    if (!p || !p.g) return '';
+    return Bi() ? Bi().nameOf(p.g, false) : p.g;
+  }
 
   /* ── 逐步计划：真账本 + 草稿本 ─────────────────────────────── */
   const STEP_CAP = 10;
@@ -567,6 +572,54 @@ window.AOC_STEP = (() => {
       out += ENGINE_ALIAS[ch] || ch;
     }
     return out;
+  }
+
+  /* 只读跑一句，只收显示文本；出错不抛，交回调用方。跟树视图同一个路子。 */
+  function runText(sess, code) {
+    let text = '', err = null;
+    try {
+      const e = sess.run(code, ev => {
+        const t = ev && ev.data && ev.data['text/plain'];
+        if (t != null && text.length <= 2000) text += String(t);
+      });
+      if (e) err = String((e && (e.display || e.message)) || e);
+    } catch (x) { err = String((x && (x.display || x.message)) || x); }
+    return { text, err };
+  }
+
+  /* 字母类型下标：ₐ 实、ₓ 整、ᵣ 有理……只认这些，别把别的符号当成标记。 */
+  const LETTER_MARK = 'ₐₓᵣⱑₑₛₕₚ';
+
+  /* 问引擎结构树：顶层那个下标是不是包在整个组合（∘ / 承）上。
+     树拿不到、枝丫认不出，一律返回 false，维持原来的拆法。 */
+  function compositionMarkOnTop(treeText) {
+    const lines = String(treeText || '').split('\n').filter(l => /[├└│]/.test(l));
+    const depthOf = l => Math.floor((l.match(/^[│├└\s]*/)[0] || '').length / 3);
+    const labelOf = l => l.replace(/^[\s├└│─]+/, '').trim();
+    const isCompose = l => l === '∘' || l === '承';
+    for (let i = 0; i < lines.length; i++) {
+      if (labelOf(lines[i]) !== 'ₐ') continue;
+      const d = depthOf(lines[i]);
+      for (let j = i + 1; j < lines.length; j++) {
+        const dj = depthOf(lines[j]);
+        if (dj <= d) break;
+        if (dj === d + 1) return isCompose(labelOf(lines[j]));
+      }
+    }
+    return false;
+  }
+
+  /* 查一次 ]dissect（只读，不改算式、不带前缀）；trees 开关临时打开，查完复原。 */
+  function dissectCompositionMark(sess, expr) {
+    if (!sess || !expr || !String(expr).trim()) return false;
+    try {
+      const before = runText(sess, '•prefs ⍬').text;
+      const wasTrees = /"trees":\s*(真|\$t|1)/.test(before);
+      if (!wasTrees) runText(sess, '•prefs ["trees":$t]');
+      const d = runText(sess, ']dissect ' + engineCode(expr));
+      if (!wasTrees) runText(sess, '•prefs ["trees":$f]');
+      return compositionMarkOnTop(d.text);
+    } catch (e) { return false; }
   }
 
   /* 按顶层换行切句：括号、引号里的换行不算断句。 */
@@ -1662,18 +1715,29 @@ window.AOC_STEP = (() => {
       /* 胳膊（裸动词碎片）单独成一步：拼上整句实参喂给引擎；啃不动就兜底隐藏。
          fork 的左右支、承的内层、花括号体内层都走这一条。
          srcOf 可换成本地源码解析器（花括号体内的节点坐标不在外层源码上）。 */
-      const pushArmStep = (arm, side, args, srcOf, spanOverride) => {
+      const pushArmStep = (arm, side, args, srcOf, spanOverride, stripMark) => {
         if (!arm || !arm.span) return;
         const resolver = srcOf || armSrc;
-        const armCand = closeOpen(fmt(stripPrints(resolver(arm) + (args ? ' ' + args : ''))));
+        let verb = resolver(arm);
+        let span = spanOverride || arm.span;
+        /* 下标归整个组合时，内层动词按裸动词算：把尾巴上的字母下标摘掉，
+           高亮框也往里收一格。摘不动就维持原样。 */
+        if (stripMark) {
+          const stripped = verb.replace(new RegExp('[' + LETTER_MARK + ']\\s*$'), '');
+          if (stripped !== verb) {
+            verb = stripped;
+            span = [arm.span[0], arm.span[1] - 1];
+          }
+        }
+        const armCand = closeOpen(fmt(stripPrints(verb + (args ? ' ' + args : ''))));
         try {
           const value = walk.eval(prefix + engineCode(armCand));
           const display = displayOf(walk, armCand, value);
-          steps.push({ node: arm, arm: side, value, display, ran: bare(armCand), span: spanOverride || arm.span });
+          steps.push({ node: arm, arm: side, value, display, ran: bare(armCand), span });
         } catch (e) {
           const text2 = displayViaRun(walk, armCand);
-          if (text2) steps.push({ node: arm, arm: side, value: undefined, display: text2, ran: bare(armCand), span: spanOverride || arm.span });
-          else steps.push({ node: arm, arm: side, hide: true, span: spanOverride || arm.span });
+          if (text2) steps.push({ node: arm, arm: side, value: undefined, display: text2, ran: bare(armCand), span });
+          else steps.push({ node: arm, arm: side, hide: true, span });
         }
       };
       const exprText = fmt(cps.slice(exprSpan[0], exprSpan[1]).join(''));
@@ -1755,11 +1819,21 @@ window.AOC_STEP = (() => {
         const candSym = closeOpen(ctSym), ran = bare(candSym);
         const cand = closeOpen(fmt(stripPrints(ctRaw != null ? ctRaw : ctSym)));
         /* 分叉（fork）、承（∘ 流水线）：先把各胳膊喂上实盘算出来，再交给外层合。
-           规划器里承可能记成 derived(∘) 用 R 装内层，也可能记成 atop 用 g 装内层。 */
+           规划器里承可能记成 derived(∘) 用 R 装内层，也可能记成 atop 用 g 装内层。
+           内层动词尾巴上的字母下标，引擎可能归到整个组合上（`÷∘≢ₐ`），也可能归到
+           动词自己（`÷≢ₐ`）。问一次结构树：归组合的，内层步按裸动词算。 */
+        const fn0 = c.fn;
+        const isComp = fn0 && ((fn0.k === 'derived' && fn0.op === '∘') || fn0.k === 'atop');
+        const markTop = isComp ? dissectCompositionMark(walk, candSym) : false;
         for (const [arm, side] of innerArms(c)) {
           const args = c.right ? armSrc(c.right) : '';
-          pushArmStep(arm, side, args);
+          pushArmStep(arm, side, args, null, null, markTop && side === 'in');
         }
+        /* 链式外层步：组合有内层步算出来后，外层动词接着这个结果走。
+           外层动词取 derived 的 L / atop 的 f；内层步没算出来就不链，退回整句整步。 */
+        const outerNode = isComp ? (fn0.k === 'atop' ? fn0.f : fn0.L) : null;
+        const innerStep = steps.find(s => s.arm === 'in' && !s.hide);
+        const chained = !!(outerNode && outerNode.span && innerStep);
         /* 花括号函数（dfn）：体是单句普通表达式时，参数换成实参后重走一遍规划器，
            把体内的 fork/承内层也拆出来。体里的节点坐标不在外层源码上，源码按本地体解析，
            高亮退回整把调用框；复杂体（赋值/门链/自呼）规划不出来就不拆，照旧整步显示。 */
@@ -1798,7 +1872,8 @@ window.AOC_STEP = (() => {
         try {
           const value = walk.eval(prefix + engineCode(cand));
           const display = displayOf(walk, cand, value);
-          steps.push({ node: c, value, display, ran, span: [c.span[0], c.span[1]] });
+          if (chained) steps.push({ node: c, outer: outerNode, inner: innerStep, chained: true, value, display, ran, span: [outerNode.span[0], outerNode.span[1]] });
+          else steps.push({ node: c, value, display, ran, span: [c.span[0], c.span[1]] });
         }
         catch (e) {
           /* eval 啃不动的数组/矩阵调用：用 run 打印一次，至少把值当“显示文本”摆出来。 */
@@ -2715,17 +2790,24 @@ window.AOC_STEP = (() => {
       paints.push({ kind: 'step', gi, si: g.steps.indexOf(s), cv, meta });
       /* 数列合拢这一步没有「函数」，不能去切 n.fn 的 span。 */
       const join = !!s.join;
-      const fnText = (!join && n && n.fn && n.fn.span) ? cps.slice(n.fn.span[0], n.fn.span[1]).join('') : '';
-      const gl = join ? '' : gloss(n, cps);
+      /* 链式外层步：函数位只摆外层那个动词（derived 的 L / atop 的 f）。 */
+      const on = s.chained && s.outer ? s.outer : n;
+      const fnSpan = on && (on.fn ? on.fn.span : on.span);
+      const fnText = (!join && fnSpan) ? cps.slice(fnSpan[0], fnSpan[1]).join('') : '';
+      const gl = join ? '' : (s.chained ? primName(on) : gloss(n, cps));
       /* 分叉胳膊 / 承内层单独成步：左支 / 右支 / 内层。 */
       const armLabel = s.arm === 'l' ? '左支' : s.arm === 'r' ? '右支' : s.arm === 'in' ? '内层' : null;
       const b = box || s.span;
       const symSpan = [b[0] - noff, b[1] - noff];
       const span = sameLen ? symSpan : null;
+      const rowLabel = join ? '把这几项并成一个数列'
+        : armLabel ? `${armLabel} · ${gl}`
+        : s.chained ? `外层 · ${gl}`
+        : `${gl} · ${n.left ? '双目' : '单目'}`;
       parent.append(stepRow(
         codeCells(hzStr, span), codeCells(symStr, symSpan),
         (join || gl === fnText) ? '' : fnText,
-        join ? '把这几项并成一个数列' : (armLabel ? `${armLabel} · ${gl}` : `${gl} · ${n.left ? '双目' : '单目'}`),
+        rowLabel,
         cv, meta, Array.from(hzStr).length, Array.from(symStr).length));
     };
 
