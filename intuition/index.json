@@ -1,0 +1,23 @@
+{
+  "schema": "aoc.intuition.v1",
+  "items": [
+    {
+      "file": "01-三种平均.md",
+      "title": "三种平均：算术平均、几何平均、算几平均（AGM）",
+      "title_en": "Three Means: Arithmetic, Geometric, and the Arithmetic–Geometric Mean (AGM)",
+      "algorithms": [
+        "算术平均",
+        "几何平均",
+        "算几平均（AGM）"
+      ],
+      "algorithms_en": [
+        "Arithmetic Mean",
+        "Geometric Mean",
+        "Arithmetic–Geometric Mean (AGM)"
+      ],
+      "wall": "算术平均用加法分饼，几何平均用乘法改地；AGM 谁对谁错都不判，只摆一张桌子，让两种看世界的眼光面对面，一轮轮交换各自的数据——谁也不用改自己的想法，最后却一起点了头，认下同一个更公平的数。",
+      "wall_en": "The arithmetic mean shares the pancakes by addition; the geometric mean reshapes the field by multiplication. AGM doesn't judge who's right or wrong — it just sets one table, puts two ways of seeing the world face to face, and has them swap data round after round. Nobody has to change their mind, yet in the end they nod together and agree on the same fairer number.",
+      "date": "2026-12-21"
+    }
+  ]
+}

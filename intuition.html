@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>算法的直觉 · Algorithm Intuition — 汉字 BPL</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f6f3ec'/%3E%3Cpath d='M6 24 L24 8' stroke='%23b4522a' stroke-width='2.4' fill='none'/%3E%3Ccircle cx='9' cy='9' r='2.2' fill='%232e7d63'/%3E%3Ccircle cx='23' cy='23' r='2.2' fill='%232e7d63'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f6f3ec; --card:#fffdf8; --ink:#1b1a17; --muted:#78726a;
+    --line:#ddd5c7; --accent:#b4522a; --green:#2e7d63;
+    --mono:"SF Mono","Cascadia Mono","Menlo","Consolas",monospace;
+    --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink)}
+  body{font-family:var(--sans);font-size:15px;line-height:1.8;
+    background-image:radial-gradient(760px 420px at 16% -10%,rgba(180,82,42,.10),transparent 62%),
+                     radial-gradient(700px 380px at 94% 0%,rgba(46,125,99,.08),transparent 64%);
+    background-attachment:fixed}
+  a{color:var(--accent);text-decoration:none;text-underline-offset:3px}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:860px;margin:0 auto;padding:34px 22px 90px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:34px;
+    font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--muted)}
+  .top nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .back{padding:7px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:rgba(255,255,255,.72)}
+  .back:hover{color:var(--ink);border-color:rgba(180,82,42,.5);text-decoration:none}
+  .langToggle{display:inline-flex;align-items:center;margin-left:4px;border:1px solid var(--line);border-radius:999px;
+    overflow:hidden;background:#fff;height:31px}
+  .langToggle button{border:0;background:transparent;color:#8b8272;padding:0 11px;height:100%;
+    font:11px/1 var(--mono);letter-spacing:.06em;cursor:pointer}
+  .langToggle button.on{background:var(--accent);color:#fff7ed}
+  .langToggle button:focus-visible{outline:2px solid #cd8f58;outline-offset:-2px}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--accent);margin:0 0 10px}
+  h1{font-size:clamp(30px,6.6vw,46px);line-height:1.15;letter-spacing:-.02em;margin:0 0 10px;font-weight:600}
+  .lead{color:#4d4942;font-size:15.5px;margin:0 0 26px;max-width:62em}
+
+  /* 每篇算法直觉一张可折叠卡：折叠时只有“算法名 + 贴墙一句”一条长条。 */
+  .ilist{display:flex;flex-direction:column;gap:12px}
+  .icard{border:1px solid var(--line);border-radius:14px;background:rgba(255,253,248,.82);overflow:hidden}
+  .icard[open]{border-color:rgba(180,82,42,.45);background:var(--card)}
+  .isum{list-style:none;cursor:pointer;padding:15px 18px;display:block}
+  .isum::-webkit-details-marker{display:none}
+  .isum:hover{background:rgba(255,246,236,.55)}
+  .itop{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .ialgos{font-size:16px;line-height:1.45;font-weight:600;letter-spacing:.01em;color:var(--ink)}
+  .imore{flex:0 0 auto;font:11px/1.4 var(--mono);color:var(--accent);letter-spacing:.06em}
+  .moreClose{display:none}
+  details[open] .moreOpen{display:none}
+  details[open] .moreClose{display:inline}
+  .iwall{margin:6px 0 0;font-size:13.5px;line-height:1.75;color:#4f4a43}
+  .iwall::before{content:"“"}
+  .iwall::after{content:"”"}
+  html[lang="en"] .iwall::before{content:"\201C"}
+  html[lang="en"] .iwall::after{content:"\201D"}
+
+  /* 展开后的正文 */
+  .ibody{border-top:1px solid var(--line);padding:6px 20px 16px}
+  .imd{font-size:14.5px;line-height:1.85;color:#2c2a26}
+  .imd h2{font-size:21px;line-height:1.35;margin:22px 0 8px;font-weight:600;letter-spacing:-.01em}
+  .imd h3{font-size:16.5px;line-height:1.5;margin:22px 0 6px;font-weight:600;color:var(--accent)}
+  .imd p{margin:0 0 12px}
+  .imd strong{font-weight:600;color:#1b1a17}
+  .imd hr{border:0;height:1px;background:var(--line);margin:22px 0 12px}
+  .imd blockquote{margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid rgba(180,82,42,.35);color:#5e574d}
+  .imd code{font-family:var(--mono);font-size:.92em;background:#f2ece0;border:1px solid #e7dece;border-radius:4px;padding:1px 4px;color:#3d3831}
+  .imd img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+  .imd table{border-collapse:collapse;width:100%;font-size:13px;margin:0 0 14px}
+  .imd th,.imd td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+  .imd th{background:#f4eee2}
+  .ierr{color:#a13d2d;font-size:13px;margin:10px 0}
+  .ifoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;
+    border-top:1px dashed var(--line);font:11px/1.5 var(--mono);color:var(--muted)}
+  .ifoot a{color:var(--accent)}
+  .iempty{font-size:13px;color:var(--muted);padding:12px 0}
+  .rule{height:1px;background:var(--line);margin:30px 0 20px}
+  .foot{font-size:12px;color:var(--muted);line-height:1.8}
+  .foot code{font-family:var(--mono);font-size:.92em;background:#f2ece0;border:1px solid #e7dece;border-radius:4px;padding:1px 4px;color:#3d3831}
+  @media (max-width:560px){
+    .wrap{padding-top:24px}
+    .langToggle{margin-left:auto}
+    .isum{padding:13px 14px}
+    .ibody{padding:4px 15px 14px}
+    .ialgos{font-size:15px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div id="topLabel">ALGORITHM INTUITION · 汉字 BPL</div>
+    <nav>
+      <a class="back" id="backLink" href="share.html">返回分享库</a>
+      <a class="back" id="solverLink" href="index.html">打开解题页</a>
+      <div class="langToggle" id="langToggle" role="group" aria-label="界面语言 / Interface language">
+        <button type="button" data-lang="zh" class="on">中文</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </nav>
+  </div>
+
+  <p class="kicker" id="pageKicker">ALGORITHM INTUITION</p>
+  <h1 id="pageH1">算法的直觉</h1>
+  <p class="lead" id="pageLead">把一个个算法写成一个人、一种世界观、一句贴墙的话。折叠时只看算法名和一句题眼，点开就能读整篇。</p>
+
+  <div class="ilist" id="ilist"><p class="iempty" id="listLoading">正在读目录……</p></div>
+
+  <div class="rule"></div>
+  <p class="foot" id="foot"></p>
+</div>
+
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script>
+(function(){
+  const LIST = document.getElementById('ilist');
+  const FOOT = document.getElementById('foot');
+  const isAliyun = /(^|\.)hanzibpl\.com$/i.test(location.hostname || '');
+  const GH_REPO = 'https://github.com/EmbraceLife/aoc-hanzi-bpl';
+  const GH_PAGES = 'https://embracelife.github.io/aoc-hanzi-bpl/';
+  const LANG_KEY = 'aoc:intuition:lang';
+
+  const T = {
+    zh: {
+      pageTitle: '算法的直觉 · Algorithm Intuition — 汉字 BPL',
+      top: 'ALGORITHM INTUITION · 汉字 BPL',
+      back: '返回分享库',
+      solver: '打开解题页',
+      kicker: 'ALGORITHM INTUITION',
+      h1: '算法的直觉',
+      lead: '把一个个算法写成一个人、一种世界观、一句贴墙的话。折叠时只看算法名和一句题眼，点开就能读整篇。',
+      listLoading: '正在读目录……',
+      bodyLoading: '正在读这篇……',
+      expand: '展开 ▾',
+      collapse: '收起 ▴',
+      download: '下载这篇 MD',
+      downloadGithub: '去 GitHub 下载这篇 MD ↗',
+      empty: '还没有算法直觉文章：在 intuition/ 里放一篇 NN-主题.md，再跑一次 build_intuition_index.py。',
+      listErr: '目录没读出来：',
+      bodyErr: '这篇没读出来：',
+      directOpen: '直接打开这篇 MD',
+      footAliyun: '这份内容在阿里云和 GitHub Pages 各放一份：这里读的是阿里云本地的文件；要下载，请去 ',
+      footGithub: '也可以去 GitHub Pages 打开这一页：'
+    },
+    en: {
+      pageTitle: 'Algorithm Intuition · 算法的直觉 — 汉字 BPL',
+      top: 'ALGORITHM INTUITION · 汉字 BPL',
+      back: 'Back to Share Library',
+      solver: 'Open Solver',
+      kicker: 'ALGORITHM INTUITION',
+      h1: 'Algorithm Intuition',
+      lead: 'Each algorithm written as a person, a worldview, and a line worth putting on the wall. Folded, you see only the algorithm names and the hook; open it to read the whole piece.',
+      listLoading: 'Loading the index…',
+      bodyLoading: 'Loading this piece…',
+      expand: 'Expand ▾',
+      collapse: 'Collapse ▴',
+      download: 'Download this MD',
+      downloadGithub: 'Download this MD on GitHub ↗',
+      empty: 'No intuition pieces yet: put an NN-topic.md in intuition/, then run build_intuition_index.py again.',
+      listErr: 'Could not load the index: ',
+      bodyErr: 'Could not load this piece: ',
+      directOpen: 'open this MD directly',
+      footAliyun: 'This content is hosted on both Aliyun and GitHub Pages: you are reading the Aliyun copy. To download, go to ',
+      footGithub: 'This page also lives on GitHub Pages: '
+    }
+  };
+
+  function readLang(){
+    const q = new URLSearchParams(location.search).get('lang');
+    if(q === 'en' || q === 'zh') return q;
+    try{
+      const v = localStorage.getItem(LANG_KEY);
+      if(v === 'en' || v === 'zh') return v;
+    }catch(e){}
+    return 'zh';
+  }
+
+  const state = { lang: readLang(), items: [], open: new Set(), cache: new Map() };
+  const t = () => T[state.lang] || T.zh;
+
+  function algosText(item){
+    if(state.lang === 'en'){
+      const en = item.algorithms_en;
+      if(Array.isArray(en) && en.length) return en.join(' / ');
+    }
+    if(Array.isArray(item.algorithms) && item.algorithms.length) return item.algorithms.join(' / ');
+    return state.lang === 'en' ? (item.title_en || item.title || item.file) : (item.title || item.file);
+  }
+  function wallText(item){
+    return state.lang === 'en' ? (item.wall_en || item.wall || '') : (item.wall || '');
+  }
+  function downloadHref(file){
+    return isAliyun ? GH_REPO + '/blob/main/intuition/' + encodeURIComponent(file) : 'intuition/' + encodeURIComponent(file);
+  }
+  function downloadLabel(){
+    return isAliyun ? t().downloadGithub : t().download;
+  }
+
+  function stripFrontMatter(text){
+    const m = String(text || '').match(/^---\s*\n[\s\S]*?\n---\s*\n?/);
+    return m ? String(text).slice(m[0].length) : String(text);
+  }
+
+  /* 一篇 MD 里可以用 <!-- LANG:zh -->…<!-- /LANG:zh --> 与 <!-- LANG:en -->…<!-- /LANG:en --> 各放一版；
+     没有标记时整段当中文。 */
+  function splitBodies(raw){
+    const body = stripFrontMatter(raw);
+    const re = /<!--\s*LANG:(\w+)\s*-->([\s\S]*?)<!--\s*\/LANG:\1\s*-->/g;
+    const map = {};
+    let m;
+    while((m = re.exec(body))) map[m[1].toLowerCase()] = m[2].trim();
+    if(!map.zh) map.zh = body.trim();
+    if(!map.en) map.en = map.zh;
+    return map;
+  }
+
+  function loadBodies(file){
+    if(state.cache.has(file)) return state.cache.get(file);
+    const p = fetch('intuition/' + encodeURIComponent(file), {cache:'no-store'})
+      .then(res => {
+        if(!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      })
+      .then(splitBodies);
+    state.cache.set(file, p);
+    p.catch(() => state.cache.delete(file));
+    return p;
+  }
+
+  function renderMarkdown(md){
+    let html = '';
+    if(window.marked && typeof window.marked.parse === 'function'){
+      html = window.marked.parse(md, {gfm:true, breaks:true});
+    }else{
+      html = '<pre>' + md.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</pre>';
+    }
+    if(window.DOMPurify && typeof window.DOMPurify.sanitize === 'function'){
+      html = window.DOMPurify.sanitize(html);
+    }
+    return html;
+  }
+
+  async function showBody(card, item, box){
+    box.innerHTML = '<p class="iempty">' + escapeHtml(t().bodyLoading) + '</p>';
+    try{
+      const bodies = await loadBodies(item.file);
+      const md = state.lang === 'en' ? (bodies.en || bodies.zh) : (bodies.zh || bodies.en);
+      box.innerHTML = renderMarkdown(md || '');
+      card.dataset.loaded = '1';
+    }catch(e){
+      card.dataset.loaded = '';
+      box.innerHTML = '';
+      const p = document.createElement('p');
+      p.className = 'ierr';
+      p.textContent = t().bodyErr + String(e && (e.message || e) || 'unknown error') + '. ';
+      const a = document.createElement('a');
+      a.href = downloadHref(item.file);
+      a.textContent = t().directOpen;
+      if(isAliyun){ a.target = '_blank'; a.rel = 'noopener noreferrer'; } else { a.setAttribute('download', item.file); }
+      p.appendChild(a);
+      box.appendChild(p);
+    }
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  }
+
+  function makeCard(item){
+    const card = document.createElement('details');
+    card.className = 'icard';
+    card.dataset.file = item.file;
+
+    const sum = document.createElement('summary');
+    sum.className = 'isum';
+    const top = document.createElement('div');
+    top.className = 'itop';
+    const algos = document.createElement('span');
+    algos.className = 'ialgos';
+    algos.textContent = algosText(item);
+    const more = document.createElement('span');
+    more.className = 'imore';
+    more.innerHTML = '<span class="moreOpen"></span><span class="moreClose"></span>';
+    more.querySelector('.moreOpen').textContent = t().expand;
+    more.querySelector('.moreClose').textContent = t().collapse;
+    top.appendChild(algos); top.appendChild(more);
+    const wall = document.createElement('p');
+    wall.className = 'iwall';
+    wall.textContent = wallText(item);
+    sum.appendChild(top); sum.appendChild(wall);
+
+    const bodyWrap = document.createElement('div');
+    bodyWrap.className = 'ibody';
+    const md = document.createElement('div');
+    md.className = 'imd';
+    const foot = document.createElement('div');
+    foot.className = 'ifoot';
+    const info = document.createElement('span');
+    info.textContent = item.file + (item.date ? ' · ' + item.date : '');
+    const dl = document.createElement('a');
+    dl.href = downloadHref(item.file);
+    dl.textContent = downloadLabel();
+    if(isAliyun){ dl.target = '_blank'; dl.rel = 'noopener noreferrer'; } else { dl.setAttribute('download', item.file); }
+    foot.appendChild(info); foot.appendChild(dl);
+    bodyWrap.appendChild(md); bodyWrap.appendChild(foot);
+
+    card.appendChild(sum); card.appendChild(bodyWrap);
+    card._mdBox = md;
+    card.addEventListener('toggle', () => {
+      if(card.open){
+        state.open.add(item.file);
+        showBody(card, item, md);
+      }else{
+        state.open.delete(item.file);
+      }
+    });
+    return card;
+  }
+
+  function renderStatic(){
+    const s = t();
+    document.title = s.pageTitle;
+    document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-CN';
+    document.getElementById('topLabel').textContent = s.top;
+    document.getElementById('backLink').textContent = s.back;
+    document.getElementById('solverLink').textContent = s.solver;
+    document.getElementById('pageKicker').textContent = s.kicker;
+    document.getElementById('pageH1').textContent = s.h1;
+    document.getElementById('pageLead').textContent = s.lead;
+    document.querySelectorAll('#langToggle button').forEach(b => b.classList.toggle('on', b.dataset.lang === state.lang));
+
+    FOOT.innerHTML = '';
+    if(isAliyun){
+      FOOT.appendChild(document.createTextNode(s.footAliyun));
+      const a = document.createElement('a');
+      a.href = GH_REPO + '/tree/main/intuition';
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = 'GitHub · aoc-hanzi-bpl';
+      FOOT.appendChild(a);
+      FOOT.appendChild(document.createTextNode(state.lang === 'en' ? '.' : '。'));
+    }else{
+      FOOT.appendChild(document.createTextNode(s.footGithub));
+      const a = document.createElement('a');
+      a.href = GH_PAGES + 'intuition.html';
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = GH_PAGES + 'intuition.html';
+      FOOT.appendChild(a);
+    }
+  }
+
+  function renderList(){
+    LIST.innerHTML = '';
+    if(!state.items.length){
+      const p = document.createElement('p');
+      p.className = 'iempty';
+      p.textContent = t().empty;
+      LIST.appendChild(p);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    const cards = [];
+    state.items.forEach(item => {
+      const card = makeCard(item);
+      if(state.open.has(item.file)) card.open = true;
+      cards.push([card, item]);
+      frag.appendChild(card);
+    });
+    LIST.appendChild(frag);
+    cards.forEach(([card, item]) => {
+      if(state.open.has(item.file)) showBody(card, item, card._mdBox);
+    });
+  }
+
+  function applyLang(lang){
+    if(lang !== 'zh' && lang !== 'en') lang = 'zh';
+    state.lang = lang;
+    try{ localStorage.setItem(LANG_KEY, lang); }catch(e){}
+    renderStatic();
+    renderList();
+  }
+
+  document.getElementById('langToggle').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-lang]');
+    if(!btn || btn.dataset.lang === state.lang) return;
+    applyLang(btn.dataset.lang);
+  });
+
+  async function init(){
+    renderStatic();
+    try{
+      const res = await fetch('intuition/index.json', {cache:'no-store'});
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      state.items = Array.isArray(data.items) ? data.items : [];
+      renderList();
+    }catch(e){
+      LIST.innerHTML = '';
+      const p = document.createElement('p');
+      p.className = 'iempty';
+      p.textContent = t().listErr + String(e && (e.message || e) || 'unknown error') + '. ';
+      const a = document.createElement('a');
+      a.href = 'intuition/index.json';
+      a.textContent = 'intuition/index.json';
+      p.appendChild(a);
+      LIST.appendChild(p);
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>
