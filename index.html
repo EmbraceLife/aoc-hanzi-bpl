@@ -891,8 +891,14 @@
   .lineCommentPopHead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;cursor:grab;touch-action:none;
     border-bottom:1px solid #4a4131;background:#332d24;color:#f0e2c8;font:11px/1.3 var(--mono)}
   .lineCommentPopHead .lineCommentTitle{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffd9a8}
-  .lineCommentClose{border:0;background:none;color:#c8b79a;font:16px/1 var(--mono);cursor:pointer;padding:0 2px}
-  .lineCommentClose:hover{color:#fff}
+  .lineCommentPin{border:1px solid #6f6047;background:#3a3328;color:#ffd9a8;border-radius:6px;
+    font:11px/1.2 var(--mono);padding:4px 7px;cursor:pointer;white-space:nowrap}
+  .lineCommentPin:hover{background:#4a4030;color:#fff}
+  .lineCommentPin.on{border-color:#e8b34b;background:#4d3f22;color:#ffd97a}
+  .lineCommentPop.pinned{border-color:#e8b34b}
+  .lineCommentClose{border:0;background:none;color:#c8b79a;font:18px/1 var(--mono);cursor:pointer;
+    padding:2px 7px;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
+  .lineCommentClose:hover{color:#fff;background:#4a4030}
   .lineCommentText{display:block;flex:1;min-height:0;box-sizing:border-box;width:100%;resize:none;border:0;outline:none;
     background:#26231e;color:#eee3d0;font:18px/1.75 var(--mono);padding:9px 11px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
   .lineCommentPopFoot{padding:4px 10px 6px;color:#8e8068;font:10px/1.3 var(--mono);background:#26231e}
@@ -6480,6 +6486,7 @@ function applyExperimentToRow(rec, exp, fileName){
   refreshBplFuncs();
   paintResultLayout(rec);
   updateCodeHint(rec);
+  applyMdTextToRow(rec, fileName);      // 同名 .md 在就换成 MD 的最新文字
   syncTranslateBtn(rec);
   scheduleWorkspaceSave();
   toast(`已把 ${fileName} 导入到“${rec.tag}”这一格；只带 Experiment，不带题目、数据或 Study。`, false);
@@ -6527,6 +6534,142 @@ async function writeExperimentFileHandle(handle, text){
   }
   return true;
 }
+/* ── .exp.md → .md：代码只有一个流向 ────────────────────────────────
+   站点上改代码、⌥⌘S 覆盖 .exp.md 之后，顺手把每章代码抄回同名 .md 的
+   ```bpl 围栏里。文字、图片、表格一个字都不动——它们归 MD 自己管。
+   找不到同名 .md（或没绑文件夹）就安静跳过，绝不影响这次保存。 */
+const _mdNormTitle = t => String(t || '').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+function expChapterCodes(expText){
+  const m = String(expText || '').match(/^###\s*汉字 BPL\s*\n```bpl[ \t]*\n([\s\S]*?)^```/m);
+  if(!m) return null;
+  const out = [];
+  let cur = null, buf = [];
+  for(const ln of m[1].split('\n')){
+    const g = ln.match(/^出是\s+"(.*)"\s*$/);
+    if(g){
+      if(cur !== null) out.push({ title:cur, code:buf.join('\n').trim() });
+      cur = _mdNormTitle(g[1]); buf = [];
+    }else if(cur !== null) buf.push(ln);
+  }
+  if(cur !== null) out.push({ title:cur, code:buf.join('\n').trim() });
+  return out;
+}
+/* exp 有时会把文章大标题也做成首章（06 就是：出是 "阿克坦：从一条坡，到一个角度"），
+   这时 exp 比 MD 多一章。多出来的只可能是首章，标题在 MD 的 ## 里找不到。
+   返回 0（一一对应）/ 1（exp 首章是总起，跳过它）/ -1（对不上，整体不动）。 */
+function chapterOffset(mdTitles, expTitles){
+  if(expTitles.length === mdTitles.length) return 0;
+  if(expTitles.length === mdTitles.length + 1 && !mdTitles.includes(expTitles[0])) return 1;
+  return -1;
+}
+function pullCodesIntoMd(mdText, chapters){
+  const md = String(mdText || '');
+  const heads = [...md.matchAll(/^##\s+(\S.*)$/gm)];
+  const list = (chapters || []).filter(Boolean);
+  if(!heads.length || !list.length) return { text:md, edits:0, mismatch:false };
+  const off = chapterOffset(heads.map(h => _mdNormTitle(h[1])), list.map(c => _mdNormTitle(c.title)));
+  if(off < 0) return { text:md, edits:0, mismatch:true };
+  const pairs = list.slice(off);
+  // MD 里的代码是集中写在一块（06 就是这样），不按章分：不往里塞，免得改坏人家的结构。
+  const fences = (md.match(/```bpl/g) || []).length;
+  const codes = pairs.filter(c => c.code).length;
+  if(codes && fences < codes) return { text:md, edits:0, mismatch:true };
+  let out = md, edits = 0;
+  for(let i = heads.length - 1; i >= 0; i--){
+    const start = heads[i].index;
+    const end = i + 1 < heads.length ? heads[i + 1].index : md.length;
+    const ch = pairs[i];
+    if(!ch) continue;
+    let seg = md.slice(start, end);
+    if(ch.title && _mdNormTitle(heads[i][1]) !== ch.title){
+      seg = '## ' + ch.title + seg.slice(heads[i][0].length);   // 标题跟着代码一起回来
+    }
+    if(ch.code){
+      if((seg.match(/```bpl/g) || []).length !== 1) continue;    // 一章多个围栏：不动，怕改错地方
+      const fence = /```bpl[ \t]*\n([\s\S]*?)^```/m.exec(seg);
+      if(!fence) continue;
+      if(fence[1].replace(/\n+$/, '').trim() !== ch.code.trim()){
+        seg = seg.replace(fence[0], fence[0].replace(fence[1], ch.code + '\n'));
+      }
+    }
+    if(seg !== md.slice(start, end)){ out = out.slice(0, start) + seg + out.slice(end); edits++; }
+  }
+  return { text:out, edits, mismatch:false };
+}
+async function syncExpCodeToMd(rec, expName, expText){
+  try{
+    if(!S.folderHandle || !expName) return 0;
+    const mdName = String(expName).replace(/\.exp\.md$/i, '.md');
+    if(mdName === expName) return 0;
+    const chapters = expChapterCodes(expText);
+    if(!chapters || !chapters.length) return 0;
+    let fh = null;
+    try{ fh = await S.folderHandle.getFileHandle(mdName, { create:false }); }catch(e){ return 0; }
+    const old = await (await fh.getFile()).text();
+    const res = pullCodesIntoMd(old, chapters);
+    if(!res.edits || res.text === old) return 0;
+    if(!await ensureFolderPermission()) return 0;
+    const w = await fh.createWritable();
+    await w.write(res.text);
+    await w.close();
+    toast(`代码已抄回 ${mdName}（${res.edits} 章）；文字、图、表格还在 MD 里改。`, false);
+    return res.edits;
+  }catch(e){
+    console.warn('抄回 MD 失败（不影响保存）：', e);
+    return 0;
+  }
+}
+/* ── .md → .exp.md：文字只从 MD 流进弹窗，不写盘 ──────────────────
+   加载一篇 Experiment 时，如果同目录有同名 .md，就把每章正文读进来，
+   覆盖该行（`出是 "标题"`）的注释内容。弹窗里看到的就是 MD 的最新文字、
+   图片和表格；代码一个字不动。MD 不存在就沿用 exp 里的快照，什么都不做。 */
+function mdChaptersOf(mdText){
+  const md = String(mdText || '');
+  const heads = [...md.matchAll(/^##\s+(\S.*)$/gm)];
+  return heads.map((m, i) => ({
+    title: _mdNormTitle(m[1]),
+    body: md.slice(m.index + m[0].length, i + 1 < heads.length ? heads[i + 1].index : md.length).trim(),
+  }));
+}
+async function applyMdTextToRow(rec, expName){
+  try{
+    if(!rec || !S.folderHandle || !expName) return 0;
+    const mdName = String(expName).replace(/\.exp\.md$/i, '.md');
+    if(mdName === expName) return 0;
+    let fh = null;
+    try{ fh = await S.folderHandle.getFileHandle(mdName, { create:false }); }catch(e){ return 0; }
+    const chs = mdChaptersOf(await (await fh.getFile()).text());
+    if(!chs.length) return 0;
+    const lang = rec.lang === 'bpl' ? 'bpl' : 'zh';
+    const ta = rec.tas && rec.tas[lang];
+    if(!ta) return 0;
+    const anchors = [];
+    String(ta.value || '').split('\n').forEach((ln, i) => {
+      const g = ln.match(/^出是\s+"(.*)"\s*$/);
+      if(g) anchors.push({ line:i + 1, title:_mdNormTitle(g[1]) });
+    });
+    const off = chapterOffset(chs.map(c => c.title), anchors.map(a => a.title));
+    if(off < 0){
+      console.info(`MD ${chs.length} 章 / 这一格 ${anchors.length} 章，对不上：先重跑构建再加载。`);
+      return 0;
+    }
+    const pairs = anchors.slice(off);
+    rec.lineComments[lang] = rec.lineComments[lang] || {};
+    let n = 0;
+    pairs.forEach((a, i) => {
+      const body = chs[i] && chs[i].body;
+      if(!body || rec.lineComments[lang][String(a.line)] === body) return;
+      rec.lineComments[lang][String(a.line)] = body;
+      n++;
+    });
+    if(n && typeof refreshLineNums === 'function') refreshLineNums(ta);
+    if(n) console.info(`已从 ${mdName} 读入 ${n} 章正文（跳过 exp 前 ${off} 章总起）`);
+    return n;
+  }catch(e){
+    console.warn('读取 MD 正文失败（不影响打开）：', e);
+    return 0;
+  }
+}
 async function saveExperimentFile(rec){
   if(!rec) return false;
   const name = experimentFileName(rec);
@@ -6547,6 +6690,7 @@ async function saveExperimentFile(rec){
         }
         rec.expFileHandle = handle;
         toast('已覆盖 ' + (handle.name || name) + '（同一个文件，不含题目、数据、Study）。', false);
+        syncExpCodeToMd(rec, handle.name || name, text);
         return true;
       }catch(e){
         if(e && e.name === 'NotFoundError'){
@@ -6570,6 +6714,7 @@ async function saveExperimentFile(rec){
         rec.expFileHandle = picked;
         try{ await aocIdbPut(key, picked); }catch(e){ console.warn('Experiment 文件句柄保存失败：', e); }
         toast('已保存当前 Experiment 到 ' + (picked.name || name) + '（下次会直接覆盖这个文件）。', false);
+        syncExpCodeToMd(rec, picked.name || name, text);
         return true;
       }catch(e){
         if(e && e.name === 'AbortError') return false;
@@ -13412,6 +13557,7 @@ function addRow(opts = {}){
             <div class="lineCommentPopHead">
               <span class="lineCommentTitle"></span>
               <button type="button" class="lineCommentRenderBtn" title="在编辑与 Markdown 渲染之间切换（⌘↵）">编辑</button>
+              <button type="button" class="lineCommentPin" title="保留：移开鼠标也不收起，直到点 × 或按 ESC">保留</button>
               <button type="button" class="lineCommentClose" title="关闭这一行的注释">×</button>
             </div>
             <textarea class="lineCommentText" data-lang="${l}" wrap="soft" spellcheck="false" placeholder="写这一行的注释；支持 Markdown，可直接粘贴图片（⌘V）"></textarea>
@@ -15279,12 +15425,24 @@ function positionLineComment(rec, lang, n){
   pop.style.width = width + 'px';
   pop.style.height = height + 'px';
 }
+function resetLineCommentPin(pop){
+  if(!pop) return;
+  pop._pinned = false;
+  pop.classList.remove('pinned');
+  const pinBtn = pop.querySelector('.lineCommentPin');
+  if(pinBtn){
+    pinBtn.classList.remove('on');
+    pinBtn.textContent = '保留';
+    pinBtn.title = '保留：移开鼠标也不收起，直到点 × 或按 ESC';
+  }
+}
 function hideLineComment(rec, lang){
   const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
   const lcta = rec.lineCommentTas && rec.lineCommentTas[lang];
   if(!pop || pop.hidden) return;
   clearTimeout(pop._hideTimer);
   pop._hideTimer = null;
+  resetLineCommentPin(pop);
   if(lcta && document.activeElement === lcta) lcta.blur();
   if(pop._onViewport){
     window.removeEventListener('scroll', pop._onViewport, true);
@@ -15306,6 +15464,7 @@ function scheduleLineCommentClose(rec, lang){
   const pop = rec.lineCommentPops && rec.lineCommentPops[lang];
   const lcta = rec.lineCommentTas && rec.lineCommentTas[lang];
   if(!pop || pop.hidden) return;
+  if(pop._pinned) return;   // 已保留：移开鼠标不收，只能 × 或 ESC 关
   clearTimeout(pop._hideTimer);
   pop._hideTimer = setTimeout(() => {
     pop._hideTimer = null;
@@ -15512,6 +15671,7 @@ function openLineComment(rec, lang, n, focus){
   if(!pop || !lcta) return;
   clearTimeout(pop._hideTimer);
   pop._hideTimer = null;
+  resetLineCommentPin(pop);
   const line = Math.max(1, Math.min(Number(n) || 1, Math.max(1, String(rec.tas[lang].value || '').split('\n').length)));
   pop.dataset.line = String(line);
   const title = pop.querySelector('.lineCommentTitle');
@@ -15655,6 +15815,15 @@ function wireLineComments(rec, l){
   });
   const renderBtn = pop.querySelector('.lineCommentRenderBtn');
   if(renderBtn) renderBtn.addEventListener('click', () => { toggleLineCommentMode(rec, l); });
+  const pinBtn = pop.querySelector('.lineCommentPin');
+  if(pinBtn) pinBtn.addEventListener('click', () => {
+    pop._pinned = !pop._pinned;
+    pop.classList.toggle('pinned', pop._pinned);
+    pinBtn.classList.toggle('on', pop._pinned);
+    pinBtn.textContent = pop._pinned ? '已保留' : '保留';
+    pinBtn.title = pop._pinned ? '取消保留：移开鼠标后照常收起' : '保留：移开鼠标也不收起，直到点 × 或按 ESC';
+    if(!pop._pinned && !pop.matches(':hover')) scheduleLineCommentClose(rec, l);   // 取消保留且鼠标已离开，才计时收起
+  });
   const preview = pop.querySelector('.lineCommentPreview');
   if(preview){
     preview.addEventListener('pointerdown', e => {
@@ -15682,6 +15851,7 @@ function wireLineComments(rec, l){
   lcta.addEventListener('blur', () => {
     setTimeout(() => {
       if(pop.hidden) return;
+      if(pop._pinned) return;   // 已保留：点去代码框写东西也别把它关掉
       // 刚切换模式：失焦是程序造成的，别把面板关掉。
       if(Date.now() - (pop._modeChangeAt || 0) < 350) return;
       if(pop.contains(document.activeElement)) return;
@@ -16777,6 +16947,14 @@ async function boot(){
     if(e.key === 'Escape' && $('#aocModal').classList.contains('on')) closeAoc();
     if(e.key === 'Escape' && $('#studyToc').classList.contains('open')) setStudyTocOpen(false);
     if(e.key === 'Escape' && !$('#searchWrap').hidden) closeSearchPanel();
+    // ESC 关掉当前打开的行注释弹窗：焦点不在输入框时也管用（弹窗内部的输入框 ESC 已自己处理）。
+    if(e.key === 'Escape'){
+      const modalOpen = ['#diskModal','#problemModal','#dataModal','#aocModal'].some(s => {
+        const m = $(s); return m && m.classList.contains('on');
+      });
+      const pop = modalOpen ? null : Array.from(document.querySelectorAll('.lineCommentPop')).find(p => !p.hidden);
+      if(pop && pop._rec && pop._lang){ e.preventDefault(); e.stopPropagation(); hideLineComment(pop._rec, pop._lang); }
+    }
   });
   document.addEventListener('selectionchange', () => {
     const ta = document.activeElement;

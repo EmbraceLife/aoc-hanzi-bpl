@@ -18,6 +18,20 @@
       "wall": "算术平均用加法分饼，几何平均用乘法改地；AGM 谁对谁错都不判，只摆一张桌子，让两种看世界的眼光面对面，一轮轮交换各自的数据——谁也不用改自己的想法，最后却一起点了头，认下同一个更公平的数。",
       "wall_en": "The arithmetic mean shares the pancakes by addition; the geometric mean reshapes the field by multiplication. AGM doesn't judge who's right or wrong — it just sets one table, puts two ways of seeing the world face to face, and has them swap data round after round. Nobody has to change their mind, yet in the end they nod together and agree on the same fairer number.",
       "date": "2026-12-21"
+    },
+    {
+      "file": "02-阿克坦-从比例到角度.md",
+      "title": "阿克坦（ArcTan）：把一条坡，磨成一个角度",
+      "title_en": "ArcTan — Grinding a Slope into an Angle",
+      "algorithms": [
+        "阿克坦（ArcTan）"
+      ],
+      "algorithms_en": [
+        "ArcTan (arctangent)"
+      ],
+      "wall": "阿克坦从不正面算角度：它把角折小，把 θ 切走，只留一串 cos 给平均与开方去磨；磨出弦与弧的比值，再乘回去，一条坡就交出了一个角度。",
+      "wall_en": "ArcTan never computes the angle head-on. It folds the angle smaller, slices θ out of the picture, and leaves a string of cosines for averaging and square roots to grind into the chord-to-arc ratio. Multiply it back, and a slope hands you an angle.",
+      "date": "2026-12-21"
     }
   ]
 }
