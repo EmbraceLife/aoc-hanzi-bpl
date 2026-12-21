@@ -975,8 +975,8 @@
   .varBox small{display:block;min-height:32px;margin-top:7px;font-size:11px;line-height:1.5;color:var(--muted)}
   .preview{margin-top:13px;font-size:11.5px;color:var(--muted);line-height:1.7;border-top:1px dashed var(--line);padding-top:11px}
   .preview code{font-family:var(--mono);font-size:11px;color:#5f584b;background:#f4efe2;border-radius:4px;padding:1px 4px}
-  .modalFoot{display:flex;justify-content:flex-end;gap:9px;padding:13px 18px 17px}
-  .modalFoot button{border-radius:9px;padding:9px 15px;font:13px inherit;cursor:pointer}
+  .modalFoot{display:flex;justify-content:flex-end;gap:9px;padding:13px 18px 17px;flex-wrap:wrap}
+  .modalFoot button,.modalFoot a{border-radius:9px;padding:9px 15px;font:13px inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
   .cancel{border:1px solid var(--line);background:#fff;color:#756d5e}
   .confirm{border:1px solid #8f3f1f;background:var(--accent);color:#fff}
   /* 0.1.248：刷新时“磁盘版 vs 网页版”的比对框。只比当前这一篇。 */
@@ -2217,6 +2217,24 @@
       <button type="button" class="cancel" id="shareLibCopy" disabled>复制链接</button>
       <button type="button" class="cancel" id="shareLibRename" disabled>重命名</button>
       <button type="button" class="confirm" id="shareLibraryCancel">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="journeyFailModal" aria-hidden="true">
+  <div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="journeyFailTitle">
+    <div class="modalHead">
+      <h3 id="journeyFailTitle">学习笔记加载失败</h3>
+      <button type="button" id="journeyFailClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modalBody">
+      <p>这篇笔记的文件放在公开学习仓库里，当前网络大概率连不上 GitHub，所以没取到。你可以换一个镜像站点打开同一篇，等网络好一点再重试，或者把笔记仓库下载到本地、从本地加载。</p>
+    </div>
+    <div class="modalFoot">
+      <button type="button" class="cancel" id="journeyFailDismiss">稍后再说</button>
+      <a class="cancel" id="journeyFailZip" href="https://github.com/EmbraceLife/bpl-learning-journey/archive/refs/heads/main.zip" target="_blank" rel="noopener">下载笔记仓库</a>
+      <button type="button" class="confirm" id="journeyFailRetry">再试一次</button>
+      <a class="confirm" id="journeyFailMirror" href="#" target="_blank" rel="noopener">换镜像打开同一篇</a>
     </div>
   </div>
 </div>
@@ -8852,6 +8870,44 @@ async function loadJourneyFromQuery(){
     return true;
   }
   return false;
+}
+
+/* ── 云端笔记加载失败提示 ──────────────────────────────────────
+   只有从云端站点（GitHub Pages / hanzibpl.com）打开才弹；本机 localhost
+   目录里就带着笔记文件，不会走到这里。失败后给三条路：重试、换镜像、下载仓库。 */
+function isCloudOrigin(){
+  if(location.protocol === 'file:') return false;
+  const h = String(location.hostname || '').toLowerCase();
+  return !/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(h);
+}
+function mirrorJourneyUrl(){
+  const search = location.search || '';
+  const h = String(location.hostname || '').toLowerCase();
+  if(h.includes('github.io')) return 'https://hanzibpl.com/index.html' + search;
+  return SHARE_BASE_GITHUB + 'index.html' + search;
+}
+function openJourneyFailModal(){
+  const m = $('#journeyFailModal');
+  if(!m) return;
+  const mirror = $('#journeyFailMirror');
+  if(mirror){
+    mirror.href = mirrorJourneyUrl();
+    mirror.textContent = String(location.hostname || '').toLowerCase().includes('github.io')
+      ? '在 bpl.com 打开同一篇' : '在 GitHub Pages 打开同一篇';
+  }
+  m.classList.add('on');
+  m.setAttribute('aria-hidden', 'false');
+}
+function closeJourneyFailModal(){
+  const m = $('#journeyFailModal');
+  if(!m) return;
+  m.classList.remove('on');
+  m.setAttribute('aria-hidden', 'true');
+}
+async function retryJourneyFromFail(){
+  closeJourneyFailModal();
+  try{ await loadJourneyFromQuery(); }
+  catch(e){ openJourneyFailModal(); }
 }
 
 const PUBLIC_DEMO_URL = 'content/demo/demo.aoc.md';
@@ -16521,6 +16577,10 @@ async function boot(){
   $('#shareLibraryTop').addEventListener('click', openShareLibrary);
   $('#shareLibraryClose').addEventListener('click', closeShareLibrary);
   $('#shareLibraryCancel').addEventListener('click', closeShareLibrary);
+  $('#journeyFailClose').addEventListener('click', closeJourneyFailModal);
+  $('#journeyFailDismiss').addEventListener('click', closeJourneyFailModal);
+  $('#journeyFailRetry').addEventListener('click', retryJourneyFromFail);
+  $('#journeyFailModal')?.addEventListener('click', e => { if(e.target === $('#journeyFailModal')) closeJourneyFailModal(); });
   $('#shareLibSearch').addEventListener('input', renderShareLibrary);
   $('#shareLibDownload').addEventListener('click', shareLibraryDownload);
   $('#shareLibUpload').addEventListener('click', () => $('#shareLibFile').click());
@@ -16905,6 +16965,7 @@ async function boot(){
       journeyLoaded = await loadJourneyFromQuery();
     }catch(e){
       toast('学习笔记载入失败：' + (e && (e.message || e) || '未知错误'), true);
+      if(isCloudOrigin()) openJourneyFailModal();
     }
   }
   const cardSourceLinked = await deepLinkCardSource();
