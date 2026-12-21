@@ -9367,7 +9367,7 @@ async function clearLabForProblem(){
   }
   S.vars.clear();
   renderChips();
-  if(S.bplReady && S.bplMod){ S.bpl = new S.bplMod.Session(); }
+  if(S.bplReady && S.bplMod){ S.bpl = new S.bplMod.Session(); resetEngineClassify(); }
   renumber();
   syncAocDataHead();
 }
@@ -14398,6 +14398,29 @@ window.AOC_DEFS = {
 };
 let BPL_FN_NAMES = [];
 let BPL_FN_RE = null;
+/* 跑完后引擎回读确认的词性：ENGINE_FN_NAMES 是函数，ENGINE_VAL_NAMES 是值。
+   启发式拿不准时以这两张表为准；换会话就清空（和 lastRan 一样，旧会话的结论不带过来）。 */
+const ENGINE_FN_NAMES = new Set();
+const ENGINE_VAL_NAMES = new Set();
+function resetEngineClassify(){ ENGINE_FN_NAMES.clear(); ENGINE_VAL_NAMES.clear(); }
+/* 一格跑完后，把这格写过的名字逐个回读：标量→值；抛「函数跨不进 JS」→函数；
+   其余错（没定义过等）不表态，留给启发式。 */
+function engineClassifyWritten(code){
+  if(!S.bpl || !S.bplReady) return;
+  for(const nm of cellWrittenNames(code)){
+    let v;
+    try{ v = S.bpl.eval(PREF + nm); }
+    catch(e){
+      if(isFnValueError(String(e && (e.display || e.message) || e))){
+        ENGINE_FN_NAMES.add(nm); ENGINE_VAL_NAMES.delete(nm);
+      }
+      continue;
+    }
+    if(typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean'){
+      ENGINE_VAL_NAMES.add(nm); ENGINE_FN_NAMES.delete(nm);
+    }
+  }
+}
 const BPL_NAME_CHAR_RE = /[\u3400-\u9fffA-Za-z0-9_]/;
 function isBplBoundaryChar(ch){
   return !!ch && BPL_NAME_CHAR_RE.test(ch) && !BPL_ZH_SET.has(ch);
@@ -14415,6 +14438,9 @@ function refreshBplFuncs(){
      这样 `标差 是 根 承 散` 里的 `散` 哪怕定义在另一格/前面一行，也能认出来。 */
   for(const text of texts) for(const d of scanBplDefs(text)) names.add(d.name);
   for(const text of texts) for(const d of scanBplDefs(text, { known:names })) names.add(d.name);
+  /* 引擎回读结论覆盖启发式：确认是函数的补进来，确认是值的剔出去。 */
+  for(const nm of ENGINE_FN_NAMES) names.add(nm);
+  for(const nm of ENGINE_VAL_NAMES) names.delete(nm);
   BPL_FN_NAMES = [...names].sort((a, b) => b.length - a.length);
   BPL_FN_RE = BPL_FN_NAMES.length
     ? new RegExp(BPL_FN_NAMES.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'y')
@@ -16175,6 +16201,9 @@ async function runCardNow(rec, quiet, my, reportMode){
          下次再按运行，靠它判断「会话还停在这次跑完的样子」——是，就先退回
          「第一次跑之前」再算，按几次结果都一样（见 beginCellRun）。 */
       endCellRun(rec, code);
+      /* 回读这格写过的名字，按引擎给的真实词性更新函数/值名单，再把颜色刷一遍。 */
+      engineClassifyWritten(code);
+      refreshBplFuncs();
       /* 顺手记下「这一行赋值的那个名字现在是多少」——只记数字 / 字符串
          这种小的，不复制数组。 */
       rec.lastRan = null;
@@ -16269,7 +16298,7 @@ function setResult(rec, payload, count, lang = rec.lang){
 /* ── 复位 ───────────────────────────────────────────────────── */
 async function resetAll(){
   if(!confirm('清空所有变量、结果和 BPL 会话？代码框保留。')) return;
-  if(S.bplReady && S.bplMod){ S.bpl = new S.bplMod.Session(); S.bplGen = (S.bplGen || 0) + 1; }
+  if(S.bplReady && S.bplMod){ S.bpl = new S.bplMod.Session(); resetEngineClassify(); S.bplGen = (S.bplGen || 0) + 1; }
   S.stateSeq++; S.runCache.clear();
   S.vars.clear();
   renderChips();
