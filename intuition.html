@@ -66,6 +66,8 @@
   .imd hr{border:0;height:1px;background:var(--line);margin:22px 0 12px}
   .imd blockquote{margin:0 0 14px;padding:2px 0 2px 12px;border-left:3px solid rgba(180,82,42,.35);color:#5e574d}
   .imd code{font-family:var(--mono);font-size:.92em;background:#f2ece0;border:1px solid #e7dece;border-radius:4px;padding:1px 4px;color:#3d3831}
+  .imd mark{background:linear-gradient(transparent 52%,rgba(244,193,74,.58) 52%);color:inherit;padding:0 2px;border-radius:2px}
+  .imd mjx-container[display="true"]{margin:14px 0!important;overflow-x:auto;overflow-y:hidden;max-width:100%}
   .imd img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
   .imd table{border-collapse:collapse;width:100%;font-size:13px;margin:0 0 14px}
   .imd th,.imd td{border:1px solid var(--line);padding:5px 8px;text-align:left}
@@ -111,6 +113,15 @@
   <p class="foot" id="foot"></p>
 </div>
 
+<script>
+  window.MathJax = {
+    tex: { inlineMath: [['$','$'], ['\\(','\\)']], displayMath: [['$$','$$'], ['\\[','\\]']], processEscapes: true },
+    svg: { fontCache: 'local' },
+    startup: { typeset: false },
+    options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code'] }
+  };
+</script>
+<script defer src="vendor/tex-svg.js"></script>
 <script src="vendor/marked.min.js"></script>
 <script src="vendor/purify.min.js"></script>
 <script>
@@ -229,17 +240,62 @@
     return p;
   }
 
+  /* 先把 $...$ / $$...$$ / \(...\) / \[...\] 藏起来，免得 Markdown 把下划线、星号当排版吃掉；
+     Markdown 渲染完再原样放回，交给 MathJax。 */
+  function protectMath(md){
+    const store = [];
+    const put = tex => '@@IMATH' + (store.push(tex) - 1) + '@@';
+    let out = String(md || '')
+      .replace(/\\\[([\s\S]*?)\\\]/g, (m, tex) => put('$$' + tex + '$$'))
+      .replace(/\\\(([\s\S]*?)\\\)/g, (m, tex) => put('$' + tex + '$'))
+      .replace(/\$\$([\s\S]*?)\$\$/g, (m, tex) => put('$$' + tex + '$$'))
+      .replace(/\$([^\n$]+?)\$/g, (m, tex) => put('$' + tex + '$'));
+    return { src: out, store };
+  }
+
+  function restoreMath(html, store){
+    return String(html || '').replace(/@@IMATH(\d+)@@/g, (m, i) => {
+      const tex = store[Number(i)];
+      if(tex == null) return m;
+      return tex.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    });
+  }
+
   function renderMarkdown(md){
+    const protectedMd = protectMath(md);
     let html = '';
     if(window.marked && typeof window.marked.parse === 'function'){
-      html = window.marked.parse(md, {gfm:true, breaks:true});
+      html = window.marked.parse(protectedMd.src, {gfm:true, breaks:true});
     }else{
-      html = '<pre>' + md.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</pre>';
+      html = '<pre>' + protectedMd.src.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</pre>';
     }
+    html = restoreMath(html, protectedMd.store);
     if(window.DOMPurify && typeof window.DOMPurify.sanitize === 'function'){
       html = window.DOMPurify.sanitize(html);
     }
     return html;
+  }
+
+  function typesetMath(el){
+    if(!el) return;
+    const run = () => {
+      if(!window.MathJax || !MathJax.typesetPromise) return;
+      try{ if(MathJax.typesetClear) MathJax.typesetClear([el]); }catch(_){}
+      try{ MathJax.typesetPromise([el]).catch(() => {}); }catch(_){}
+    };
+    if(window.MathJax && MathJax.startup && MathJax.startup.promise){
+      MathJax.startup.promise.then(run).catch(() => {});
+      return;
+    }
+    let tries = 0;
+    const timer = setInterval(() => {
+      if(window.MathJax && MathJax.startup && MathJax.startup.promise){
+        clearInterval(timer);
+        MathJax.startup.promise.then(run).catch(() => {});
+      }else if(++tries > 100){
+        clearInterval(timer);
+      }
+    }, 50);
   }
 
   async function showBody(card, item, box){
@@ -248,6 +304,7 @@
       const bodies = await loadBodies(item.file);
       const md = state.lang === 'en' ? (bodies.en || bodies.zh) : (bodies.zh || bodies.en);
       box.innerHTML = renderMarkdown(md || '');
+      typesetMath(box);
       card.dataset.loaded = '1';
     }catch(e){
       card.dataset.loaded = '';

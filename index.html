@@ -8938,8 +8938,8 @@ async function loadSharedFromQuery(){
    所以先取同源相对路径；同源落空才回落公开学习仓库的 raw 文件兜底。
    路径白名单只认这一个公开笔记夹。 */
 const JOURNEY_RAW_BASE = 'https://raw.githubusercontent.com/EmbraceLife/bpl-learning-journey/main/';
-const JOURNEY_REL_RE = /^user_levels\/[^/]+\/[^/]+\.exp\.md$/i;
-const JOURNEY_LABELS = { '01-learn-from-public-bpl-repo':'从官方 BPL 仓库学', bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例', bpl_hanzi_advantages:'汉字优势', Iverson_arithmetic:'算术课本' };
+const JOURNEY_REL_RE = /^user_levels\/[^/]+\/(?:[^/]+\/)*[^/]+\.exp\.md$/i;
+const JOURNEY_LABELS = { '01-learn-from-public-bpl-repo':'从官方 BPL 仓库学', '02-learn-from-service-community':'从社区分享学', bpl_experiments:'练习实验', bpl_repo_exp:'仓库范例', bpl_hanzi_advantages:'汉字优势', Iverson_arithmetic:'算术课本' };
 
 function journeyRelSafe(rel){
   const r = String(rel || '').trim();
@@ -15511,7 +15511,9 @@ function absolutizeNoteImages(root, imgBase){
   if(!root) return;
   root.querySelectorAll('img').forEach(img => {
     const src = img.getAttribute('src') || '';
-    img.loading = 'lazy';
+    /* 预览本来就是“点开才渲染”，容器还没量出宽度时 img 是 0 高 0 宽，
+       懒加载永远等不到进入视口，图就一直空着——所以注释里的图直接立即加载。 */
+    img.loading = 'eager';
     img.decoding = 'async';
     if(img.style){
       img.style.maxWidth = '100%';

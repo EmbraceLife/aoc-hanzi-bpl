@@ -29,8 +29,8 @@
       "algorithms_en": [
         "ArcTan (arctangent)"
       ],
-      "wall": "阿克坦从不正面算角度：它把角折小，把 θ 切走，只留一串 cos 给平均与开方去磨；磨出弦与弧的比值，再乘回去，一条坡就交出了一个角度。",
-      "wall_en": "ArcTan never computes the angle head-on. It folds the angle smaller, slices θ out of the picture, and leaves a string of cosines for averaging and square roots to grind into the chord-to-arc ratio. Multiply it back, and a slope hands you an angle.",
+      "wall": "阿克坦从不正面算角度：它把角折小，把 θ 切走，只留一串 cos 给算术平均和几何平均去磨；磨出弦与弧的比值，再用斜率和 cos 算出 sin θ，除以这个比值，一条坡就交出了一个角度。",
+      "wall_en": "ArcTan never computes the angle head-on. It folds the angle smaller, slices θ out of the picture, and leaves a string of cosines for the arithmetic mean and geometric mean to grind into the chord-to-arc ratio. Then it multiplies the slope by cos to get sin θ and divides by that ratio — and a slope hands you an angle.",
       "date": "2026-12-21"
     }
   ]
