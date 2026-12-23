@@ -163,6 +163,7 @@ const CARD_STORE = 'cards';
 const DOC_STORE = 'docs';
 const GRADES = ['忘了', '生疏', '眼熟', '记住'];
 const PRESET_TAGS = ['新学', '易忘', '有点难', '好句子', '已熟'];
+const REVIEW_STATE_KEY = 'aoc:v1:review:state';
 
 let cards = [];
 let queue = [];
@@ -171,6 +172,41 @@ let filterTag = '';
 let flipped = false;
 // 本机还没有自己的卡片时，临时载入公开示例卡组当样板；示例卡只读，评分标签只留内存、不写回 IDB。
 let sampleDeck = false;
+
+/* ── 复习进度：当前卡、筛选标签、正反面状态写进 localStorage，
+   跳回实验台再回来时接着上次看的那张继续，不从第一张重来。 */
+function saveReviewState(){
+  const c = queue[idx];
+  try{
+    localStorage.setItem(REVIEW_STATE_KEY, JSON.stringify({
+      cardId: c ? c.id : '',
+      filterTag,
+      flipped,
+    }));
+  }catch(e){}
+}
+function readReviewState(){
+  try{ return JSON.parse(localStorage.getItem(REVIEW_STATE_KEY) || '{}') || {}; }
+  catch(e){ return {}; }
+}
+function clearReviewState(){
+  try{ localStorage.removeItem(REVIEW_STATE_KEY); }catch(e){}
+}
+
+let toastTimer = null;
+function toast(msg, warn){
+  let box = document.getElementById('toastBox');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'toastBox';
+    box.style.cssText = 'position:fixed;left:50%;bottom:36px;transform:translateX(-50%);max-width:80%;padding:10px 16px;border-radius:10px;font:13px/1.5 var(--sans);background:#1b1a17;color:#fffdf8;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:99;pointer-events:none';
+    document.body.appendChild(box);
+  }
+  box.textContent = String(msg || '');
+  box.style.background = warn ? '#a8402f' : '#1b1a17';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { if(box) box.remove(); }, 2600);
+}
 
 function openDB(){
   return new Promise((resolve, reject) => {
@@ -397,13 +433,13 @@ function renderFilters(){
   const all = document.createElement('button');
   all.className = 'chip' + (filterTag === '' ? ' on' : '');
   all.textContent = '全部 · ' + cards.length;
-  all.onclick = () => { filterTag = ''; rebuildQueue(); renderFilters(); renderCard(); };
+  all.onclick = () => { filterTag = ''; rebuildQueue(); renderFilters(); renderCard(); saveReviewState(); };
   box.appendChild(all);
   tags.forEach(t => {
     const b = document.createElement('button');
     b.className = 'chip' + (filterTag === t ? ' on' : '');
     b.textContent = t;
-    b.onclick = () => { filterTag = (filterTag === t ? '' : t); rebuildQueue(); renderFilters(); renderCard(); };
+    b.onclick = () => { filterTag = (filterTag === t ? '' : t); rebuildQueue(); renderFilters(); renderCard(); saveReviewState(); };
     box.appendChild(b);
   });
 }
@@ -605,6 +641,7 @@ function renderTags(c){
       if(!c.sample) await cardPut(c);
       renderTags(c);
       renderFilters();
+      saveReviewState();
     };
     box.appendChild(b);
   });
@@ -616,6 +653,7 @@ function showFront(){
   document.getElementById('backPane').classList.add('hidden');
   document.getElementById('flipBtn').classList.remove('hidden');
   document.getElementById('gradeBar').classList.add('hidden');
+  saveReviewState();
 }
 function showBack(){
   flipped = true;
@@ -623,6 +661,7 @@ function showBack(){
   document.getElementById('backPane').classList.remove('hidden');
   document.getElementById('flipBtn').classList.add('hidden');
   document.getElementById('gradeBar').classList.remove('hidden');
+  saveReviewState();
 }
 
 async function grade(g){
@@ -642,6 +681,7 @@ function navCard(delta){
   idx = (idx + delta + queue.length) % queue.length;
   showFront();
   renderCard();
+  saveReviewState();
 }
 function nextCard(){ navCard(1); }
 
@@ -668,11 +708,18 @@ document.getElementById('syncBtn').onclick = async () => {
   const c = queue[idx];
   if(!c || c.sample) return;
   const docMap = await loadDocMap();
-  if(applySource(c, docMap, loadDocIndex())){
+  const changed = applySource(c, docMap, loadDocIndex());
+  if(changed){
     c.updatedAt = Date.now();
     await cardPut(c).catch(() => {});
   }
+  if(c.located){
+    toast(c.stale ? '找到源码：这格代码有改动，正面已跟随更新' : '源码和存卡时一致，没有改动', c.stale);
+  }else{
+    toast('本地草稿里找不到这篇；点「打开来源」可从公开笔记拉回对照', true);
+  }
   renderCard();
+  saveReviewState();
 };
 document.getElementById('delBtn').onclick = async () => {
   const c = queue[idx];
@@ -683,6 +730,7 @@ document.getElementById('delBtn').onclick = async () => {
   rebuildQueue();
   renderFilters();
   renderCard();
+  saveReviewState();
 };
 document.querySelectorAll('#gradeBar button').forEach(b => {
   b.onclick = () => grade(b.dataset.grade);
@@ -736,7 +784,16 @@ document.getElementById('nextBtn').onclick = () => navCard(1);
     if(dirty.length) await Promise.all(dirty.map(c => cardPut(c).catch(() => {})));
   }
   cards.sort((a,b) => (a.createdAt || 0) - (b.createdAt || 0));
+  // 接着上次看的那张继续：先恢复筛选标签，重建队列后按存的卡片 id 定位到那张。
+  const saved = readReviewState();
+  if(saved.filterTag && allTags().includes(saved.filterTag)) filterTag = saved.filterTag;
   rebuildQueue();
+  if(saved.cardId){
+    const hit = queue.findIndex(c => c.id === saved.cardId);
+    if(hit >= 0) idx = hit;
+  }
+  if(!queue.length){ clearReviewState(); }
+  else { showFront(); }
   renderFilters();
   renderCard();
 })();

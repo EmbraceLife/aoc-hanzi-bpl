@@ -7233,13 +7233,23 @@ async function restoreCurrentUserDoc(){
 }
 /* 草稿被清空后，靠绑定文件夹里的本地文件把原 .exp.md / .aoc.md 找回来。
    身份优先：文件名 → 前置 id/uid → 标题；找到后解析重建文档并写回草稿库。 */
+async function walkDirFiles(handle, depth, acc){
+  if(depth > 3) return;
+  for await (const [name, h] of handle.entries()){
+    if(h.kind === 'directory') await walkDirFiles(h, depth + 1, acc);
+    else if(h.kind === 'file') acc.push({ name, handle:h });
+  }
+}
 async function reloadSourceFromFolder(p){
   if(!S.folderHandle || !folderSupported()) return null;
   if(!await ensureFolderPermission('read')) return null;
   const want = { id:p.docId, uid:p.uid, title:p.title, file:p.fileName };
+  // 笔记夹在绑定文件夹下面还有一层子目录（01-learn-from-public-bpl-repo/…），
+  // 只扫顶层会漏掉；向下递归三层把文件都找出来。
+  const files = [];
+  try{ await walkDirFiles(S.folderHandle, 0, files); }catch(e){ return null; }
   let matched = null;
-  for await (const [name, handle] of S.folderHandle.entries()){
-    if(handle.kind !== 'file') continue;
+  for(const { name, handle } of files){
     const isExp = /\.exp\.md$/i.test(name);
     if(!isExp && !/\.aoc\.md$/i.test(name)) continue;
     if(want.file && name !== want.file) continue;
@@ -7290,6 +7300,7 @@ async function deepLinkCardSource(){
   const fileName = (q.get('fileName') || '').trim();
   const uid = (q.get('uid') || '').trim();
   if(!docId && !title && !fileName && !uid) return false;
+  const folder = (q.get('folder') || '').trim();
   let doc = null;
   if(docId){ doc = await readUserDocAsync(docId).catch(() => null); }
   if(!doc && title){
@@ -7298,11 +7309,27 @@ async function deepLinkCardSource(){
     if(entry) doc = await readUserDocAsync(entry.id).catch(() => null);
   }
   if(!doc) doc = await reloadSourceFromFolder({ docId, title, fileName, uid });
+  // 本地草稿和绑定文件夹都落空：按公开笔记相对路径拉回（先本地静态文件，再 GitHub raw）。
+  let fromJourney = false;
+  let journeyRel = '';
+  if(!doc && folder && fileName){
+    try{
+      journeyRel = `user_levels/${folder}/${fileName}`;
+      journeyRelSafe(journeyRel);
+      const exp = parseExperimentDoc(await fetchJourneyText(journeyRel));
+      doc = experimentDocFromParsed(exp);
+      fromJourney = true;
+    }catch(e){ doc = null; }
+  }
   if(!doc){
-    toast(`本地草稿和绑定文件夹里都没找到「${title || fileName || docId || uid}」；卡片上记的原行号可对照。`, true);
+    toast(`本地草稿和公开笔记里都没找到「${title || fileName || docId || uid}」；卡片上记的原行号可对照。`, true);
     return false;
   }
-  await openUserDoc(doc, { restore:true, autoRun:false });
+  if(fromJourney){
+    await openJourneyDoc(doc, journeyRel);
+  }else{
+    await openUserDoc(doc, { restore:true, autoRun:false });
+  }
   // 定位目标格：优先行号（数据格被过滤后可能错位），再按提问文字，最后按标签。
   const rowNum = Number(q.get('row'));
   const lineNum = Number(q.get('line') || 0);
