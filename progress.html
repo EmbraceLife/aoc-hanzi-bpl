@@ -116,6 +116,19 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-23">2026-12-23</time><span>复习卡片自然语言搜索：决策模型逐卡打分、模型下拉可选、四档状态筛选</span></h2>
+    <p>搜索从原来的关键词/模糊匹配扩到自然语言：把一张卡片的正面、反面、代码和标签整体作为一个 item，交给决策模型判断和用户问题的相关程度。一次只搜一张卡，不再把整批卡片塞进一个请求里让模型广播中性概率。</p>
+    <ul>
+      <li>走 OpenRouter Decisions 端点：逐卡发一个 <code>noul</code> 判断，并发 8 张，结果按相关度取 Top5；页脚显示 API 请求次数、输入/输出 token、耗时、费用，以及实际用上的模型和供应商。</li>
+      <li>模型下拉：默认 Microsoft Decision 1.1，可换 Perplexity Decider、Liquid d1.3 Ultra、Cloudflare Clef Flash、NVIDIA Nemotron 8b；选择记在本机，所选不可用时自动沿备选链回落。key 只存在这台设备的浏览器里，做 Latin-1 校验，脏值懒清理后回退备槽。</li>
+      <li>卡片去重：身份键去掉会随手行号漂移的行号字段，搜索和复习列表都按内容指纹折叠完全相同的重复卡；另加本地诊断页排查重复组。</li>
+      <li>背面快照排版：展开逐步执行时不再盖住下面的兄弟条目，自己撑高把后续结果往下推，长步骤面板在普通堆叠流里完整展开。</li>
+      <li>快捷键：<code>/</code> 召唤/收起搜索；停用纯 S、⌘S、⌘⇧S 三条保存快捷键，只留 ⌥⌘S 导出当前 Experiment 为 <code>.exp.md</code>。</li>
+      <li>四档复习状态筛选：新学未评 / 待复习 / 巩固中 / 已掌握，按钮带各档计数和全部总数，可单选多选；默认排除已掌握，想翻已掌握的再单独勾上。</li>
+    </ul>
+    <p>边界：分档只看最近一次评分和历史，没有引入间隔天数、下次到期日这类 SRS 调度字段；probe.html、card-dbg.html 是本地诊断页，不发布到线上。</p>
+  </section>
+  <section class="entry">
     <h2><time datetime="2026-12-23">2026-12-23</time><span>Experiment 存回加载来源文件：「存新」另存副本，同 id 扫描不再挤一条草稿</span></h2>
     <p>从文件夹扫描加载一篇 <code>.exp.md</code> 后，保存却写回了早先手写的老文件。根因是两篇实验在 front matter 里撞了同一个 <code>id</code>：扫描按 <code>id</code> 配对，后扫到的文件和浏览器草稿内容不一致时，确认框点「取消」就直接跳过，旧文件名原样留住，下次保存就落到先扫到的那个老文件上。</p>
     <ul>

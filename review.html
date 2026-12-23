@@ -697,6 +697,19 @@ document.getElementById('nextBtn').onclick = () => navCard(1);
   }catch(e){
     cards = [];
   }
+  // 折叠历史上重复标记出来的同内容卡片：提问 + 代码 + 注释完全一致的只留一张。
+  if(cards.length){
+    const seenFp = new Set();
+    cards = cards.filter(c => {
+      const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
+      const fp = [norm(c.question),
+        (c.codeLines || []).map(norm).join('|'),
+        (c.comments || []).map(norm).join('|')].join('¶');
+      const key = fp === '¶¶' ? 'id:' + c.id : fp;
+      if(seenFp.has(key)) return false;
+      seenFp.add(key); return true;
+    });
+  }
   // 本机一张自己的卡都没有：载入公开示例卡组当样板。示例卡不对照本地源码，也不写回 IDB。
   if(!cards.length){
     try{
