@@ -1828,6 +1828,7 @@
         <button type="button" class="miniBtn" id="expDocSave" disabled title="保存到浏览器草稿（也可以开“边敲边运行”慢慢试）">保存草稿</button>
         <button type="button" class="miniBtn" id="expDocRename" disabled>重命名</button>
         <button type="button" class="miniBtn" id="expDocExport" disabled title="下载这一篇的 .exp.md：只带代码、行注释和两种写法">导出 .exp.md</button>
+        <button type="button" class="miniBtn" id="expDocSaveAs" disabled title="把当前这篇另存为一个新的 .exp.md，起新名字放进文件夹；旧草稿保留不动">存新</button>
         <button type="button" class="miniBtn" id="expDocDelete" disabled>删除</button>
         <button type="button" class="miniBtn" id="expDocImport" title="选择 .exp.md；只导入成独立 Experiment，不当成 AoC 关卡">导入 .exp.md</button>
         <input type="file" id="expDocFile" accept=".exp.md,text/markdown,text/plain" multiple hidden>
@@ -4232,7 +4233,7 @@ function renderExpDocList(){
   sel.innerHTML = `<option value="">${tr('选择 Experiment…')}</option>` + opts;
   const cur = S.currentDocId ? docs.find(d => d.id === S.currentDocId) : null;
   sel.value = cur ? cur.id : '';
-  ['expDocSave','expDocRename','expDocExport','expDocDelete'].forEach(id => { const b = $('#' + id); if(b) b.disabled = !cur; });
+  ['expDocSave','expDocRename','expDocExport','expDocSaveAs','expDocDelete'].forEach(id => { const b = $('#' + id); if(b) b.disabled = !cur; });
   const saveBtn = $('#expFolderSave');
   if(saveBtn) saveBtn.disabled = !cur || !S.folderHandle || S.demoActive;
   const loadAllBtn = $('#expFolderLoadAll');
@@ -4515,7 +4516,18 @@ async function scanFolderExperiments(){
         upsertUserDocIndex(doc);
         updated++;
       }else{
-        skipped++;
+        /* 不覆盖浏览器草稿：把磁盘这篇另存成独立副本（新 id）。
+           否则两个磁盘文件挤同一条草稿，保存时会写到先扫到的那个老文件上。 */
+        doc.id = newUserDocId();
+        doc.no = nextUserDocNo();
+        doc.title = `${doc.title}（副本）`;
+        if(doc.problem) doc.problem.title = doc.title;
+        const row0 = (doc.rows || [])[0];
+        if(row0) row0.tag = doc.title;
+        doc.hash = docContentHash(doc);
+        persistUserDoc(doc);
+        upsertUserDocIndex(doc);
+        imported++;
       }
     }catch(e){
       failed++;
@@ -16734,6 +16746,39 @@ async function boot(){
     if(!saveCurrentDoc({ quiet:true })) return;
     const doc = await readUserDocAsync(S.currentDocId);
     if(doc) downloadExperimentDoc(doc).catch(e => toast('导出失败：' + (e.message || e), true));
+  });
+  const expSaveAs = $('#expDocSaveAs');
+  if(expSaveAs) expSaveAs.addEventListener('click', async () => {
+    if(!S.currentDocId) return;
+    if(!saveCurrentDoc({ quiet:true })) return;
+    if(!S.folderHandle){ toast(tr('先选择文件夹，才能存成新的 .exp.md。'), true); return; }
+    if(!await ensureFolderPermission()) return;
+    const src = await readUserDocAsync(S.currentDocId);
+    if(!src || !src.expOnly) return;
+    const defaultName = `${docSlug(src.title || 'experiment')}.exp.md`;
+    const input = prompt(tr('另存为新的 .exp.md 文件名：'), defaultName);
+    if(input == null) return;
+    let name = String(input).trim();
+    if(!name) return;
+    if(!/\.exp\.md$/i.test(name)) name += '.exp.md';
+    if(name === src.folderName){ toast(tr('这个名字就是当前文件；想换名字用「重命名」后再写入。'), false); return; }
+    const copy = JSON.parse(JSON.stringify(src));
+    copy.id = newUserDocId();
+    copy.no = nextUserDocNo();
+    copy.created = docNow();
+    copy.updated = docNow();
+    copy.folderName = name;
+    copy.exportedHash = '';
+    copy.hash = docContentHash(copy);
+    persistUserDoc(copy);
+    upsertUserDocIndex(copy);
+    S.userDocs = readUserDocIndex();
+    try{
+      await writeExperimentToFolder(copy);
+      await openUserDoc(copy);
+      renderExpDocList();
+      toast(`${tr('已另存为新文件：')}${name}`, false);
+    }catch(err){ toast('另存写入文件夹失败：' + (err.message || err), true); }
   });
   const expDelete = $('#expDocDelete');
   if(expDelete) expDelete.addEventListener('click', () => deleteCurrentUserDoc());
