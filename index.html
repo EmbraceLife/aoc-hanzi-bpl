@@ -4474,6 +4474,9 @@ async function saveCurrentExperimentAsNew(){
   const copy = JSON.parse(JSON.stringify(src));
   copy.id = newUserDocId();
   copy.no = nextUserDocNo();
+  /* 另存为新文件：新草稿要脱离旧文件身份——给每一格新的 uid，
+     不然下次保存还会按旧 uid 找回旧 pair 文件往上盖。 */
+  (copy.rows || []).forEach(r => { r.expUid = copy.id; });
   copy.created = docNow();
   copy.updated = docNow();
   copy.folderName = name;
