@@ -1,0 +1,105 @@
+# System functions
+
+A system function is a built-in function whose name starts with [`•`](/glyphs/bullet), as in `•ucs` or `•json`. Type [`•`](/glyphs/bullet) with Alt-y. Names are case-insensitive. Many system functions take their options as a left argument. A function named for a format reads that format, and its [inverse](/scripts#superscripts) writes it: `•json` reads JSON, and `•json⁻` writes it. Each name below links to its page. `]help •name` shows the same page. Built-in values have names that start with `$`, as [Constants and `$` names](/system/constants) describes.
+
+A function that takes one string, such as `•json` or `•element`, applies to each string of an array of strings, and to each row of a character matrix, as [`⍎`](/glyphs/hydrant) does. A function that takes one number, such as `•uuid`, applies to each number of an array. The results form an array of the argument's shape. Results from the rows of a character matrix are assembled as [Rank](/glyphs/jot-diaeresis)'s results are. For an empty argument, the function returns an empty array of its usual result type, such as an empty list of strings from `•src`. The whole left argument is passed with each item or row of the right argument. The pages for `•c`, `•date`, `•path` and `•metadata` give their rules for array arguments.
+
+In Python, the workspace object `bpl` has each system function under its name without [`•`](/glyphs/bullet). Pass options as keyword arguments, as in `bpl.json('{"a": null}', fill=0)`. Use `.undo` for the inverse, as in `bpl.json.undo(Y)` for `•json⁻`. [Python](/python) covers the calling conventions.
+
+## Text
+
+| Name | Description |
+|--- |--- |
+| [`•c`](/system/c) | Case |
+| [`•ucs`](/system/ucs) | Unicode |
+| [`•normalize`](/system/normalize) | Unicode normalization |
+| [`•r`](/system/r) | Regular expression matches |
+| [`•replace`](/system/replace) | Regular expression replacement |
+
+## Data and files
+
+| Name | Description |
+|--- |--- |
+| [`•csv`](/system/csv) | CSV |
+| [`•json`](/system/json) | JSON |
+| [`•literal`](/system/literal) | Literals |
+| [`•vfi`](/system/vfi) | Numeric input |
+| [`•date`](/system/date) | Dates |
+| [`•nget`](/system/nget) | Read a file |
+| [`•nput`](/system/nput) | Write a file |
+| [`•fetch`](/system/fetch) | Fetch a URL |
+| [`•path`](/system/path) | Paths |
+| [`•metadata`](/system/metadata) | File metadata |
+| [`•readdir`](/system/readdir) | List a directory |
+| [`•copy`](/system/copy) | Copy |
+| [`•rename`](/system/rename) | Rename |
+| [`•remove`](/system/remove) | Remove |
+| [`•mkdir`](/system/mkdir) | Make a directory |
+| [`•deflate`](/system/deflate) | Compression |
+| [`•hash`](/system/hash) | Hashing |
+| [`•uuid`](/system/uuid) | UUIDs |
+
+## Display
+
+| Name | Description |
+|--- |--- |
+| [`•element`](/system/element) | XML elements |
+| [`•xml`](/system/xml) | XML text |
+| [`•svg`](/system/svg) | SVG pictures |
+| [`•mime`](/system/mime) | Rich display |
+| [`•plot`](/system/plot) | Plots |
+| [`•image`](/system/image) | Images |
+| [`•canvas`](/system/canvas) | Drawing with JavaScript |
+| [`•prefs`](/system/prefs) | Session settings |
+
+## Linear algebra
+
+| Name | Description |
+|--- |--- |
+| [`•decompose`](/system/decompose) | Matrix decompositions |
+
+## Special functions
+
+| Name | Description |
+|--- |--- |
+| [`•special`](/system/special) | Gamma, error and beta functions |
+
+## Random numbers and distributions
+
+| Name | Description |
+|--- |--- |
+| [`•rand`](/system/rand) | Generator |
+| [`•distribution`](/system/distribution) | Distributions |
+
+## Positions
+
+| Name | Description |
+|--- |--- |
+| [`•index`](/system/index) | Fresh indices |
+| [`•edge`](/system/edge) | Edge modes |
+
+## Programs
+
+| Name | Description |
+|--- |--- |
+| [`•load`](/system/load) | Load |
+| [`•signal`](/system/signal) | Signal |
+| [`•storage`](/system/storage) | Storage |
+| [`•detach`](/system/detach) | Detach |
+| [`•float`](/system/float) | Float width |
+| [`•time`](/system/time) | Timing |
+| [`•host`](/system/host) | Host facts |
+| [`•delay`](/system/delay) | Delay |
+| [`•js`](/system/js) | JavaScript functions, in the browser |
+
+## Introspection
+
+| Name | Description |
+|--- |--- |
+| [`•glyphs`](/system/glyphs) | Glyphs and language-bar keys |
+| [`•nc`](/system/nc) | Name class |
+| [`•nl`](/system/nl) | Name list |
+| [`•src`](/system/src) | Source |
+| [`•ex`](/system/ex) | Erase |
+| [`•explain`](/system/explain) | Explain |
+| [`•memory`](/system/memory) | Memory |

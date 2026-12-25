@@ -4455,6 +4455,41 @@ async function writeExperimentToFolder(doc, opts = {}){
   if(!opts.quiet) toast(`已写入文件夹：${name}`, false);
   return true;
 }
+/* 当前这篇 Experiment 另存为新文件：复制一份草稿、给新 id 和新文件名，
+   旧草稿和旧文件都保留不动。面板「存新」和代码块顶行「存新」共用这一套。 */
+async function saveCurrentExperimentAsNew(){
+  if(!S.currentDocId) return false;
+  if(!saveCurrentDoc({ quiet:true })) return false;
+  if(!S.folderHandle){ toast(tr('先选择文件夹，才能存成新的 .exp.md。'), true); return false; }
+  if(!await ensureFolderPermission()) return false;
+  const src = await readUserDocAsync(S.currentDocId);
+  if(!src || !src.expOnly){ toast('当前不是独立 Experiment。', true); return false; }
+  const defaultName = `${docSlug(src.title || 'experiment')}.exp.md`;
+  const input = prompt(tr('另存为新的 .exp.md 文件名：'), defaultName);
+  if(input == null) return false;
+  let name = String(input).trim();
+  if(!name) return false;
+  if(!/\.exp\.md$/i.test(name)) name += '.exp.md';
+  if(name === src.folderName){ toast(tr('这个名字就是当前文件；想换名字用「重命名」后再写入。'), false); return false; }
+  const copy = JSON.parse(JSON.stringify(src));
+  copy.id = newUserDocId();
+  copy.no = nextUserDocNo();
+  copy.created = docNow();
+  copy.updated = docNow();
+  copy.folderName = name;
+  copy.exportedHash = '';
+  copy.hash = docContentHash(copy);
+  persistUserDoc(copy);
+  upsertUserDocIndex(copy);
+  S.userDocs = readUserDocIndex();
+  try{
+    await writeExperimentToFolder(copy);
+    await openUserDoc(copy);
+    renderExpDocList();
+    toast(`${tr('已另存为新文件：')}${name}`, false);
+    return true;
+  }catch(err){ toast('另存写入文件夹失败：' + (err.message || err), true); return false; }
+}
 async function scanFolderExperiments(){
   if(!S.folderHandle){ toast('先选择文件夹。', true); return; }
   if(!await ensureFolderPermission()) return;
@@ -6669,6 +6704,14 @@ async function saveExperimentFile(rec){
     let handle = rec.expFileHandle || null;
     if(!handle){
       try{ handle = await aocIdbGet(key); }catch(e){}
+    }
+    /* 记住的句柄和当前这篇对不上（旧 pair 文件、或改过标题）：
+       绝不往旧文件上盖，清掉旧句柄，按当前标题的名字重新选目标。 */
+    if(handle && handle.name && handle.name !== name){
+      try{ await aocIdbPut(key, null); }catch(e){}
+      rec.expFileHandle = null;
+      handle = null;
+      toast('记住的旧文件和当前这篇不一致，已不再覆盖它；这次按新名字另存。', false);
     }
     if(handle){
       // 已经保存过：直接用上次的 FileSystemFileHandle 覆盖，不再弹“选择文件 + Replace”。
@@ -13767,6 +13810,7 @@ function addRow(opts = {}){
         ${experimentRow ? `
         <button type="button" class="expBtn expImport" title="选择一个独立的 .exp.md，只导入到这一格；不带题目、数据或 Study">导入</button>
         <button type="button" class="expBtn expSave" title="只保存这一格实验为独立的 .exp.md，不带 AoC 题目、数据或 Study">保存</button>
+        <button type="button" class="expBtn expSaveAs" title="把这一格另存为一个新的 .exp.md，起新名字放进文件夹；旧草稿和旧文件都保留不动">存新</button>
         <button type="button" class="expBtn expShare" title="只把这一格实验发布到 Gist；打开链接只加载这一个 Experiment">分享</button>` : ''}
         <div class="barActions">
           <button type="button" class="plus barPlus addAbove" title="在这一格上面插入一个新的代码框" aria-label="在上面插入一个新的代码框">＋</button>
@@ -13833,6 +13877,7 @@ function addRow(opts = {}){
     translateBtn: row.querySelector('.translate'),
     expImportBtn: row.querySelector('.expImport'),
     expSaveBtn: row.querySelector('.expSave'),
+    expSaveAsBtn: row.querySelector('.expSaveAs'),
     expShareBtn: row.querySelector('.expShare'),
   };
   rec.ta = rec.tas.bpl;
@@ -14058,6 +14103,7 @@ function addRow(opts = {}){
   rec.runBtn.addEventListener('click', () => runCard(rec));
   if(rec.expImportBtn) rec.expImportBtn.addEventListener('click', () => openExperimentImport(rec));
   if(rec.expSaveBtn) rec.expSaveBtn.addEventListener('click', () => saveExperimentFile(rec));
+  if(rec.expSaveAsBtn) rec.expSaveAsBtn.addEventListener('click', () => saveCurrentExperimentAsNew());
   if(rec.expShareBtn) rec.expShareBtn.addEventListener('click', () => openExperimentShare(rec));
   rec.displayBtn.addEventListener('click', () => toggleDisplayRow(rec));
   if(rec.noRunBtn) rec.noRunBtn.addEventListener('click', () => toggleNoRunRow(rec));
@@ -16912,38 +16958,7 @@ async function boot(){
     if(doc) downloadExperimentDoc(doc).catch(e => toast('导出失败：' + (e.message || e), true));
   });
   const expSaveAs = $('#expDocSaveAs');
-  if(expSaveAs) expSaveAs.addEventListener('click', async () => {
-    if(!S.currentDocId) return;
-    if(!saveCurrentDoc({ quiet:true })) return;
-    if(!S.folderHandle){ toast(tr('先选择文件夹，才能存成新的 .exp.md。'), true); return; }
-    if(!await ensureFolderPermission()) return;
-    const src = await readUserDocAsync(S.currentDocId);
-    if(!src || !src.expOnly) return;
-    const defaultName = `${docSlug(src.title || 'experiment')}.exp.md`;
-    const input = prompt(tr('另存为新的 .exp.md 文件名：'), defaultName);
-    if(input == null) return;
-    let name = String(input).trim();
-    if(!name) return;
-    if(!/\.exp\.md$/i.test(name)) name += '.exp.md';
-    if(name === src.folderName){ toast(tr('这个名字就是当前文件；想换名字用「重命名」后再写入。'), false); return; }
-    const copy = JSON.parse(JSON.stringify(src));
-    copy.id = newUserDocId();
-    copy.no = nextUserDocNo();
-    copy.created = docNow();
-    copy.updated = docNow();
-    copy.folderName = name;
-    copy.exportedHash = '';
-    copy.hash = docContentHash(copy);
-    persistUserDoc(copy);
-    upsertUserDocIndex(copy);
-    S.userDocs = readUserDocIndex();
-    try{
-      await writeExperimentToFolder(copy);
-      await openUserDoc(copy);
-      renderExpDocList();
-      toast(`${tr('已另存为新文件：')}${name}`, false);
-    }catch(err){ toast('另存写入文件夹失败：' + (err.message || err), true); }
-  });
+  if(expSaveAs) expSaveAs.addEventListener('click', () => saveCurrentExperimentAsNew());
   const expDelete = $('#expDocDelete');
   if(expDelete) expDelete.addEventListener('click', () => deleteCurrentUserDoc());
   const expImport = $('#expDocImport');

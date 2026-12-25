@@ -116,6 +116,17 @@
   <div class="rule"></div>
 
   <section class="entry">
+    <h2><time datetime="2026-12-25">2026-12-25</time><span>帮助手册：55 个 `•` 系统函数页全部译成中文</span></h2>
+    <p>`]help` 里点前面带圆点的系统函数，原来落回英文原文；这一轮把可达的 55 个系统函数页全部译成手写中文，正文大白话，代码例子、标识符和错误名保留原样。</p>
+    <ul>
+      <li>覆盖：文本、数据文件、显示、线性代数、特殊函数、随机数与分布、位置、程序、内省等九组，含 <code>•rand</code>、<code>•plot</code>、<code>•prefs</code>、<code>•explain</code> 这类长页；编译进 <code>kb/help_zh.json</code>，每页记着译自哪一版英文指纹，上游改版会自动标过期。</li>
+      <li>顺带修了目录解析器：`r##"…##"` 和 `r#"…"` 两种 raw 串分隔符相邻时会错配，导致 <code>system/signal</code> 丢页、<code>system/replace</code> 串成对方正文；正则放宽后两页都归位。</li>
+      <li>主题文章（getting-started、web、xml 这类站点长文）按既有约定仍不译——`]help` 本来就查不到它们。</li>
+    </ul>
+    <p>边界：`•explain`、`•prefs` 等长页以忠实原文为主，没再做二次精简；个别系统函数在浏览器版本缺功能（如 `•delay`、`•js`），译文里照原文注明。</p>
+  </section>
+
+  <section class="entry">
     <h2><time datetime="2026-12-23">2026-12-23</time><span>复习页收尾：进度记忆、打开来源公开笔记兜底、核对源码给出反馈</span></h2>
     <p>修掉复习页三个顺手问题：跳走再回来从头翻、点「打开来源」找不到原文、「重新核对源码」点了没反应。</p>
     <ul>
