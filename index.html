@@ -1019,6 +1019,22 @@
   .diskPreview .diskDel{color:#9a4a33}
   .diskPreview .diskAdd{color:#2f6b45}
   .confirm:disabled{opacity:.55;cursor:wait}
+  /* 存新弹窗：列出绑定文件夹里的文件，照着名字起新名字。 */
+  .expNewBox{width:min(600px,100%)}
+  .expNewDir{font-size:12px;color:#6b6353;margin-bottom:8px;line-height:1.6;word-break:break-all}
+  .expNewDir b{font-family:var(--mono);font-weight:600;color:#4a4437}
+  .expNewFiles{border:1px solid var(--line);border-radius:11px;background:#fbf7ed;max-height:200px;overflow:auto;padding:5px}
+  .expNewFiles button{border:0;background:none;display:block;width:100%;text-align:left;padding:4px 8px;border-radius:7px;
+    font:12px/1.5 var(--mono);color:#4a4437;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .expNewFiles button:hover{background:#efe7d6}
+  .expNewFiles .expNewDim{display:block;padding:4px 8px;font:12px/1.5 var(--mono);color:#9a917f;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .expNewLabel{display:block;margin:12px 0 5px;font-size:11.5px;color:#8b8373}
+  .expNewInput{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;padding:8px 11px;
+    font:13px/1.5 var(--mono);color:var(--ink);background:#fff;outline:none}
+  .expNewInput:focus{border-color:var(--accent)}
+  .expNewHint{margin-top:7px;font-size:11.5px;line-height:1.6;min-height:18px;color:#7a7160;word-break:break-all}
+  .expNewHint.bad{color:#a3402a}
   .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,10px);opacity:0;pointer-events:none;
     background:#2b2a24;color:#f5efe1;border-radius:10px;padding:10px 15px;font-size:12.5px;
     box-shadow:0 12px 35px rgba(0,0,0,.24);transition:.18s;z-index:30;max-width:min(560px,90vw)}
@@ -1720,7 +1736,7 @@
             <span class="keysK">V</span><span>动画</span>
             <span class="keysK">O</span><span>Study</span>
             <span class="keysK">T</span><span>目录</span>
-            <span class="keysK">⌥⌘S</span><span>导出当前 Experiment（.exp.md）</span>
+            <span class="keysK">⌥⌘S</span><span>保存当前 Experiment（写回原名 .exp.md）</span>
             <span class="keysK">G</span><span>分享到 Gist</span>
             <span class="keysK">F</span><span>展示</span>
             <span class="keysK">H</span><span>点亮 / 熄灭当前格（金框优先）</span>
@@ -1848,7 +1864,7 @@
         <button type="button" class="miniBtn" id="expDocSave" disabled title="保存到浏览器草稿（也可以开“边敲边运行”慢慢试）">保存草稿</button>
         <button type="button" class="miniBtn" id="expDocRename" disabled>重命名</button>
         <button type="button" class="miniBtn" id="expDocExport" disabled title="下载这一篇的 .exp.md：只带代码、行注释和两种写法">导出 .exp.md</button>
-        <button type="button" class="miniBtn" id="expDocSaveAs" disabled title="把当前这篇另存为一个新的 .exp.md，起新名字放进文件夹；旧草稿保留不动">存新</button>
+        <button type="button" class="miniBtn" id="expDocSaveAs" disabled title="另存为一个新的 .exp.md：弹窗列出文件夹里的文件，照着起新名字；旧文件保留不动">存新</button>
         <button type="button" class="miniBtn" id="expDocDelete" disabled>删除</button>
         <button type="button" class="miniBtn" id="expDocImport" title="选择 .exp.md；只导入成独立 Experiment，不当成 AoC 关卡">导入 .exp.md</button>
         <input type="file" id="expDocFile" accept=".exp.md,text/markdown,text/plain" multiple hidden>
@@ -2029,6 +2045,26 @@
     <div class="modalFoot">
       <button type="button" class="cancel" id="diskKeep">保留网页版</button>
       <button type="button" class="confirm" id="diskLoad">载入磁盘版</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="expNewModal" aria-hidden="true">
+  <div class="modalBox expNewBox" role="dialog" aria-modal="true" aria-labelledby="expNewTitle">
+    <div class="modalHead">
+      <h3 id="expNewTitle">存新：另存为一个新的 .exp.md</h3>
+      <button type="button" id="expNewClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modalBody">
+      <div class="expNewDir">文件夹：<b id="expNewFolder">—</b> · <span id="expNewCount">—</span></div>
+      <div class="expNewFiles" id="expNewFiles"></div>
+      <label class="expNewLabel" for="expNewName">新文件名（点上面列表里的文件名可以填进来看清楚再改）</label>
+      <input id="expNewName" class="expNewInput" autocomplete="off" spellcheck="false">
+      <div class="expNewHint" id="expNewHint"></div>
+    </div>
+    <div class="modalFoot">
+      <button type="button" class="cancel" id="expNewCancel">取消</button>
+      <button type="button" class="confirm" id="expNewOk">存为新文件</button>
     </div>
   </div>
 </div>
@@ -3029,8 +3065,9 @@ function handleShortcut(e){
     e.stopPropagation();
     return;
   }
-  /* ⌥⌘S / Alt+Ctrl+S：只导出光标所在的那一格 Experiment，生成单个 .exp.md。
-     不导出整篇 AoC.md，也不把多格合成一个文件；这样和每格自己的“保存”完全一致。 */
+  /* ⌥⌘S / Alt+Ctrl+S：把光标所在的 Experiment 保存回它原来的 .exp.md。
+     文件名用加载时记下的原名（不是卡片顶上那个可改的展示标题）；当前是独立 Experiment
+     文档时写整篇，免得同文件里别的格被丢掉；不是 Experiment 的 AoC 格只导出那一格。 */
   if((e.metaKey || e.ctrlKey) && e.code === 'KeyS' && e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && !document.hidden){
     if([...document.querySelectorAll('.modal.on')].length) return;
     if($('#dataModal') && $('#dataModal').classList.contains('on')) return;
@@ -4295,7 +4332,8 @@ function docStamp(iso){
 }
 async function stackExperimentDoc(doc, opts = {}){
   if(!doc || !doc.expOnly) return false;
-  const addRows = (doc.rows && doc.rows.length ? doc.rows : [doc.row]).filter(Boolean);
+  const addRows0 = (doc.rows && doc.rows.length ? doc.rows : [doc.row]).filter(Boolean);
+  const addRows = addRows0.map(r => Object.assign({}, r, { expFileName: r.expFileName || doc.folderName || '' }));
   if(!addRows.length) return false;
   /* 已经在页面上的不再加一遍：同一篇接两次，会让人分不清哪一格是哪一格。 */
   const liveUids = new Set((S.rows || []).filter(r => !r.study && r.expUid).map(r => String(r.expUid)));
@@ -4455,43 +4493,160 @@ async function writeExperimentToFolder(doc, opts = {}){
   if(!opts.quiet) toast(`已写入文件夹：${name}`, false);
   return true;
 }
-/* 当前这篇 Experiment 另存为新文件：复制一份草稿、给新 id 和新文件名，
-   旧草稿和旧文件都保留不动。面板「存新」和代码块顶行「存新」共用这一套。 */
-async function saveCurrentExperimentAsNew(){
+/* ── 存新：把当前这篇 Experiment 另存成一个新的 .exp.md ────────────────
+   弹一个窗口，先列出绑定文件夹里现有的文件（点一下可以把名字抄进输入框照着改），
+   再填新文件名；默认名是「原文件名 + 序号」。
+   同名的文件一律不覆盖——存新只建新文件，想覆盖原文件用 ⌥⌘S。
+   面板「存新」和代码块顶行「存新」共用这一套。 */
+let EXP_NEW_DOC = null;
+let EXP_NEW_NAMES = [];
+let EXP_NEW_BUSY = false;
+
+function expNewNormalizeName(raw){
+  let name = String(raw || '').trim();
+  if(!name) return '';
+  if(!/\.exp\.md$/i.test(name)) name += '.exp.md';
+  return name;
+}
+function expNewBaseName(doc){
+  const row = (doc && doc.rows || []).find(r => r && r.expFileName);
+  const src = String((doc && doc.folderName) || (row && row.expFileName) || '').trim();
+  if(src) return src.replace(/\.exp\.md$/i, '');
+  return docSlug((doc && doc.title) || 'experiment');
+}
+function expNewSuggestName(doc, names){
+  const base = expNewBaseName(doc);
+  const taken = new Set((names || []).map(n => String(n).toLowerCase()));
+  if(!taken.has((base + '.exp.md').toLowerCase())) return base + '.exp.md';
+  for(let i = 2; i < 1000; i++){
+    const n = `${base}-${i}.exp.md`;
+    if(!taken.has(n.toLowerCase())) return n;
+  }
+  return `${base}-${Date.now().toString(36)}.exp.md`;
+}
+function expNewValidate(){
+  const input = $('#expNewName'), hint = $('#expNewHint'), btn = $('#expNewOk');
+  if(!input || !hint || !btn) return null;
+  const raw = String(input.value || '').trim();
+  const name = expNewNormalizeName(raw);
+  let msg = '', bad = false;
+  if(!raw){ msg = '写一个新文件名，或点上面列表里的文件名照着改。'; bad = true; }
+  else if(/[\/\\]/.test(raw)){ msg = '文件名里不能有 / 或 \\。'; bad = true; }
+  else if(EXP_NEW_NAMES.some(n => n.toLowerCase() === name.toLowerCase())){
+    msg = `文件夹里已有「${name}」。存新只建新文件、不覆盖它；换个名字（比如加个 -2）。`;
+    bad = true;
+  }else{
+    msg = `将写入新文件：${name}（旧文件保留不动）。`;
+  }
+  hint.textContent = msg;
+  hint.classList.toggle('bad', bad);
+  btn.disabled = bad || EXP_NEW_BUSY;
+  return bad ? null : name;
+}
+function closeExpNewModal(){
+  const modal = $('#expNewModal');
+  if(!modal) return;
+  modal.classList.remove('on');
+  modal.setAttribute('aria-hidden', 'true');
+  EXP_NEW_DOC = null;
+  EXP_NEW_NAMES = [];
+}
+async function openExpSaveAsModal(){
   if(!S.currentDocId) return false;
-  if(!saveCurrentDoc({ quiet:true })) return false;
+  if(!S.demoActive && !saveCurrentDoc({ quiet:true })) return false;
   if(!S.folderHandle){ toast(tr('先选择文件夹，才能存成新的 .exp.md。'), true); return false; }
   if(!await ensureFolderPermission()) return false;
-  const src = await readUserDocAsync(S.currentDocId);
-  if(!src || !src.expOnly){ toast('当前不是独立 Experiment。', true); return false; }
-  const defaultName = `${docSlug(src.title || 'experiment')}.exp.md`;
-  const input = prompt(tr('另存为新的 .exp.md 文件名：'), defaultName);
-  if(input == null) return false;
-  let name = String(input).trim();
-  if(!name) return false;
-  if(!/\.exp\.md$/i.test(name)) name += '.exp.md';
-  if(name === src.folderName){ toast(tr('这个名字就是当前文件；想换名字用「重命名」后再写入。'), false); return false; }
-  const copy = JSON.parse(JSON.stringify(src));
-  copy.id = newUserDocId();
-  copy.no = nextUserDocNo();
-  /* 另存为新文件：新草稿要脱离旧文件身份——给每一格新的 uid，
-     不然下次保存还会按旧 uid 找回旧 pair 文件往上盖。 */
-  (copy.rows || []).forEach(r => { r.expUid = copy.id; });
-  copy.created = docNow();
-  copy.updated = docNow();
-  copy.folderName = name;
-  copy.exportedHash = '';
-  copy.hash = docContentHash(copy);
-  persistUserDoc(copy);
-  upsertUserDocIndex(copy);
-  S.userDocs = readUserDocIndex();
+  const doc = await readUserDocAsync(S.currentDocId);
+  if(!doc || !doc.expOnly){ toast('当前不是独立 Experiment。', true); return false; }
+  const modal = $('#expNewModal');
+  if(!modal) return false;
+  const entries = [];
   try{
-    await writeExperimentToFolder(copy);
+    for await (const [name, h] of S.folderHandle.entries()) entries.push({ name, dir: h.kind === 'directory' });
+  }catch(e){ toast('读文件夹列表失败：' + (e.message || e), true); return false; }
+  const rank = x => x.dir ? 3 : (/\.exp\.md$/i.test(x.name) ? 0 : (/\.md$/i.test(x.name) ? 1 : 2));
+  entries.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  EXP_NEW_DOC = doc;
+  EXP_NEW_NAMES = entries.filter(x => !x.dir).map(x => x.name);
+  const folderEl = $('#expNewFolder');
+  if(folderEl) folderEl.textContent = S.folderHandle.name || '（已绑定文件夹）';
+  const countEl = $('#expNewCount');
+  if(countEl) countEl.textContent = `${EXP_NEW_NAMES.length} 个文件 · ${entries.filter(x => !x.dir && /\.exp\.md$/i.test(x.name)).length} 个 .exp.md`;
+  const filesEl = $('#expNewFiles');
+  if(filesEl){
+    filesEl.textContent = '';
+    entries.forEach(it => {
+      if(it.dir){
+        const d = document.createElement('div');
+        d.className = 'expNewDim';
+        d.textContent = it.name + '/';
+        filesEl.appendChild(d);
+        return;
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = it.name;
+      b.title = '点一下把这个文件名填进下面的输入框';
+      b.addEventListener('click', () => {
+        const input = $('#expNewName');
+        if(!input) return;
+        input.value = it.name;
+        expNewValidate();
+        input.focus();
+      });
+      filesEl.appendChild(b);
+    });
+  }
+  const input = $('#expNewName');
+  if(input) input.value = expNewSuggestName(doc, EXP_NEW_NAMES);
+  expNewValidate();
+  modal.classList.add('on');
+  modal.setAttribute('aria-hidden', 'false');
+  setTimeout(() => { try{ input.focus(); input.select(); }catch(e){} }, 60);
+  return true;
+}
+async function confirmExpSaveAs(){
+  if(EXP_NEW_BUSY) return false;
+  const doc = EXP_NEW_DOC;
+  const name = expNewValidate();
+  if(!doc || !name) return false;
+  if(!S.folderHandle) return false;
+  if(!await ensureFolderPermission()) return false;
+  EXP_NEW_BUSY = true;
+  const btn = $('#expNewOk');
+  if(btn) btn.disabled = true;
+  try{
+    const copy = JSON.parse(JSON.stringify(doc));
+    copy.id = newUserDocId();
+    copy.no = nextUserDocNo();
+    /* 新副本换新身份：每格新 uid + 新文件名，以后保存不会再按旧身份找回旧文件往上盖。 */
+    (copy.rows || []).forEach(r => { r.expUid = copy.id; r.expFileName = name; });
+    copy.created = docNow();
+    copy.updated = docNow();
+    copy.folderName = name;
+    copy.exportedHash = '';
+    copy.hash = docContentHash(copy);
+    const text = experimentDocText(copy);
+    const fh = await S.folderHandle.getFileHandle(name, { create:true });
+    const writable = await fh.createWritable();
+    try{ await writable.write(text); }finally{ await writable.close(); }
+    copy.exportedHash = copy.hash;
+    persistUserDoc(copy);
+    upsertUserDocIndex(copy);
+    S.userDocs = readUserDocIndex();
+    closeExpNewModal();
     await openUserDoc(copy);
     renderExpDocList();
     toast(`${tr('已另存为新文件：')}${name}`, false);
     return true;
-  }catch(err){ toast('另存写入文件夹失败：' + (err.message || err), true); return false; }
+  }catch(err){
+    toast('另存写入文件夹失败：' + (err.message || err), true);
+    return false;
+  }finally{
+    EXP_NEW_BUSY = false;
+    const modal = $('#expNewModal');
+    if(modal && modal.classList.contains('on')) expNewValidate();
+  }
 }
 async function scanFolderExperiments(){
   if(!S.folderHandle){ toast('先选择文件夹。', true); return; }
@@ -4517,6 +4672,8 @@ async function scanFolderExperiments(){
       if(!/exp_user_doc:\s*1/.test(text)){ skipped++; continue; }
       const doc = experimentDocFromParsed(parseExperimentDoc(text));
       doc.folderName = item.name;
+      /* 每一格记住它原来的磁盘文件名：以后 ⌥⌘S 保存回这个名字，不跟卡片展示标题走。 */
+      (doc.rows || []).forEach(r => { if(!r.expFileName) r.expFileName = item.name; });
       doc.exportedHash = doc.hash;
       const existing = await readUserDocAsync(doc.id);
       if(!existing){
@@ -4538,6 +4695,9 @@ async function scanFolderExperiments(){
         doc.no = nextUserDocNo();
         doc.title = `${doc.title}（副本）`;
         if(doc.problem) doc.problem.title = doc.title;
+        /* 浏览器副本不绑磁盘文件：保存时别把原文件盖掉。 */
+        doc.folderName = '';
+        (doc.rows || []).forEach(r => { r.expFileName = ''; });
         const row0 = (doc.rows || [])[0];
         if(row0) row0.tag = doc.title;
         doc.hash = docContentHash(doc);
@@ -6495,6 +6655,7 @@ function applyExperimentToRow(rec, exp, fileName){
   const nextExpUid = String(exp.uid || exp.id || rec.expUid || '');
   if(rec.expUid && nextExpUid && rec.expUid !== nextExpUid) rec.expFileHandle = null;
   rec.expUid = nextExpUid;
+  if(fileName) rec.expFileName = String(fileName);
   if(rec.tagEl){
     rec.tagEl.textContent = rec.tag;
     rec.tagEl.__aocI18nZh = rec.tag;
@@ -6511,6 +6672,8 @@ function applyExperimentToRow(rec, exp, fileName){
     syncCommentPanel(rec, l);
   });
   setActiveLang(rec, exp.row.lang === 'bpl' ? 'bpl' : 'zh');
+  /* setActiveLang 在写法没变时不再刷结果面板；这里的结果刚被清空，要主动换回占位提示。 */
+  renderResultForLang(rec, rec.lang);
   refreshBplFuncs();
   paintResultLayout(rec);
   updateCodeHint(rec);
@@ -6698,59 +6861,101 @@ async function applyMdTextToRow(rec, expName){
     return 0;
   }
 }
+/* 这一格 Experiment 原本的磁盘文件名：加载、扫描、导入时记在行上（expFileName）；
+   行上没有就看当前这篇独立 Experiment 文档的 folderName。
+   代码块顶上那个可编辑的 tag 只是给读者看的展示标题，绝不拿来当文件名。 */
+function experimentSourceName(rec){
+  const direct = String(rec && rec.expFileName || '').trim();
+  if(direct) return direct;
+  if(S.currentDocId && !S.demoActive){
+    const d = (S.userDocs || []).find(x => x.id === S.currentDocId);
+    if(d && d.expOnly && d.folderName) return String(d.folderName).trim();
+  }
+  return '';
+}
+/* 保存成功后的收尾：记住真正的目标文件名；整篇保存时同步文档的 folderName / 与文件一致状态。 */
+function afterExperimentSaved(rec, docLive, wholeDoc, actualName){
+  const msg = '已保存到 ' + actualName;
+  if(rec) rec.expFileName = actualName;
+  if(wholeDoc && docLive){
+    try{
+      docLive.folderName = actualName;
+      docLive.exportedHash = docLive.hash;
+      persistUserDoc(docLive);
+      upsertUserDocIndex(docLive);
+      S.userDocs = readUserDocIndex();
+      renderExpDocList();
+    }catch(e){ console.warn('保存后更新文档索引失败：', e); }
+  }
+  toast(msg, false);
+}
 async function saveExperimentFile(rec){
   if(!rec) return false;
-  const name = experimentFileName(rec);
+  const docLive = (S.currentDocId && !S.demoActive) ? snapshotCurrentDoc() : null;
+  const original = experimentSourceName(rec);
+  const name = original || experimentFileName(rec);
+  /* 当前打开的是一篇单格（或多格）独立 Experiment，而且目标就是它自己的文件：
+     写整篇，免得把同一文件里别的格丢掉。 */
+  const wholeDoc = !!(docLive && docLive.expOnly && !docLive.stacked
+    && (!docLive.folderName || docLive.folderName === name));
   try{
-    const text = buildExperimentDoc(rec);
+    const text = wholeDoc ? experimentDocText(docLive) : buildExperimentDoc(rec);
     const key = 'expFile:' + experimentUid(rec);
     let handle = rec.expFileHandle || null;
     if(!handle){
       try{ handle = await aocIdbGet(key); }catch(e){}
     }
-    /* 记住的句柄和当前这篇对不上（旧 pair 文件、或改过标题）：
-       绝不往旧文件上盖，清掉旧句柄，按当前标题的名字重新选目标。 */
+    /* 记住的句柄指向别的文件（改过目标 / 换过来源）：不再用它，按原名重新找目标。 */
     if(handle && handle.name && handle.name !== name){
       try{ await aocIdbPut(key, null); }catch(e){}
       rec.expFileHandle = null;
       handle = null;
-      toast('记住的旧文件和当前这篇不一致，已不再覆盖它；这次按新名字另存。', false);
+    }
+    /* 没有记着的句柄：绑定的文件夹里正好有同名的原文件，就直接写它，不再弹选择框。 */
+    if(!handle && S.folderHandle && typeof S.folderHandle.getFileHandle === 'function'){
+      let fh = null;
+      try{ fh = await S.folderHandle.getFileHandle(name, { create:false }); }catch(e){ fh = null; }
+      if(fh && await ensureFolderPermission()) handle = fh;
     }
     if(handle){
-      // 已经保存过：直接用上次的 FileSystemFileHandle 覆盖，不再弹“选择文件 + Replace”。
       try{
         const wrote = await writeExperimentFileHandle(handle, text);
         if(!wrote){
-          toast('没有写入权限，这次没有覆盖；请重新点“保存”并选择一次文件。', true);
+          toast('没有写入权限，这次没有保存；再按一次 ⌥⌘S 并允许写入。', true);
           return false;
         }
+        const actual = handle.name || name;
         rec.expFileHandle = handle;
-        toast('已覆盖 ' + (handle.name || name) + '（同一个文件，不含题目、数据、Study）。', false);
-        syncExpCodeToMd(rec, handle.name || name, text);
+        try{ await aocIdbPut(key, handle); }catch(e){ console.warn('Experiment 文件句柄保存失败：', e); }
+        afterExperimentSaved(rec, docLive, wholeDoc, actual);
+        syncExpCodeToMd(rec, actual, text);
         return true;
       }catch(e){
         if(e && e.name === 'NotFoundError'){
           rec.expFileHandle = null;
           try{ await aocIdbPut(key, null); }catch(err){}
         }else{
-          toast('覆盖 Experiment 失败：' + (e && (e.message || e) || '未知错误'), true);
+          toast('保存 Experiment 失败：' + (e && (e.message || e) || '未知错误'), true);
           return false;
         }
       }
     }
-    // 第一次保存：让用户选一次路径，之后把它记在 IndexedDB 里复用。
+    // 还没有目标文件：第一次保存，让用户选一次路径；默认名用原文件名（拿不到原文件名才按标题起名）。
     if(typeof window.showSaveFilePicker === 'function'){
       try{
-        const picked = await window.showSaveFilePicker({
+        const opts = {
           suggestedName: name,
           types: [{ description: 'Experiment Markdown', accept: { 'text/markdown': ['.md'] } }],
-        });
+        };
+        if(S.folderHandle) opts.startIn = S.folderHandle;
+        const picked = await window.showSaveFilePicker(opts);
         const wrote = await writeExperimentFileHandle(picked, text);
         if(!wrote) throw new Error('没有拿到文件写入权限。');
         rec.expFileHandle = picked;
         try{ await aocIdbPut(key, picked); }catch(e){ console.warn('Experiment 文件句柄保存失败：', e); }
-        toast('已保存当前 Experiment 到 ' + (picked.name || name) + '（下次会直接覆盖这个文件）。', false);
-        syncExpCodeToMd(rec, picked.name || name, text);
+        const actual = picked.name || name;
+        afterExperimentSaved(rec, docLive, wholeDoc, actual);
+        syncExpCodeToMd(rec, actual, text);
         return true;
       }catch(e){
         if(e && e.name === 'AbortError') return false;
@@ -6758,7 +6963,7 @@ async function saveExperimentFile(rec){
       }
     }
     downloadTextFile(name, text);
-    toast('已保存当前 Experiment 为 ' + name + '（不含题目、数据、Study）。', false);
+    afterExperimentSaved(rec, docLive, wholeDoc, name);
     return true;
   }catch(e){
     toast('保存 Experiment 失败：' + (e && (e.message || e) || '未知错误'), true);
@@ -7200,6 +7405,7 @@ async function openUserDoc(doc, opts = {}){
       noRun:!!item.noRun,
       tag:item.tag || '',
       expUid:item.expUid || '',
+      expFileName:item.expFileName || (doc.expOnly ? (doc.folderName || '') : ''),
       imgBase:item.imgBase || '',
       bpl:(item.code && item.code.bpl) || '',
       zh:(item.code && item.code.zh) || '',
@@ -7328,6 +7534,7 @@ async function reloadSourceFromFolder(p){
       const exp = parseExperimentDoc(matched.text);
       doc = experimentDocFromParsed(exp);
       doc.folderName = matched.name;
+      (doc.rows || []).forEach(r => { if(!r.expFileName) r.expFileName = matched.name; });
     }else{
       doc = parseUserDoc(matched.text);
       doc.folderName = matched.name;
@@ -9344,6 +9551,8 @@ async function importUserDocFiles(files){
       const text = await readTextFile(file);
       const isExp = /\.exp\.md$/i.test(file.name) || /^---\n[\s\S]*?\nexp_user_doc:\s*1/m.test(text);
       const doc = isExp ? experimentDocFromParsed(parseExperimentDoc(text)) : parseUserDoc(text);
+      /* 导入的 .exp.md 记住原文件名：以后 ⌥⌘S 默认写回这个文件，不按卡片标题另起名字。 */
+      if(isExp) doc.folderName = file.name;
       const existing = await readUserDocAsync(doc.id);
       let asCopy = false;
       if(existing){
@@ -9356,6 +9565,7 @@ async function importUserDocFiles(files){
           doc.no = nextUserDocNo();
           doc.title = `${doc.title}（副本）`;
           doc.problem.title = doc.title;
+          doc.folderName = '';
           doc.hash = docContentHash(doc);
         }
       }
@@ -11182,6 +11392,7 @@ function workspaceRowSnapshot(rec){
     tag:rec.tag || '',
     lang:rec.lang || 'zh',
     expUid:rec.expUid || '',
+    expFileName:rec.expFileName || '',
     imgBase:rec.imgBase || '',
     code,
     topComments:{ bpl:String(rec.comments && rec.comments.bpl || ''), zh:String(rec.comments && rec.comments.zh || '') },
@@ -13812,8 +14023,8 @@ function addRow(opts = {}){
         <button type="button" class="autoRun" aria-pressed="false" title="打开后，输入停顿约 0.3 秒就自动运行">边敲边运行</button>
         ${experimentRow ? `
         <button type="button" class="expBtn expImport" title="选择一个独立的 .exp.md，只导入到这一格；不带题目、数据或 Study">导入</button>
-        <button type="button" class="expBtn expSave" title="只保存这一格实验为独立的 .exp.md，不带 AoC 题目、数据或 Study">保存</button>
-        <button type="button" class="expBtn expSaveAs" title="把这一格另存为一个新的 .exp.md，起新名字放进文件夹；旧草稿和旧文件都保留不动">存新</button>
+        <button type="button" class="expBtn expSave" title="保存回这一格原来的 .exp.md（优先写回加载时的原文件名；没有原文件时才按标题起名新建）。不带 AoC 题目、数据或 Study">保存</button>
+        <button type="button" class="expBtn expSaveAs" title="另存为一个新的 .exp.md：弹窗列出文件夹里的文件，照着起新名字；旧文件保留不动">存新</button>
         <button type="button" class="expBtn expShare" title="只把这一格实验发布到 Gist；打开链接只加载这一个 Experiment">分享</button>` : ''}
         <div class="barActions">
           <button type="button" class="plus barPlus addAbove" title="在这一格上面插入一个新的代码框" aria-label="在上面插入一个新的代码框">＋</button>
@@ -13833,6 +14044,7 @@ function addRow(opts = {}){
   const rec = {
     row, lang, tag, section:opts.section || '', code:codes[lang], codes, en:opts.en || '', study,
     expUid:String(opts.expUid || ''),
+    expFileName:String(opts.expFileName || ''),
     imgBase:String(opts.imgBase || ''),
     autoRun:!!S.autoAll, display:!!opts.display, noRun:!!opts.noRun, displayFolded:false,
     autoTimer:null, composing:false, running:false, autoPending:false, lastAutoCode:null,
@@ -13985,7 +14197,8 @@ function addRow(opts = {}){
       if(l === rec.lang) rec.code = fullCode(rec, l);
       fitCode(ta);
       paintResultLayout(rec);
-      refreshBplFuncs();
+      /* 先只给这一格重新上色；函数名表（要扫全部格子）等手停下来再算，名单没变就不重涂别的格。 */
+      scheduleBplFuncs(ta);
       if(l === rec.lang) renderResultForLang(rec, l);
       refreshTokenHighlight(ta);
       refreshMultiCursorVisual(ta);
@@ -13993,7 +14206,7 @@ function addRow(opts = {}){
       if(rec.autoRun && !e.isComposing) scheduleAutoRun(rec);
       scheduleWorkspaceSave();
     });
-    ta.addEventListener('scroll', () => { hideLineComment(rec, l); refreshLineNums(ta); syncCodePaint(ta); refreshMultiCursorVisual(ta); }, { passive:true });
+    ta.addEventListener('scroll', () => { hideLineComment(rec, l); refreshLineNums(ta); syncCodePaintNow(ta); refreshMultiCursorVisual(ta); }, { passive:true });
     ta.addEventListener('compositionstart', () => {
       rec.composing = true;
       ta.classList.add('imeOn');
@@ -14106,7 +14319,7 @@ function addRow(opts = {}){
   rec.runBtn.addEventListener('click', () => runCard(rec));
   if(rec.expImportBtn) rec.expImportBtn.addEventListener('click', () => openExperimentImport(rec));
   if(rec.expSaveBtn) rec.expSaveBtn.addEventListener('click', () => saveExperimentFile(rec));
-  if(rec.expSaveAsBtn) rec.expSaveAsBtn.addEventListener('click', () => saveCurrentExperimentAsNew());
+  if(rec.expSaveAsBtn) rec.expSaveAsBtn.addEventListener('click', () => openExpSaveAsModal());
   if(rec.expShareBtn) rec.expShareBtn.addEventListener('click', () => openExperimentShare(rec));
   rec.displayBtn.addEventListener('click', () => toggleDisplayRow(rec));
   if(rec.noRunBtn) rec.noRunBtn.addEventListener('click', () => toggleNoRunRow(rec));
@@ -14164,10 +14377,18 @@ function addRow(opts = {}){
 function setActiveLang(rec, lang){
   if(!rec || !rec.tas || !rec.tas[lang]) return;
   Object.keys(rec.lineCommentPops || {}).forEach(l => { if(l !== lang) hideLineComment(rec, l); });
+  /* 点的就是当前这一种写法（点进同一格、重新获得焦点）：结果面板和代码框原样不动。
+     以前这里每次都整块重建结果（几十万字的表格要重新排版），点一下卡一下就是这个。 */
+  const same = rec.lang === lang;
   rec.lang = lang;
   rec.code = rec.tas[lang].value;
-  if(rec.langSel) rec.langSel.value = lang;
+  if(rec.langSel && rec.langSel.value !== lang) rec.langSel.value = lang;
   Object.entries(rec.panes).forEach(([l, el]) => el.classList.toggle('active', l === lang));
+  if(same){
+    updateCodeHint(rec);
+    syncTranslateBtn(rec);
+    return;
+  }
   rec.runBtn.__aocI18nZh = null;
   rec.runBtn.textContent = tr('运行 · ' + (LANG_META[lang] ? LANG_META[lang].short : '符号'));
   fitCode(rec.tas[lang]);
@@ -14792,27 +15013,54 @@ const BPL_NAME_CHAR_RE = /[\u3400-\u9fffA-Za-z0-9_]/;
 function isBplBoundaryChar(ch){
   return !!ch && BPL_NAME_CHAR_RE.test(ch) && !BPL_ZH_SET.has(ch);
 }
+/* 每一格第一趟扫描（只看花括号就能判定的函数名）按代码内容缓存：
+   打字的只有一格，其余几十格不用每次重新扫。 */
+function bplDefsPass1(rec, l, text){
+  const c = rec._defs1 || (rec._defs1 = {});
+  const hit = c[l];
+  if(hit && hit.text === text) return hit.names;
+  const names = scanBplDefs(text).map(d => d.name);
+  c[l] = { text, names };
+  return names;
+}
+/* 上一次算出来的函数名名单：名单没变就别把整页代码重涂一遍。 */
+let BPL_FN_SIG = null;
 function refreshBplFuncs(){
   const names = new Set();
   const texts = [];
   for(const rec of (S.rows || [])){
     for(const l of ['zh', 'bpl']){
       const text = rec.codes && rec.codes[l];
-      if(text) texts.push(text);
+      if(text){ texts.push(text); for(const nm of bplDefsPass1(rec, l, text)) names.add(nm); }
     }
   }
   /* 两趟：先收花括号定义（一定函数），再带着这张名单去判点free 的 train——
      这样 `标差 是 根 承 散` 里的 `散` 哪怕定义在另一格/前面一行，也能认出来。 */
-  for(const text of texts) for(const d of scanBplDefs(text)) names.add(d.name);
   for(const text of texts) for(const d of scanBplDefs(text, { known:names })) names.add(d.name);
   /* 引擎回读结论覆盖启发式：确认是函数的补进来，确认是值的剔出去。 */
   for(const nm of ENGINE_FN_NAMES) names.add(nm);
   for(const nm of ENGINE_VAL_NAMES) names.delete(nm);
+  const sig = [...names].sort().join('\n');
+  if(sig === BPL_FN_SIG) return;      // 名单没变：正在编辑的那格已经单独涂过色了，其余格不用动
+  BPL_FN_SIG = sig;
   BPL_FN_NAMES = [...names].sort((a, b) => b.length - a.length);
   BPL_FN_RE = BPL_FN_NAMES.length
     ? new RegExp(BPL_FN_NAMES.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'y')
     : null;
-  paintAllBplCode();
+  schedulePaintAllBplCode();
+}
+/* 整页重涂攒到下一帧只做一次：批量加格子时不会加一格就把前面所有格重涂一遍。 */
+let paintAllRaf = 0;
+function schedulePaintAllBplCode(){
+  if(paintAllRaf) return;
+  paintAllRaf = requestAnimationFrame(() => { paintAllRaf = 0; paintAllBplCode(); });
+}
+/* 打字时先只给「正在编辑的这一格」重新上色；函数名表要扫全部格子，等手停一下再算。 */
+let bplFuncsTimer = 0;
+function scheduleBplFuncs(ta){
+  paintCode(ta);
+  clearTimeout(bplFuncsTimer);
+  bplFuncsTimer = setTimeout(() => { bplFuncsTimer = 0; refreshBplFuncs(); }, 120);
 }
 function paintAllBplCode(){
   for(const rec of (S.rows || [])){
@@ -14888,8 +15136,36 @@ function paintZhCode(text, lang){
   }
   return out;
 }
+/* 把涂色层（盖在 textarea 下面的那块）的宽高/滚动位置对齐到 textarea。
+   以前每涂一格就同步读一次 clientWidth，读一次逼浏览器整页重排一次：
+   一页五十格时，光是这个就能让加载和打字卡上好几秒。现在攒到下一帧统一做：
+   先把宽度都读出来，再统一写，一帧最多一次重排。 */
+const paintSyncQueue = new Set();
+let paintSyncRaf = 0;
 function syncCodePaint(ta){
-  const editor = ta.closest('.codeEditor');
+  if(!ta) return;
+  paintSyncQueue.add(ta);
+  if(paintSyncRaf) return;
+  paintSyncRaf = requestAnimationFrame(flushPaintSync);
+}
+function flushPaintSync(){
+  paintSyncRaf = 0;
+  if(!paintSyncQueue.size) return;
+  const list = [...paintSyncQueue];
+  paintSyncQueue.clear();
+  const dims = list.map(t => (t.isConnected && t.clientWidth > 0) ? t.clientWidth : 0);
+  list.forEach((t, i) => {
+    if(!t.isConnected) return;
+    const editor = t.closest('.codeEditor');
+    const paint = editor && editor.querySelector('.codePaintInner');
+    if(!paint) return;
+    if(dims[i]) paint.style.width = dims[i] + 'px';
+    paint.style.transform = `translate(${-t.scrollLeft}px, ${-t.scrollTop}px)`;
+  });
+}
+/* 滚动时要立刻跟上（晚一帧会看到涂色层和字错位），所以滚动走这个同步版。 */
+function syncCodePaintNow(ta){
+  const editor = ta && ta.closest('.codeEditor');
   const paint = editor && editor.querySelector('.codePaintInner');
   if(!paint) return;
   if(ta.clientWidth > 0) paint.style.width = ta.clientWidth + 'px';
@@ -16215,6 +16491,11 @@ function toggleAutoAll(){
 function scheduleAutoRun(rec, force){
   if(!rec.autoRun || rec.composing || rec.noRun) return;
   clearTimeout(rec.autoTimer);
+  /* 这一格跑一遍越久，就越要等你真的停下来再跑：以前固定停 0.3 秒就自动跑，
+     大格每敲一个字页面就卡半秒。现在按上次跑的时间来等（最快的格还是 0.28 秒，最多等 1.2 秒）。
+     跑一遍超过 0.3 秒的格，自动跑完那一次就会把「边敲边运行」关掉（见 runCard）。 */
+  const lastMs = Number(rec.lastRunMs) || 0;
+  const wait = Math.max(280, Math.min(1200, Math.round(lastMs * 2)));
   rec.autoTimer = setTimeout(() => {
     rec.autoTimer = null;
     if(rec.running){ rec.autoPending = true; return; }
@@ -16456,11 +16737,20 @@ function applyResult(rec, r, lang){
   if(strong) strong.textContent = r.title || '结果';
   rec.resCount.textContent = r.count || '';
   rec.resCount.__aocI18nZh = undefined;
+  /* 面板里现在挂的就是这一份结果（同一种写法又点回来、重新聚焦）：不重建 DOM。
+     几百 KB 的结果表格重建一次要上百毫秒，点一下卡一下就是它。
+     认法：同一份结果对象 + 面板的第一个子节点还是当初挂上去的那个（别人整块换过就不算）。 */
+  if(rec._shownResult === r && rec._shownFirst && rec.resBody.firstElementChild === rec._shownFirst){
+    paintResultLayout(rec);
+    return;
+  }
   rec.resBody.innerHTML = r.body || '<div class="placeholder">还没有结果。</div>';
   hydrateRestoredStep(rec, lang || rec.lang);
   wireCharts(rec);
   wireResultScrollbars(rec.resBody);
   paintResultLayout(rec);
+  rec._shownResult = r;
+  rec._shownFirst = rec.resBody.firstElementChild;
   if(I18N_LOCALE === 'en') translateRowChrome();
 }
 function renderResultForLang(rec, lang){
@@ -16505,7 +16795,21 @@ function runCard(rec, quiet, opts = {}){
     if(my !== runToken) return;      // 还没轮到就被更新的按键顶掉了
     started = true; runActive++;
     if(reportMode) reportSingleRun(rec, reportMode, 'run');
-    return runCardNow(rec, quiet, my, reportMode);
+    const tRun = performance.now();
+    /* 记下这一格跑一遍要多久：「边敲边运行」的等待时间跟着它走（见 scheduleAutoRun）。 */
+    return runCardNow(rec, quiet, my, reportMode).finally(() => {
+      rec.lastRunMs = Math.round(performance.now() - tRun);
+      /* 自动跑一遍就要 0.3 秒以上的格：别再在你敲字中间一遍遍跑、把页面拖慢。
+         第一次发现时自动关掉这一格的「边敲边运行」，并说清楚怎么跑（写完按 ⌘↵）。
+         之后就听你的：你要是自己又把它打开，不再自动关。 */
+      if(opts.auto && rec.autoRun && rec.lastRunMs >= 300 && !rec.autoSlowOff){
+        rec.autoSlowOff = true;
+        setAutoRun(rec, false);
+        S.autoAll = (S.rows || []).every(r => r.autoRun);
+        syncAutoAll();
+        toast(`这一格跑一遍要 ${(rec.lastRunMs / 1000).toFixed(1)} 秒，太慢；已自动关掉它的「边敲边运行」。写完按 ⌘↵ 运行；想再开点这一格的「边敲边运行」。`);
+      }
+    });
   }).finally(() => { if(started) runActive = Math.max(0, runActive - 1); });
   runChain = job.catch(() => {});
   return job;
@@ -16961,7 +17265,19 @@ async function boot(){
     if(doc) downloadExperimentDoc(doc).catch(e => toast('导出失败：' + (e.message || e), true));
   });
   const expSaveAs = $('#expDocSaveAs');
-  if(expSaveAs) expSaveAs.addEventListener('click', () => saveCurrentExperimentAsNew());
+  if(expSaveAs) expSaveAs.addEventListener('click', () => openExpSaveAsModal());
+  const expNewModal = $('#expNewModal');
+  if(expNewModal){
+    $('#expNewClose')?.addEventListener('click', closeExpNewModal);
+    $('#expNewCancel')?.addEventListener('click', closeExpNewModal);
+    $('#expNewOk')?.addEventListener('click', () => confirmExpSaveAs());
+    $('#expNewName')?.addEventListener('input', expNewValidate);
+    $('#expNewName')?.addEventListener('keydown', e => {
+      if(e.key === 'Enter'){ e.preventDefault(); confirmExpSaveAs(); }
+      else if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); closeExpNewModal(); }
+    });
+    expNewModal.addEventListener('click', e => { if(e.target === expNewModal) closeExpNewModal(); });
+  }
   const expDelete = $('#expDocDelete');
   if(expDelete) expDelete.addEventListener('click', () => deleteCurrentUserDoc());
   const expImport = $('#expDocImport');
@@ -17171,6 +17487,7 @@ async function boot(){
   $('#pmInput').addEventListener('input', updateProblemFormStats);
   document.addEventListener('keydown', e => {
     if(e.key === 'Escape' && $('#diskModal').classList.contains('on')) diskCloseModal('keep');
+    if(e.key === 'Escape' && $('#expNewModal') && $('#expNewModal').classList.contains('on')) closeExpNewModal();
     if(e.key === 'Escape' && $('#problemModal').classList.contains('on')) closeProblemModal();
     if(e.key === 'Escape' && $('#dataModal').classList.contains('on')) closeAssign();
     if(e.key === 'Escape' && $('#aocModal').classList.contains('on')) closeAoc();
@@ -17178,7 +17495,7 @@ async function boot(){
     if(e.key === 'Escape' && !$('#searchWrap').hidden) closeSearchPanel();
     // ESC 关掉当前打开的行注释弹窗：焦点不在输入框时也管用（弹窗内部的输入框 ESC 已自己处理）。
     if(e.key === 'Escape'){
-      const modalOpen = ['#diskModal','#problemModal','#dataModal','#aocModal'].some(s => {
+      const modalOpen = ['#diskModal','#expNewModal','#problemModal','#dataModal','#aocModal'].some(s => {
         const m = $(s); return m && m.classList.contains('on');
       });
       const pop = modalOpen ? null : Array.from(document.querySelectorAll('.lineCommentPop')).find(p => !p.hidden);

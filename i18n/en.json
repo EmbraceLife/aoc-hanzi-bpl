@@ -625,5 +625,6 @@
   "拼装页不比对：它由好几篇 .exp.md 拼出来。": "Stacked pages aren't compared — they're assembled from several .exp.md files.",
   "只比当前这一篇：文件夹里的文件变了就问你载不载入；按 ⌘R 刷新后也会自动比一次": "Only this page: if the file on disk changed it asks whether to load it — also checked automatically after a ⌘R refresh",
   "只比当前这一篇：文件夹里的 .exp.md 变了就问你载不载入；按 ⌘R 刷新后也会自动比一次": "Only this page: if the .exp.md on disk changed it asks whether to load it — also checked automatically after a ⌘R refresh",
-  "内容变了，但没落在代码块里，列不出改了哪几行。": "Content changed, but not inside a code block — no line-by-line list available."
+  "内容变了，但没落在代码块里，列不出改了哪几行。": "Content changed, but not inside a code block — no line-by-line list available.",
+  "独立站日志 162 条": "Standalone log 162 entries"
 }

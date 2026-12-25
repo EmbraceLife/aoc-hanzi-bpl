@@ -106,7 +106,7 @@
   <div class="stats">
     <span class="stat" data-i18n="始于 2026-11-24">始于 <b>2026-11-24</b></span>
     <span class="stat" data-i18n="旧日志 7 条">旧日志 <b>7</b> 条</span>
-    <span class="stat" data-i18n="独立站日志 73 条">独立站日志 <b>147</b> 条</span>
+    <span class="stat" data-i18n="独立站日志 162 条">独立站日志 <b>162</b> 条</span>
     <span class="stat" data-i18n="当前引擎 BPL 0.1.98">当前引擎 <b>BPL 0.1.98</b></span>
   </div>
 
@@ -114,6 +114,31 @@
 
   <p class="note" data-en="Entries from 2026-11-24 to 26 are copied from the BPL Series changelog, from the time when AoC still lived under <code>bpl_series/aoc/</code>; from 2026-11-27 on, they are this standalone site's own record. The entries themselves stay in the original Chinese as build records.">2026-11-24 到 26 的条目抄自 BPL Series 的 changelog，记录的是 AoC 还在 <code>bpl_series/aoc/</code> 里的阶段；2026-11-27 起是独立站自己的记录。条目正文保留当时的中文原文，作为构建记录。</p>
   <div class="rule"></div>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-25">2026-12-25</time><span>Experiment 文档交互提速：点同一格不再重建结果、边敲边运行对大格自动关闭</span></h2>
+    <p>打开 Experiment 文档后，点一下、敲一下要等一两秒才有反应。先查是不是 MD 注释和公式渲染太重——实测不是：行注释预览连同 MathJax 排版全程不到 50 毫秒。真正拖慢的是三件反复压在主线程上的活。</p>
+    <ul>
+      <li>「边敲边运行」默认全开：每停手 280 毫秒就把整格重跑一遍，120 行那篇跑一次要堵 0.4～0.5 秒，等于每敲一次卡一次。现在记下每格最近一次运行耗时：超过 0.3 秒的格子，在自动触发时自动关掉它的「边敲边运行」并弹提示；等待时间也按耗时自适应放宽到 0.28～1.2 秒。</li>
+      <li>点进同一格就整个重建结果面板：<code>setActiveLang</code> 不比较语言有没有变就重刷结果，<code>applyResult</code> 每次把 300KB 左右的结果 HTML 整块换掉（约 100 毫秒），而且原先用字符串比对判断是否已挂载，永远不相等。现在同语言直接早退、只刷提示；结果按对象身份判断是否已挂载，没换过就只重新对齐布局。</li>
+      <li>多行时每敲一个字全量重涂：函数名扫描和整页涂色都跟着每次输入重跑，涂色还要同步量宽度、逼整页重排。现在每行第一趟扫描按内容缓存、函数名单签名没变就不重涂；涂色和重排改成 rAF 合批（先读后写），滚动同步保留同步版本。</li>
+      <li>实测（120 行的 vector projection，中文界面）：敲键盘后的最长卡顿 207～240 毫秒 → 50 毫秒以内；点进代码格约 100 毫秒 → 1～5 毫秒；全部加载 51 篇 55 秒 → 17.8 秒。</li>
+      <li>回归：保存 / 存新 23 条端到端用例全绿；顺手修掉早退带来的副作用——「导入到这一格」清空结果后要主动补刷一次占位提示。</li>
+    </ul>
+    <p>边界：多格「全部加载」仍是重建全部行，还是偏慢（约 18 秒），要再快得改成追加模式；重文档第一次自动跑完才会自动关掉该格的「边敲边运行」，之后写完按 ⌘↵ 手动运行。</p>
+  </section>
+
+  <section class="entry">
+    <h2><time datetime="2026-12-25">2026-12-25</time><span>Experiment 保存写回加载时的原 <code>.exp.md</code> 文件名；「存新」改成能看见文件夹的弹窗</span></h2>
+    <p>代码块顶部那个中文名字只是给读者看的展示标题，之前 ⌥⌘S 保存却拿它当文件名，把一篇 <code>vector-projections-zh-translation.exp.md</code> 存成了中文名的新文件，原文件反而没更新。这一轮把「展示名」和「文件名」彻底分开。</p>
+    <ul>
+      <li>每个格子单独记住加载时来自哪个文件（<code>rec.expFileName</code>），⌥⌘S 和「保存」一律写回这个原文件名；中文标题只写进文件里的 TAG 行当展示牌，提示也会写明写回了哪个文件。</li>
+      <li>「存新」不再弹出只有一行的输入框，改成能看到绑定文件夹里全部 <code>.exp.md</code> 的列表弹窗：默认名取原文件名加序号（如 <code>…-2.exp.md</code>），点列表里的文件就填进输入框，遇到同名会拦下来提醒，不覆盖已有文件。</li>
+      <li>新文件分配新的 id，副本之后 ⌥⌘S 写回副本自己的文件，原文件一个字不动；文档索引里的文件夹归属也不会被中文标题改掉。</li>
+      <li>验证：端到端 23 条用例全绿——写回原名、标题进 TAG、不生成中文名文件、存新列出文件夹、同名拦截、副本独立保存。</li>
+    </ul>
+    <p>边界：写回文件夹需要先绑定文件夹；浏览器里只有本地草稿时，「保存」仍只存草稿。</p>
+  </section>
 
   <section class="entry">
     <h2><time datetime="2026-12-25">2026-12-25</time><span>Experiment 保存根因：旧 pair 文件不再被覆盖，顶行加「存新」；字形页 ⍣ 按上游新版补译</span></h2>
